@@ -186,8 +186,8 @@ defmodule AgentTalk.Hub do
   end
 
   # Restores every pending delivery, deliberately ignoring max_inbox: the
-  # backlog was accepted before shutdown, and check_capacity/3 already
-  # rejects new mail until it drains. The operator window (state.messages)
+  # backlog was accepted before shutdown, and emit_event already rejects new
+  # mail until it drains. The operator window (state.messages)
   # is left untouched — recovery is not history.
   defp recover_inboxes(state, pending) do
     nodes =
@@ -383,8 +383,7 @@ defmodule AgentTalk.Hub do
     recipients = state |> ring_nodes(ring_id) |> Map.keys() |> Enum.sort()
 
     with :ok <- validate_message(message),
-         :ok <- validate_recipients(recipients),
-         :ok <- check_capacity(recipients, state, true) do
+         :ok <- validate_recipients(recipients) do
       sender = %{
         id: @operator_id,
         role: @operator_role,
@@ -393,7 +392,7 @@ defmodule AgentTalk.Hub do
         ring_id: ring_id
       }
 
-      emit_event(state, sender, recipients, message, nil, "decision", true)
+      emit_event(state, sender, recipients, message, nil, "decision", true, true)
     else
       {:error, _, _} = error -> {error, state}
     end
@@ -670,8 +669,7 @@ defmodule AgentTalk.Hub do
          :ok <- validate_body(Map.get(args, :message), kind),
          :ok <- validate_reply_to(Map.get(args, :reply_to)),
          {:ok, recipients} <- recipients(args, ring_nodes(state, node.ring_id), node.node_id),
-         :ok <- validate_broadcast(kind, recipients),
-         :ok <- check_capacity(recipients, state, expects_reply) do
+         :ok <- validate_broadcast(kind, recipients) do
       sender = %{
         id: node.node_id,
         role: node.role,
@@ -687,7 +685,8 @@ defmodule AgentTalk.Hub do
         args.message,
         Map.get(args, :reply_to),
         kind,
-        expects_reply
+        expects_reply,
+        Map.get(args, :to_role) != nil
       )
     else
       {:error, _, _} = error -> {error, state}
@@ -753,19 +752,6 @@ defmodule AgentTalk.Hub do
     end
   end
 
-  # Information mail never wakes its reader, so it must not crowd out work: an
-  # actionable send counts only actionable mail against max_inbox, and other
-  # mail is refused once the inbox holds max_inbox messages of any kind.
-  defp check_capacity(recipients, state, actionable) do
-    count = if actionable, do: &actionable_count/1, else: &:queue.len/1
-
-    if Enum.any?(recipients, &(count.(state.nodes[&1].inbox) >= state.max_inbox)) do
-      {:error, :inbox_full, "a recipient inbox is full; no messages were delivered"}
-    else
-      :ok
-    end
-  end
-
   defp validate_recipients([]),
     do: {:error, :invalid_request, "no agents are registered in this ring"}
 
@@ -775,7 +761,31 @@ defmodule AgentTalk.Hub do
   # operator broadcast each build a `sender` descriptor and call this, so the
   # event schema (see @message_fields) stays defined in exactly one place and
   # both paths archive, deliver and render identically.
-  defp emit_event(state, sender, recipients, message, reply_to, kind, expects_reply) do
+  defp emit_event(state, sender, recipients, message, reply_to, kind, expects_reply, best_effort?) do
+    # Information mail never wakes its reader, so it must not crowd out work: an
+    # actionable send counts only actionable mail against max_inbox, and other
+    # mail counts every message.
+    count = if expects_reply, do: &actionable_count/1, else: &:queue.len/1
+
+    {full, available} =
+      Enum.split_with(recipients, &(count.(state.nodes[&1].inbox) >= state.max_inbox))
+
+    if full != [] and (not best_effort? or available == []) do
+      blockers = Enum.map_join(full, ", ", &"#{node_name(state.nodes[&1])} (#{&1})")
+
+      {{:error, :inbox_full, "recipient inboxes full: #{blockers}; no messages were delivered"},
+       state}
+    else
+      skipped =
+        Enum.map(full, fn id ->
+          %{node_id: id, name: node_name(state.nodes[id]), reason: "inbox_full"}
+        end)
+
+      enqueue_event(state, sender, available, message, reply_to, kind, expects_reply, skipped)
+    end
+  end
+
+  defp enqueue_event(state, sender, recipients, message, reply_to, kind, expects_reply, skipped) do
     {id, state} = allocate_id("message", state)
 
     event = %{
@@ -798,7 +808,7 @@ defmodule AgentTalk.Hub do
     nodes = deliver(state.nodes, recipients, inbox_message(event))
     history = Enum.take([event | state.messages], state.history_limit)
 
-    {{:ok, %{message_id: event.id, delivered_to: recipients}},
+    {{:ok, %{message_id: event.id, delivered_to: recipients, skipped: skipped}},
      %{state | nodes: nodes, messages: history}}
   end
 
