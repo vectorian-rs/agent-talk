@@ -2,14 +2,11 @@
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { initProject, loadProject, connect, provision, inbox, inboxServer, labels } from "./project.mjs";
-import { piArguments } from "./pi.mjs";
-import { claudeArguments } from "./claude.mjs";
-import { allocateAgent, launchCommand } from "./dynamic.mjs";
+import { initProject, loadProject, connect, provision, inbox, inboxServer, labels, shellQuote } from "./project.mjs";
+import { allocateAgent, clientArguments, launchCommand } from "./dynamic.mjs";
 import { ClientError, McpClient } from "../integrations/polling/mcp.mjs";
 
 const help = "Draft: agent-talk init [--client pi|claude] [--workers 4] [--team NAME]\n       agent-talk add <label> --team NAME --client pi|claude [--server URL]\n       agent-talk start <label>\n       agent-talk inbox <membership.json> [--server URL]\nRun from your project root. Add uses .agent-talk/NAME/, saves one worker and prints its native launch command. No TOML, worker count or client launch. Init/start remain available for legacy projects.";
-const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
 try {
   const { values, positionals } = parseArgs({ allowPositionals: true, strict: true, options: {
     client: { type: "string" }, workers: { type: "string" }, server: { type: "string" }, team: { type: "string" },
@@ -21,7 +18,7 @@ try {
     const config = await initProject(root, values);
     console.log(`Configured ${config.project}. Run each command in its own terminal, PM first:`);
     for (const label of labels(config)) {
-      console.log(`cd ${quote(root)} && ${quote(process.execPath)} ${quote(fileURLToPath(import.meta.url))} start ${label}`);
+      console.log(`cd ${shellQuote(root)} && ${shellQuote(process.execPath)} ${shellQuote(fileURLToPath(import.meta.url))} start ${label}`);
     }
   } else if (command === "add" && positionals.length === 2 && Object.keys(values).every((key) => ["client", "team", "server"].includes(key))) {
     const launch = await allocateAgent(root, label, values);
@@ -30,7 +27,7 @@ try {
   } else if (command === "start" && positionals.length === 2 && Object.keys(values).length === 0) {
     const config = await loadProject(root), client = await connect(config.server);
     const result = await provision(root, config, label, client);
-    const args = config.client === "claude" ? await claudeArguments({ ...result, server: config.server, label }) : piArguments(result.file, config.server);
+    const args = await clientArguments(config.client, result, config.server, label);
     const child = spawn(config.client, args, { cwd: root, stdio: "inherit" });
     const forward = () => child.kill("SIGTERM");
     process.once("SIGTERM", forward);

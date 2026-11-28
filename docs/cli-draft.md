@@ -14,7 +14,7 @@ node /path/to/agent-talk/cli/agent-talk.mjs add cc-w5 --team manual-4 --client c
 
 Run the printed `cd … && claude …` command in a separate terminal. Use another
 unused label for another agent, or `--client pi` to prepare a Pi worker.
-The team name, label and client are required. Nothing is inferred or numbered.
+The team name, label and client are required.
 You can optionally install the command with `npm link --ignore-scripts` from
 `cli/`, then use `agent-talk add …` instead of the full Node command.
 
@@ -50,8 +50,8 @@ digits, underscores or hyphens, starting with a letter or digit. Worker labels
 Private registrations are saved atomically with mode 0600. The team directory
 is private, and the CLI adds `/.agent-talk/` to `.gitignore` if necessary.
 Claude's connection, settings and transport files contain no bearer credentials.
-Its generated command references files, not tokens. Shared Claude settings and
-repository instructions are not replaced. Approve MCP/tool access when asked.
+Shared Claude settings and repository instructions are not replaced. Approve
+MCP/tool access when asked.
 
 The short-lived `allocation.lock` prevents simultaneous additions overwriting
 each other's files. If an allocation process is killed, confirm it is stopped
@@ -77,9 +77,6 @@ The legacy `init` and `start` commands still support existing TOML-based project
 They are not required by this file-based add flow. Creating a new PM ring remains
 an explicit action through the existing MCP/manual onboarding; add only joins.
 
-Tests use temporary folders and fake brokers/clients, never live CeleraTax rings.
-They cover preparing files without TOML, preserving existing agents, explicit
-selection, rejected duplicate labels, native command execution and inbox hooks.
 A real model's compliance and permissions still need operator confirmation.
 
 ## Message presentation

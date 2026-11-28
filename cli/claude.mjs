@@ -1,9 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { savePrivate } from "./project.mjs";
-
-const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
+import { savePrivate, shellQuote } from "./project.mjs";
 
 // Session-local files keep the membership binding out of shared Claude settings.
 // No bearer credentials enter settings, prompts or launch arguments.
@@ -14,7 +12,7 @@ export async function claudeArguments({ file, server, label, pmId }) {
   const settings = join(directory, "settings.json");
   const instructions = join(directory, "transport.json");
   const cli = fileURLToPath(new URL("./agent-talk.mjs", import.meta.url));
-  const command = [process.execPath, cli, "inbox", file, "--server", server].map(quote).join(" ");
+  const command = [process.execPath, cli, "inbox", file, "--server", server].map(shellQuote).join(" ");
   const hook = [{ hooks: [{ type: "command", command }] }];
   await savePrivate(mcp, { mcpServers: { "agent-talk": { type: "http", url: server } } });
   await savePrivate(settings, { hooks: { SessionStart: hook, UserPromptSubmit: hook } });

@@ -47,31 +47,13 @@ With Node 24+ installed, run this from your project root:
 node /path/to/agent-talk/cli/agent-talk.mjs add cc-w5 --team manual-4 --client claude
 ```
 
-The CLI uses exactly `.agent-talk/manual-4/`. It saves the new worker's private
-membership and Claude connection files there, then prints a native `claude …`
-command. Run that command in its own terminal. It does not launch Claude for you.
-Use `--client pi` for a Pi worker. Repeat with another unused label to add another
-agent. There is no configured team size and no `agent-talk.toml` requirement.
+It saves the worker's private files in `.agent-talk/manual-4/` and prints a native
+`claude …` command to run once in its own terminal (`--client pi` for Pi). The
+folder must already hold the team's `invitation.json` or `pm.json`; add never
+creates a ring or reuses a label. **Claude hooks report mail at session start and
+prompt submission but do not wake an idle session.**
 
-The selected folder must already contain `invitation.json` or a saved `pm.json`.
-If only `pm.json` exists, the CLI authenticates it before copying the shared ring
-invitation and public IDs into `invitation.json`, never its private node token.
-An empty or missing folder is an error, not a request to create a new ring.
-The default server is `http://127.0.0.1:4000/mcp`; use `--server URL` explicitly
-for another server. Existing labels are rejected rather than taken over.
-
-Claude's MCP config, hook settings and transport instructions are saved beside
-its membership. Approve the MCP connection and tools when Claude asks. Existing
-project instructions and shared Claude settings are not replaced.
-
-**Claude hooks do not wake an idle session.** They report pending mail at startup
-and prompt submission. Prompt an idle worker to check its inbox when needed.
-Pi retains its background watcher. Run each printed command only once; native
-client sessions do not have CLI ownership tracking.
-
-See [CLI details](docs/cli-draft.md) for the files and recovery steps. The older
-`init/start` commands remain available for existing TOML-based projects; they
-are not needed to add a worker to an existing ring.
+See [CLI onboarding](docs/cli-draft.md) for files, options, locking and recovery.
 
 ## Onboard a repository with Pi
 

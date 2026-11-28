@@ -5,7 +5,12 @@ import { parse, stringify } from "smol-toml";
 import { ClientError, McpClient, readMembership, validateInboxMetadata, validateServerUrl } from "../integrations/polling/mcp.mjs";
 
 const keys = ["server", "client", "project", "team", "workers"];
-const clients = ["pi", "claude"];
+export const clients = ["pi", "claude"];
+export const defaultServer = "http://127.0.0.1:4000/mcp";
+export const safeName = (value) => typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(value);
+// 122 = the server's 128-character label limit minus the " / w-N" display-name suffix.
+export const validProject = (value) => typeof value === "string" && value.trim() !== "" && value.length <= 122 && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
+export const shellQuote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
 const error = (message) => new ClientError("configuration", message);
 
 export function validate(config) {
@@ -13,11 +18,10 @@ export function validate(config) {
   if (unknown.length) throw error("Unknown settings in agent-talk.toml: " + unknown.join(", "));
   validateServerUrl(config.server);
   if (!clients.includes(config.client)) throw error("client must be pi or claude.");
-  // 122 = the server's 128-character label limit minus the " / w-N" display-name suffix.
-  if (typeof config.project !== "string" || !config.project.trim() || config.project.length > 122 || /[\u0000-\u001f\u007f-\u009f]/u.test(config.project)) {
+  if (!validProject(config.project)) {
     throw error("project must be a nonempty label of at most 122 characters without control characters.");
   }
-  if (typeof config.team !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(config.team)) {
+  if (!safeName(config.team)) {
     throw error("team must contain 1..64 letters, digits, underscores or hyphens.");
   }
   if (!Number.isInteger(config.workers) || config.workers < 1 || config.workers > 4) {
@@ -47,7 +51,7 @@ export async function savePrivate(file, value) {
   finally { await handle?.close(); await rm(temporary, { force: true }); }
 }
 
-async function prepare(root, config, client = config.client) {
+async function prepare(root, config) {
   for (const path of [join(root, ".agent-talk"), stateDir(root, config)]) {
     await mkdir(path, { recursive: true, mode: 0o700 });
     await chmod(path, 0o700);
@@ -57,7 +61,7 @@ async function prepare(root, config, client = config.client) {
   if (!prior.split(/\r?\n/).some((line) => ["/.agent-talk/", "**/.agent-talk/", ".agent-talk/"].includes(line.trim()))) {
     await writeFile(ignore, prior + (prior && !prior.endsWith("\n") ? "\n" : "") + "/.agent-talk/\n");
   }
-  if (client !== "pi") return;
+  if (config.client !== "pi") return;
   const file = join(root, ".pi/mcp.json");
   let mcp;
   try { mcp = JSON.parse(await readFile(file, "utf8")); }
@@ -79,7 +83,7 @@ export async function initProject(root, options = {}) {
   try { await access(file); }
   catch (e) {
     if (e.code !== "ENOENT") throw e;
-    config = validate({ server: options.server ?? "http://127.0.0.1:4000/mcp", client: options.client ?? "pi",
+    config = validate({ server: options.server ?? defaultServer, client: options.client ?? "pi",
       project: basename(root), team: options.team ?? "delivery", workers: Number(options.workers ?? 2) });
     await writeFile(file, stringify(config), { flag: "wx" });
   }
@@ -99,12 +103,20 @@ export async function initProject(root, options = {}) {
 
 export const stateDir = (root, config) => join(root, ".agent-talk", config.team);
 export const memberFile = (root, config, label) => join(stateDir(root, config), label + ".json");
-export const labels = (config) => config.label ? ["pm", config.label] : ["pm", ...Array.from({ length: config.workers }, (_, n) => "w-" + (n + 1))];
+export const invitationFile = (root, config) => join(stateDir(root, config), "invitation.json");
+export const labels = (config) => ["pm", ...Array.from({ length: config.workers }, (_, n) => "w-" + (n + 1))];
+
+// The invitation carries the shared ring token and public IDs, never a node token.
+async function saveInvitation(root, config, pm) {
+  const invitation = { ring_id: pm.ring_id, ring_token: pm.ring_token, pm_id: pm.node_id };
+  await savePrivate(invitationFile(root, config), invitation);
+  return invitation;
+}
 
 // Import only the invitation from a manually launched PM. Authenticate it first;
 // never create a replacement ring when adopting an existing team.
 export async function teamInvitation(root, config, client) {
-  const file = join(stateDir(root, config), "invitation.json");
+  const file = invitationFile(root, config);
   let invitation;
   try { invitation = JSON.parse(await readFile(file, "utf8")); }
   catch (e) {
@@ -116,8 +128,7 @@ export async function teamInvitation(root, config, client) {
     if (result?.ring_id !== pm.ring_id || !Array.isArray(result.nodes) || !result.nodes.some((node) => node.node_id === pm.node_id && node.role === "pm" && node.ring_id === pm.ring_id)) {
       throw error("Saved PM could not be verified in this ring; resume the PM first.");
     }
-    invitation = { ring_id: pm.ring_id, ring_token: pm.ring_token, pm_id: pm.node_id };
-    await savePrivate(file, invitation);
+    invitation = await saveInvitation(root, config, pm);
   }
   if (!["ring_id", "ring_token", "pm_id"].every((key) => typeof invitation?.[key] === "string" && invitation[key].length > 0)) {
     throw error("Invalid team invitation; resume the PM first.");
@@ -158,8 +169,14 @@ export async function inboxServer(root, options) {
 
 export async function provision(root, config, label, client) {
   if (!labels(config).includes(label)) throw error("Choose pm or a configured worker label.");
+  return enroll(root, config, label, label === "pm" ? "pm" : "worker", client);
+}
+
+// Shared by legacy start and add. The caller states the role, so add can only
+// join as a worker and never reaches the role-only PM path that creates a ring.
+export async function enroll(root, config, label, role, client) {
   await prepare(root, config);
-  const role = label === "pm" ? "pm" : "worker", file = memberFile(root, config, label);
+  const file = memberFile(root, config, label);
   const invitation = role === "worker" ? await teamInvitation(root, config, client) : undefined;
   const saved = await readMembership(file);
   if (saved && (saved.role !== role || (invitation && saved.ring_id !== invitation.ring_id))) {
@@ -182,8 +199,6 @@ export async function provision(root, config, label, client) {
   if (!["node_id", "token", "ring_id", "ring_token"].every((key) => typeof member?.[key] === "string" && member[key].length > 0) || member.role !== role ||
       (invitation && invitation.ring_id !== member.ring_id) || (saved && saved.ring_id !== member.ring_id)) throw error("Invalid registration response; no session was launched.");
   await savePrivate(file, member);
-  if (role === "pm") await savePrivate(join(stateDir(root, config), "invitation.json"), {
-    ring_id: member.ring_id, ring_token: member.ring_token, pm_id: member.node_id,
-  });
+  if (role === "pm") await saveInvitation(root, config, member);
   return { member, file, pmId: invitation?.pm_id };
 }

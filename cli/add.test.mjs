@@ -4,16 +4,19 @@ import { mkdtemp, readFile, writeFile, mkdir, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { allocateAgent, launchCommand } from "./dynamic.mjs";
+import { promisify } from "node:util";
+import { allocateAgent } from "./dynamic.mjs";
 import { savePrivate } from "./project.mjs";
 
 const pm = { role: "pm", node_id: "node-pm", token: "test-pm-secret", ring_id: "ring-existing", ring_token: "test-ring-secret" };
 const cli = fileURLToPath(new URL("./agent-talk.mjs", import.meta.url));
 const json = async (file) => JSON.parse(await readFile(file, "utf8"));
 const options = { team: "manual-4", client: "claude" };
+// Rejects on a nonzero exit with stderr in the message.
+const run = promisify(execFile);
 
 async function project(t, seed = true) {
   const root = await mkdtemp(join(tmpdir(), "agent-talk-add '"));
@@ -40,7 +43,6 @@ test("add uses only the explicit folder, saves one worker, and prints a native c
   await writeFile(join(root, ".agent-talk/manual-4/w-1.json"), "existing worker bytes");
   const launch = await allocateAgent(root, "cc-w5", options, async () => client);
   assert.equal(launch.client, "claude");
-  assert.match(launchCommand(root, launch), /&& claude /);
   assert.deepEqual(client.calls.map((call) => call.name), ["list_nodes", "register_node"]);
   assert.equal(client.calls[1].args.role, "worker");
   assert.equal(client.calls[1].args.ring_token, pm.ring_token);
@@ -102,15 +104,6 @@ test("invalid PM state and simultaneous allocations fail without replacing the r
   assert.deepEqual(await json(join(root, ".agent-talk/manual-4/pm.json")), pm);
 });
 
-async function run(command, args, { cwd, env } = {}) {
-  const child = spawn(command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
-  let stdout = "", stderr = "";
-  child.stdout.on("data", (data) => { stdout += data; });
-  child.stderr.on("data", (data) => { stderr += data; });
-  const [code] = await once(child, "close");
-  return { code, stdout, stderr };
-}
-
 test("CLI needs no init and prints a working native Claude command without launching it", async (t) => {
   const client = broker();
   const server = createServer(async (req, res) => {
@@ -137,18 +130,15 @@ test("CLI needs no init and prints a working native Claude command without launc
   await writeFile(join(bin, "claude"), `#!${process.execPath}\nrequire('node:fs').writeFileSync(process.env.CAPTURE, JSON.stringify(process.argv.slice(2)));\n`, { mode: 0o700 });
   const env = { ...process.env, PATH: bin + ":" + process.env.PATH, CAPTURE: join(root, "launch.json") };
   const added = await run(process.execPath, [cli, "add", "cc-w5", "--team", "manual-4", "--client", "claude", "--server", `http://127.0.0.1:${server.address().port}/mcp`], { cwd: root, env });
-  assert.equal(added.code, 0, added.stderr);
   await assert.rejects(stat(env.CAPTURE), { code: "ENOENT" }, "add must not launch Claude");
   const command = added.stdout.split("\n").find((line) => line.startsWith("cd "));
   assert.match(command, /&& claude /);
   for (const secret of [pm.token, pm.ring_token, "test-worker-secret"]) assert.ok(!added.stdout.includes(secret));
-  const launched = await run("/bin/sh", ["-c", command], { cwd: root, env });
-  assert.equal(launched.code, 0, launched.stderr);
+  await run("/bin/sh", ["-c", command], { cwd: root, env });
   const args = await json(env.CAPTURE);
   assert.equal(args[args.indexOf("--name") + 1], "cc-w5");
   const settings = await json(args[args.indexOf("--settings") + 1]);
   const hook = await run("/bin/sh", ["-c", settings.hooks.UserPromptSubmit[0].hooks[0].command], { cwd: root, env });
-  assert.equal(hook.code, 0, hook.stderr);
   assert.match(hook.stdout, /inbox empty/);
   assert.equal(client.calls.at(-1).name, "list_nodes");
   assert.ok(client.calls.every((call) => call.name !== "communicate"), "hooks must not receive mail");
