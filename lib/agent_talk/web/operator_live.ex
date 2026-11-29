@@ -79,28 +79,25 @@ defmodule AgentTalk.Web.OperatorLive do
 
         case Hub.broadcast(socket.assigns.ring, message) do
           {:ok, %{delivered_to: delivered, skipped: skipped}} ->
-            socket = assign(socket, :compose, "")
-
-            socket =
-              if skipped == [] do
-                socket
-              else
-                names = Enum.map_join(skipped, ", ", &"#{&1.name} (#{&1.node_id})")
-
-                put_flash(
-                  socket,
-                  :info,
-                  "Delivered to #{length(delivered)} members. Skipped full inboxes: #{names}. " <>
-                    "Skipped members will not receive this message. Retry only those members, not the whole ring."
-                )
-              end
-
-            {:noreply, socket}
+            {:noreply, socket |> assign(:compose, "") |> skip_notice(delivered, skipped)}
 
           {:error, _code, msg} ->
             {:noreply, put_flash(socket, :error, msg)}
         end
     end
+  end
+
+  defp skip_notice(socket, _delivered, []), do: socket
+
+  defp skip_notice(socket, delivered, skipped) do
+    names = Enum.map_join(skipped, ", ", &"#{&1.name} (#{&1.node_id})")
+
+    put_flash(
+      socket,
+      :info,
+      "Delivered to #{length(delivered)} members. Skipped full inboxes: #{names}. " <>
+        "Skipped members will not receive this message. Retry only those members, not the whole ring."
+    )
   end
 
   defp refresh(socket) do

@@ -290,21 +290,18 @@ defmodule AgentTalk.MCPTest do
              %{"node_id" => full["node_id"], "name" => "w-3", "reason" => "inbox_full"}
            ]
 
-    assert {:ok, response} =
-             Anubis.Client.call_tool(
-               name,
-               "communicate",
-               auth(pm, %{action: "send", to_role: "worker", message: "Nobody gets this"})
-             )
+    %{"structuredContent" => structured} =
+      tool_error_result(
+        name,
+        "communicate",
+        auth(pm, %{action: "send", to_role: "worker", message: "Nobody gets this"})
+      )
 
-    assert response.is_error,
-           "expected all-full tool error (response omitted to protect credentials)"
-
-    error = response.result["structuredContent"]["error"]
+    error = structured["error"]
     assert error["code"] == "inbox_full"
     assert error["message"] =~ "w-3 (#{full["node_id"]})"
     assert error["message"] =~ "w-4 (#{available["node_id"]})"
-    refute Map.has_key?(response.result["structuredContent"], "message_id")
+    refute Map.has_key?(structured, "message_id")
 
     assert [%{"id" => id, "message" => "New task"}] =
              call(name, "communicate", auth(available, %{action: "receive"}))["messages"]
@@ -368,11 +365,14 @@ defmodule AgentTalk.MCPTest do
     response.result["structuredContent"]
   end
 
-  defp tool_error(client, tool, args) do
+  defp tool_error_result(client, tool, args) do
     assert {:ok, response} = Anubis.Client.call_tool(client, tool, args)
     assert response.is_error, "expected a tool error (response omitted to protect credentials)"
-    Enum.map_join(response.result["content"], "\n", & &1["text"])
+    response.result
   end
+
+  defp tool_error(client, tool, args),
+    do: Enum.map_join(tool_error_result(client, tool, args)["content"], "\n", & &1["text"])
 
   defp auth(node, fields),
     do: Map.merge(%{node_id: node["node_id"], token: node["token"]}, fields)

@@ -293,18 +293,12 @@ defmodule AgentTalk.HubTest do
     hub: hub,
     pm: pm
   } do
-    full =
-      for name <- ["w-3", "w-4"],
-          do: register(hub, %{role: "worker", ring_token: pm.ring_token, name: name})
+    full = for name <- ["w-3", "w-4"], do: full_worker(hub, pm, name)
 
     available = join(hub, pm)
 
     assert {:error, :invalid_request, _} =
              send_message(hub, pm, %{to: [available.node_id, "missing"], message: "Unknown"})
-
-    for worker <- full, text <- ["One", "Two"] do
-      assert {:ok, _} = send_message(hub, pm, %{to: [worker.node_id], message: text})
-    end
 
     assert {:error, :inbox_full, error} =
              send_message(hub, pm, %{
@@ -328,9 +322,8 @@ defmodule AgentTalk.HubTest do
       clock: clock,
       pm: pm
     } do
-      full = register(hub, %{role: "worker", ring_token: pm.ring_token, name: "w-3"})
+      full = full_worker(hub, pm, "w-3")
       available = join(hub, pm)
-      for text <- ["One", "Two"], do: send_message(hub, pm, %{to: [full.node_id], message: text})
       Agent.update(clock, fn _ -> 30 * 86_400_000 end)
       full_id = full.node_id
       available_id = available.node_id
@@ -597,9 +590,8 @@ defmodule AgentTalk.HubTest do
     hub: hub,
     pm: pm
   } do
-    worker = register(hub, %{role: "worker", ring_token: pm.ring_token, name: "w-3"})
+    worker = full_worker(hub, pm, "w-3")
     other_pm = register(hub, %{role: "pm"})
-    for text <- ["One", "Two"], do: send_message(hub, pm, %{to: [worker.node_id], message: text})
     task = Task.async(fn -> Hub.list_nodes(auth(pm, %{wait_seconds: 10}), hub) end)
     await_waiter(hub, pm.node_id)
     pm_id = pm.node_id
@@ -1005,6 +997,13 @@ defmodule AgentTalk.HubTest do
   defp register(hub, args) do
     {:ok, node} = Hub.register(args, hub)
     node
+  end
+
+  # A named worker whose inbox already holds max_inbox (2) messages, One and Two.
+  defp full_worker(hub, pm, name) do
+    worker = register(hub, %{role: "worker", ring_token: pm.ring_token, name: name})
+    for text <- ["One", "Two"], do: send_message(hub, pm, %{to: [worker.node_id], message: text})
+    worker
   end
 
   defp join(hub, pm, role \\ "worker"),

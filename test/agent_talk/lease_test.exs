@@ -117,7 +117,9 @@ defmodule AgentTalk.LeaseTest do
     at(clock, 100_000)
     assert {:ok, %{evicted: true}} = Hub.evict(worker.node_id, hub)
     assert {:error, :not_registered, _} = receive_messages(hub, worker)
-    assert {:error, :not_registered, _} = Hub.register(worker, hub)
+    # Bound first so a failure cannot print the registration's tokens.
+    rejected = match?({:error, :not_registered, _}, Hub.register(worker, hub))
+    assert rejected, "evicted credentials must not renew"
     replacement = join(hub, pm)
     assert replacement.node_id != worker.node_id
     assert {:ok, %{messages: []}} = receive_messages(hub, replacement)

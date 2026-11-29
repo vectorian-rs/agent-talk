@@ -112,15 +112,11 @@ defmodule AgentTalk.HistoryTest do
       # An archive failure must not leak a partial delivery or success response.
       db = :sys.get_state(c.hub).history_db
 
-      :ok =
-        SQLite.execute(
-          db,
-          "CREATE TRIGGER fail_send BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'test failure'); END;"
-        )
+      fail_archive_inserts(db)
 
       assert {:error, :storage, _} = emit.()
       assert {:ok, %{inbox: %{pending_messages: 0}}} = Hub.list_nodes(auth(available), c.hub)
-      :ok = SQLite.execute(db, "DROP TRIGGER fail_send")
+      restore_archive_inserts(db)
 
       assert {:ok, %{message_id: id, delivered_to: delivered, skipped: [skipped]}} = emit.()
 
@@ -232,11 +228,7 @@ defmodule AgentTalk.HistoryTest do
   test "archive failures return errors without queueing sends or removing fetched batches", c do
     db = :sys.get_state(c.hub).history_db
 
-    :ok =
-      SQLite.execute(
-        db,
-        "CREATE TRIGGER fail_send BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'test failure'); END;"
-      )
+    fail_archive_inserts(db)
 
     assert {:error, :storage,
             "conversation archive unavailable; message operation was not applied"} =
@@ -244,7 +236,7 @@ defmodule AgentTalk.HistoryTest do
 
     assert {:ok, %{messages: []}} = receive_messages(c.hub, c.worker)
     assert {:ok, []} = History.daily(c.history_file, ~D[2026-11-10])
-    :ok = SQLite.execute(db, "DROP TRIGGER fail_send")
+    restore_archive_inserts(db)
     assert {:ok, _} = send_message(c, [c.worker.node_id], "First")
     assert {:ok, %{message_id: second}} = send_message(c, [c.worker.node_id], "Second")
 
@@ -320,4 +312,14 @@ defmodule AgentTalk.HistoryTest do
 
   defp receive_messages(hub, node), do: Hub.communicate(auth(node, %{action: "receive"}), hub)
   defp advance(clock, n), do: Agent.update(clock, &%{mono: &1.mono + n, wall: &1.wall + n})
+
+  defp fail_archive_inserts(db) do
+    :ok =
+      SQLite.execute(
+        db,
+        "CREATE TRIGGER fail_send BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'test failure'); END;"
+      )
+  end
+
+  defp restore_archive_inserts(db), do: :ok = SQLite.execute(db, "DROP TRIGGER fail_send")
 end

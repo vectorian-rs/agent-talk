@@ -186,8 +186,8 @@ defmodule AgentTalk.Hub do
   end
 
   # Restores every pending delivery, deliberately ignoring max_inbox: the
-  # backlog was accepted before shutdown, and emit_event already rejects new
-  # mail until it drains. The operator window (state.messages)
+  # backlog was accepted before shutdown, and partition_capacity/4 keeps new
+  # mail out of a full inbox until it drains. The operator window (state.messages)
   # is left untouched — recovery is not history.
   defp recover_inboxes(state, pending) do
     nodes =
@@ -258,9 +258,10 @@ defmodule AgentTalk.Hub do
         # A returning long poll updates presence, never allocates a new identity.
         # A healthy caller's renewal is presence-only, so only a caller that went
         # offline while parked is announced.
-        now = state.clock.()
+        node = state.nodes[node_id]
+        lapsed? = node != nil and not online?(node, state, state.clock.())
         updated = wake_waiter(state, node_id)
-        if online_ids(state, now) != online_ids(updated, now), do: notify(updated)
+        if lapsed?, do: notify(updated)
         {:noreply, updated}
 
       _ ->
@@ -383,7 +384,8 @@ defmodule AgentTalk.Hub do
     recipients = state |> ring_nodes(ring_id) |> Map.keys() |> Enum.sort()
 
     with :ok <- validate_message(message),
-         :ok <- validate_recipients(recipients) do
+         :ok <- validate_recipients(recipients),
+         {:ok, available, skipped} <- partition_capacity(recipients, state, true, true) do
       sender = %{
         id: @operator_id,
         role: @operator_role,
@@ -392,7 +394,7 @@ defmodule AgentTalk.Hub do
         ring_id: ring_id
       }
 
-      emit_event(state, sender, recipients, message, nil, "decision", true, true)
+      emit_event(state, sender, available, message, nil, "decision", true, skipped)
     else
       {:error, _, _} = error -> {error, state}
     end
@@ -669,7 +671,9 @@ defmodule AgentTalk.Hub do
          :ok <- validate_body(Map.get(args, :message), kind),
          :ok <- validate_reply_to(Map.get(args, :reply_to)),
          {:ok, recipients} <- recipients(args, ring_nodes(state, node.ring_id), node.node_id),
-         :ok <- validate_broadcast(kind, recipients) do
+         :ok <- validate_broadcast(kind, recipients),
+         {:ok, available, skipped} <-
+           partition_capacity(recipients, state, expects_reply, Map.get(args, :to_role) != nil) do
       sender = %{
         id: node.node_id,
         role: node.role,
@@ -681,12 +685,12 @@ defmodule AgentTalk.Hub do
       emit_event(
         state,
         sender,
-        recipients,
+        available,
         args.message,
         Map.get(args, :reply_to),
         kind,
         expects_reply,
-        Map.get(args, :to_role) != nil
+        skipped
       )
     else
       {:error, _, _} = error -> {error, state}
@@ -757,35 +761,32 @@ defmodule AgentTalk.Hub do
 
   defp validate_recipients(_), do: :ok
 
-  # Single construction + delivery site for a ring message. An agent send and an
-  # operator broadcast each build a `sender` descriptor and call this, so the
-  # event schema (see @message_fields) stays defined in exactly one place and
-  # both paths archive, deliver and render identically.
-  defp emit_event(state, sender, recipients, message, reply_to, kind, expects_reply, best_effort?) do
-    # Information mail never wakes its reader, so it must not crowd out work: an
-    # actionable send counts only actionable mail against max_inbox, and other
-    # mail counts every message.
-    count = if expects_reply, do: &actionable_count/1, else: &:queue.len/1
+  # Explicit sends are all-or-nothing. Role sends and operator broadcasts skip
+  # full inboxes, unless every inbox is full. Information mail never wakes its
+  # reader, so it must not crowd out work: an actionable send counts only
+  # actionable mail against max_inbox, and other mail counts every message.
+  defp partition_capacity(recipients, state, actionable, partial?) do
+    count = if actionable, do: &actionable_count/1, else: &:queue.len/1
 
     {full, available} =
       Enum.split_with(recipients, &(count.(state.nodes[&1].inbox) >= state.max_inbox))
 
-    if full != [] and (not best_effort? or available == []) do
-      blockers = Enum.map_join(full, ", ", &"#{node_name(state.nodes[&1])} (#{&1})")
+    skipped =
+      Enum.map(full, &%{node_id: &1, name: node_name(state.nodes[&1]), reason: "inbox_full"})
 
-      {{:error, :inbox_full, "recipient inboxes full: #{blockers}; no messages were delivered"},
-       state}
+    if full != [] and (not partial? or available == []) do
+      blockers = Enum.map_join(skipped, ", ", &"#{&1.name} (#{&1.node_id})")
+      {:error, :inbox_full, "recipient inboxes full: #{blockers}; no messages were delivered"}
     else
-      skipped =
-        Enum.map(full, fn id ->
-          %{node_id: id, name: node_name(state.nodes[id]), reason: "inbox_full"}
-        end)
-
-      enqueue_event(state, sender, available, message, reply_to, kind, expects_reply, skipped)
+      {:ok, available, skipped}
     end
   end
 
-  defp enqueue_event(state, sender, recipients, message, reply_to, kind, expects_reply, skipped) do
+  # Single construction + delivery site for a ring message. An agent send and an
+  # operator broadcast each build a `sender` descriptor and call this, so the
+  # event schema (see @message_fields) stays defined in exactly one place and
+  # both paths archive, deliver and render identically.
+  defp emit_event(state, sender, recipients, message, reply_to, kind, expects_reply, skipped) do
     {id, state} = allocate_id("message", state)
 
     event = %{
