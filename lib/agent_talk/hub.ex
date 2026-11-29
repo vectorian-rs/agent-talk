@@ -53,7 +53,13 @@ defmodule AgentTalk.Hub do
   # An ack is a receipt on its parent, never a new message.
   @kinds ["message", "handoff", "decision", "status", "fyi", "ack"]
   @actionable_kinds ["message", "handoff", "decision"]
+  @information_kinds ["status", "fyi"]
   @max_body_bytes 1_000
+
+  # Only send carries addressing and content; receive and status reject them.
+  @content_fields [:to, :to_role, :message, :reply_to, :kind, :expects_reply]
+
+  def kinds, do: @kinds
 
   def start_link(opts) do
     GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
@@ -393,7 +399,7 @@ defmodule AgentTalk.Hub do
   end
 
   # Fan one operator message out to every current member of a ring, built and
-  # delivered through emit_event/5 from a synthetic operator sender (no ring
+  # delivered through emit_event from a synthetic operator sender (no ring
   # project, so project is nil). handle_call's persist + archive + broadcast +
   # wake-waiters wrapper then applies, exactly as for a send.
   defp dispatch({:broadcast, ring_id, message}, state, _now) do
@@ -643,37 +649,24 @@ defmodule AgentTalk.Hub do
     end
   end
 
-  # Only send carries addressing and content; receive and status reject those
-  # fields so a misdirected one is an error, not a silently ignored no-op.
-  defp content_fields?(args) do
-    Enum.any?(
-      [:to, :to_role, :message, :reply_to, :kind, :expects_reply],
-      &(Map.get(args, &1) != nil)
-    )
-  end
+  # A misdirected content field is an error, not a silently ignored no-op.
+  defp content_fields?(args), do: Enum.any?(@content_fields, &(Map.get(args, &1) != nil))
+
+  defp content_fields_error(action),
+    do:
+      {:error, :invalid_request, "#{action} takes no #{Enum.join(@content_fields, ", ")} fields"}
 
   defp communicate(%{action: "receive"} = args, state, node) do
     cond do
       content_fields?(args) ->
-        {{:error, :invalid_request, "receive takes no to, to_role, message or reply_to fields"},
-         state}
+        {content_fields_error("receive"), state}
 
       :queue.is_empty(node.inbox) ->
         {{:ok, %{messages: []}}, state}
 
       true ->
         messages = :queue.to_list(node.inbox)
-        received_ids = MapSet.new(messages, & &1.id)
-
-        history =
-          Enum.map(state.messages, fn event ->
-            if MapSet.member?(received_ids, event.id) do
-              %{event | received_by: Enum.uniq([node.node_id | event.received_by])}
-            else
-              event
-            end
-          end)
-
+        history = mark_received(state.messages, MapSet.new(messages, & &1.id), node.node_id)
         updated = put_in(state.nodes[node.node_id].inbox, :queue.new())
         {{:ok, %{messages: messages}}, %{updated | messages: history}}
     end
@@ -684,8 +677,7 @@ defmodule AgentTalk.Hub do
     expects_reply = Map.get(args, :expects_reply, kind in @actionable_kinds)
 
     with :ok <- validate_kind(kind),
-         :ok <- validate_expects_reply(expects_reply),
-         :ok <- validate_body(Map.get(args, :message), kind) do
+         :ok <- validate_expects_reply(expects_reply) do
       if kind == "ack" do
         acknowledge(args, state, node)
       else
@@ -702,8 +694,7 @@ defmodule AgentTalk.Hub do
   # renewed by authenticate/3).
   defp communicate(%{action: "status"} = args, state, node) do
     if content_fields?(args) do
-      {{:error, :invalid_request, "status takes no to, to_role, message or reply_to fields"},
-       state}
+      {content_fields_error("status"), state}
     else
       sent =
         for event <- state.messages, event.from == node.node_id do
@@ -722,7 +713,8 @@ defmodule AgentTalk.Hub do
   end
 
   defp send_message(args, state, node, kind, expects_reply) do
-    with :ok <- validate_reply_to(Map.get(args, :reply_to)),
+    with :ok <- validate_body(Map.get(args, :message), kind),
+         :ok <- validate_reply_to(Map.get(args, :reply_to)),
          {:ok, recipients} <- recipients(args, ring_nodes(state, node.ring_id), node.node_id),
          :ok <- validate_broadcast(kind, recipients),
          :ok <- check_capacity(recipients, state) do
@@ -758,18 +750,18 @@ defmodule AgentTalk.Hub do
 
       id ->
         recorded = Enum.any?(state.messages, &(&1.id == id))
-
-        messages =
-          Enum.map(state.messages, fn event ->
-            if event.id == id do
-              %{event | received_by: Enum.uniq([node.node_id | event.received_by])}
-            else
-              event
-            end
-          end)
-
+        messages = mark_received(state.messages, MapSet.new([id]), node.node_id)
         {{:ok, %{receipt: id, recorded: recorded}}, %{state | messages: messages}}
     end
+  end
+
+  # Records node_id as a reader of each listed message in the history window.
+  defp mark_received(messages, ids, node_id) do
+    Enum.map(messages, fn event ->
+      if MapSet.member?(ids, event.id),
+        do: %{event | received_by: Enum.uniq([node_id | event.received_by])},
+        else: event
+    end)
   end
 
   defp recipients(args, nodes, sender) do
@@ -861,8 +853,6 @@ defmodule AgentTalk.Hub do
   defp validate_expects_reply(_value),
     do: {:error, :invalid_request, "expects_reply must be true or false"}
 
-  defp validate_body(_message, "ack"), do: :ok
-
   defp validate_body(message, kind) do
     with :ok <- validate_message(message) do
       if kind == "decision" or byte_size(message) <= @max_body_bytes do
@@ -874,12 +864,11 @@ defmodule AgentTalk.Hub do
     end
   end
 
-  # A status is one reader's information, not a broadcast. Decisions are the
-  # only kind that reaches every member in one send.
+  # Status and fyi go to at most two recipients; other kinds may broadcast.
   defp validate_broadcast(kind, recipients)
-       when kind in ["status", "fyi"] and length(recipients) > 2 do
+       when kind in @information_kinds and length(recipients) > 2 do
     {:error, :invalid_request,
-     "a #{kind} goes to the PM or one peer; the record is the broadcast"}
+     "a #{kind} goes to at most two recipients; the record is the broadcast"}
   end
 
   defp validate_broadcast(_kind, _recipients), do: :ok

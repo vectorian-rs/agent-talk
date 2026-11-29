@@ -163,8 +163,7 @@ export class InboxWatcher {
         this.notified = true;
         this.attempts++;
         const sent = await this.requestWake({ kind: "inbox", node_id: member.node_id, role: member.role,
-          ring_id: member.ring_id, pending_messages: inbox.pending_messages,
-          pending_actionable: actionable }, runId);
+          ring_id: member.ring_id, pending_messages: inbox.pending_messages }, runId);
         // A stop() during the wake must not let this run clear the restarted
         // run's notified flag, which would let it wake a second time.
         if (this.stale(runId)) return;
