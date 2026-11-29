@@ -39,7 +39,7 @@ For the example above:
 Either `invitation.json` or `pm.json` must exist before adding a worker. If only
 `pm.json` exists, the CLI verifies the saved PM with the server and copies only
 the invitation and public IDs. It never copies the private PM node token.
-Expired PM credentials require the operator to resume that PM first.
+A missing or revoked PM membership must be restored by the operator first.
 
 A missing or empty folder is an error. It is never treated as a new ring.
 Existing memberships are not overwritten or reused by add. Choose another
@@ -62,16 +62,16 @@ sessions using the same membership.
 ## Inbox and recovery
 
 Claude checks its inbox during onboarding and uses `SessionStart` and
-`UserPromptSubmit` hooks to report pending mail. These checks renew its lease
+`UserPromptSubmit` hooks to report pending mail. These checks update its presence
 without receiving messages; the model uses the MCP communicate tool to receive.
 An idle Claude session is not awakened automatically. Prompt it to check its
 inbox when needed. Pi keeps its existing background watcher.
 
 Keep the printed command to restart that session later, using the same files
-only after its previous process is stopped. On expiry, the transport instructions
-tell Claude to rejoin the saved ring, save the full registration privately, and
-notify the verified PM of the changed identity. Invalid invitations need the
-operator, never a silently created ring. Reconcile work with the project record.
+only after its previous process is stopped. Membership does not expire. If the
+server reports it missing or revoked, or rejects the saved token, the transport
+instructions tell Claude to stop and ask the operator, never to rejoin or create a
+ring. Reconcile work with the project record.
 
 The legacy `init` and `start` commands still support existing TOML-based projects.
 They are not required by this file-based add flow. Creating a new PM ring remains
