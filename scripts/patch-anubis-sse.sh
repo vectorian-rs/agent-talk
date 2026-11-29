@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 patch=patches/anubis_mcp-sse-read-timeout.patch
-if ! grep -q '{<<"version">>,<<"2.2.0">>}' deps/anubis_mcp/hex_metadata.config; then
+if ! grep -qF '{<<"version">>,<<"2.2.0">>}' deps/anubis_mcp/hex_metadata.config; then
   echo 'Anubis MCP is not 2.2.0; update the SSE timeout patch before upgrading.' >&2
   exit 1
 fi

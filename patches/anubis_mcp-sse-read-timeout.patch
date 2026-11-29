@@ -1,16 +1,16 @@
 diff --git a/lib/anubis/sse/streaming.ex b/lib/anubis/sse/streaming.ex
 --- a/lib/anubis/sse/streaming.ex
 +++ b/lib/anubis/sse/streaming.ex
-@@ -160,6 +160,12 @@
-       loop(conn, idle_timeout, session_id, event_counter, last_id)
-     end
- 
-+    defp handle_message(:read_timeout, conn, idle_timeout, session_id, event_counter, last_id) do
-+      # Bandit's idle read timer can fire while this process owns the SSE loop.
-+      # SSE writes detect disconnects; there is no request body left to read.
-+      loop(conn, idle_timeout, session_id, event_counter, last_id)
-+    end
-+
-     defp handle_message(msg, conn, idle_timeout, session_id, event_counter, last_id) do
-       Logging.transport_event("sse_unknown_message", %{session_id: session_id, message: inspect(msg)}, level: :warning)
-       loop(conn, idle_timeout, session_id, event_counter, last_id)
+@@ -105,7 +105,11 @@ if Code.ensure_loaded?(Plug) do
+     # exactly-once across the register-then-replay window.
+     defp loop(conn, idle_timeout, session_id, event_counter, last_id) do
+       receive do
+-        message -> handle_message(message, conn, idle_timeout, session_id, event_counter, last_id)
++        # Thousand Island's lazy read timer message belongs to the connection
++        # handler, which re-arms its idle timeout from it once this response
++        # ends. Consuming it here would leave a keep-alive connection with none.
++        message when message != :read_timeout ->
++          handle_message(message, conn, idle_timeout, session_id, event_counter, last_id)
+       after
+         idle_timeout ->
+           handle_message(:sse_keepalive, conn, idle_timeout, session_id, event_counter, last_id)
