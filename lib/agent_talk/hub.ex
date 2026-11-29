@@ -50,8 +50,8 @@ defmodule AgentTalk.Hub do
 
   # Message semantics. A handoff, decision or plain message asks for work and
   # wakes a parked waiter; a status or fyi waits for the recipient's next turn.
-  # An ack is a receipt on its parent, never a new message.
-  @kinds ["message", "handoff", "decision", "status", "fyi", "ack"]
+  # receive already records collection, so there is no receipt kind.
+  @kinds ["message", "handoff", "decision", "status", "fyi"]
   @actionable_kinds ["message", "handoff", "decision"]
   @information_kinds ["status", "fyi"]
   @max_body_bytes 1_000
@@ -187,7 +187,7 @@ defmodule AgentTalk.Hub do
   end
 
   # Restores every pending delivery, deliberately ignoring max_inbox: the
-  # backlog was accepted before shutdown, and check_capacity/2 already
+  # backlog was accepted before shutdown, and check_capacity/3 already
   # rejects new mail until it drains. The operator window (state.messages)
   # is left untouched — recovery is not history.
   defp recover_inboxes(state, pending) do
@@ -407,7 +407,7 @@ defmodule AgentTalk.Hub do
 
     with :ok <- validate_message(message),
          :ok <- validate_recipients(recipients),
-         :ok <- check_capacity(recipients, state) do
+         :ok <- check_capacity(recipients, state, true) do
       sender = %{
         id: @operator_id,
         role: @operator_role,
@@ -666,7 +666,17 @@ defmodule AgentTalk.Hub do
 
       true ->
         messages = :queue.to_list(node.inbox)
-        history = mark_received(state.messages, MapSet.new(messages, & &1.id), node.node_id)
+        received_ids = MapSet.new(messages, & &1.id)
+
+        history =
+          Enum.map(state.messages, fn event ->
+            if MapSet.member?(received_ids, event.id) do
+              %{event | received_by: Enum.uniq([node.node_id | event.received_by])}
+            else
+              event
+            end
+          end)
+
         updated = put_in(state.nodes[node.node_id].inbox, :queue.new())
         {{:ok, %{messages: messages}}, %{updated | messages: history}}
     end
@@ -677,12 +687,29 @@ defmodule AgentTalk.Hub do
     expects_reply = Map.get(args, :expects_reply, kind in @actionable_kinds)
 
     with :ok <- validate_kind(kind),
-         :ok <- validate_expects_reply(expects_reply) do
-      if kind == "ack" do
-        acknowledge(args, state, node)
-      else
-        send_message(args, state, node, kind, expects_reply)
-      end
+         :ok <- validate_expects_reply(kind, expects_reply),
+         :ok <- validate_body(Map.get(args, :message), kind),
+         :ok <- validate_reply_to(Map.get(args, :reply_to)),
+         {:ok, recipients} <- recipients(args, ring_nodes(state, node.ring_id), node.node_id),
+         :ok <- validate_broadcast(kind, recipients),
+         :ok <- check_capacity(recipients, state, expects_reply) do
+      sender = %{
+        id: node.node_id,
+        role: node.role,
+        name: node_name(node),
+        project: Map.get(node, :project),
+        ring_id: node.ring_id
+      }
+
+      emit_event(
+        state,
+        sender,
+        recipients,
+        args.message,
+        Map.get(args, :reply_to),
+        kind,
+        expects_reply
+      )
     else
       {:error, _, _} = error -> {error, state}
     end
@@ -710,58 +737,6 @@ defmodule AgentTalk.Hub do
 
       {{:ok, %{sent: sent}}, state}
     end
-  end
-
-  defp send_message(args, state, node, kind, expects_reply) do
-    with :ok <- validate_body(Map.get(args, :message), kind),
-         :ok <- validate_reply_to(Map.get(args, :reply_to)),
-         {:ok, recipients} <- recipients(args, ring_nodes(state, node.ring_id), node.node_id),
-         :ok <- validate_broadcast(kind, recipients),
-         :ok <- check_capacity(recipients, state) do
-      sender = %{
-        id: node.node_id,
-        role: node.role,
-        name: node_name(node),
-        project: Map.get(node, :project),
-        ring_id: node.ring_id
-      }
-
-      emit_event(
-        state,
-        sender,
-        recipients,
-        Map.get(args, :message),
-        Map.get(args, :reply_to),
-        kind,
-        expects_reply
-      )
-    else
-      {:error, _, _} = error -> {error, state}
-    end
-  end
-
-  # An explicit ack is the receipt the sender would otherwise ask for in prose.
-  # It records the reader on the parent and queues nothing.
-  defp acknowledge(args, state, node) do
-    case Map.get(args, :reply_to) do
-      nil ->
-        {{:error, :invalid_request, "an ack requires reply_to naming the message it answers"},
-         state}
-
-      id ->
-        recorded = Enum.any?(state.messages, &(&1.id == id))
-        messages = mark_received(state.messages, MapSet.new([id]), node.node_id)
-        {{:ok, %{receipt: id, recorded: recorded}}, %{state | messages: messages}}
-    end
-  end
-
-  # Records node_id as a reader of each listed message in the history window.
-  defp mark_received(messages, ids, node_id) do
-    Enum.map(messages, fn event ->
-      if MapSet.member?(ids, event.id),
-        do: %{event | received_by: Enum.uniq([node_id | event.received_by])},
-        else: event
-    end)
   end
 
   defp recipients(args, nodes, sender) do
@@ -799,8 +774,13 @@ defmodule AgentTalk.Hub do
     end
   end
 
-  defp check_capacity(recipients, state) do
-    if Enum.any?(recipients, &(:queue.len(state.nodes[&1].inbox) >= state.max_inbox)) do
+  # Information mail never wakes its reader, so it must not crowd out work: an
+  # actionable send counts only actionable mail against max_inbox, and other
+  # mail is refused once the inbox holds max_inbox messages of any kind.
+  defp check_capacity(recipients, state, actionable) do
+    count = if actionable, do: &actionable_count/1, else: &:queue.len/1
+
+    if Enum.any?(recipients, &(count.(state.nodes[&1].inbox) >= state.max_inbox)) do
       {:error, :inbox_full, "a recipient inbox is full; no messages were delivered"}
     else
       :ok
@@ -848,18 +828,22 @@ defmodule AgentTalk.Hub do
   defp validate_kind(_kind),
     do: {:error, :invalid_request, "kind must be one of #{Enum.join(@kinds, ", ")}"}
 
-  defp validate_expects_reply(value) when is_boolean(value), do: :ok
+  # A status or fyi never asks for work, so it cannot expect a reply.
+  defp validate_expects_reply(kind, true) when kind in @information_kinds,
+    do: {:error, :invalid_request, "a #{kind} expects no reply; send a message to ask for one"}
 
-  defp validate_expects_reply(_value),
+  defp validate_expects_reply(_kind, value) when is_boolean(value), do: :ok
+
+  defp validate_expects_reply(_kind, _value),
     do: {:error, :invalid_request, "expects_reply must be true or false"}
 
   defp validate_body(message, kind) do
     with :ok <- validate_message(message) do
-      if kind == "decision" or byte_size(message) <= @max_body_bytes do
-        :ok
-      else
+      if kind in @information_kinds and byte_size(message) > @max_body_bytes do
         {:error, :invalid_request,
-         "a #{kind} message is at most #{@max_body_bytes} bytes; put the detail in the record"}
+         "a #{kind} is at most #{@max_body_bytes} bytes; put the detail in the record"}
+      else
+        :ok
       end
     end
   end
@@ -873,8 +857,10 @@ defmodule AgentTalk.Hub do
 
   defp validate_broadcast(_kind, _recipients), do: :ok
 
+  # Mail archived before kinds existed recovers with expects_reply nil and
+  # stays actionable.
   defp actionable_count(inbox) do
-    Enum.count(:queue.to_list(inbox), &Map.get(&1, :expects_reply, true))
+    Enum.count(:queue.to_list(inbox), &(Map.get(&1, :expects_reply) != false))
   end
 
   defp validate_message(message) when is_binary(message) do

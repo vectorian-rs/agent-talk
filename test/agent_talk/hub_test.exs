@@ -796,22 +796,43 @@ defmodule AgentTalk.HubTest do
     assert Map.has_key?(message, :project)
   end
 
-  test "an ack records a receipt and queues nothing", %{hub: hub, pm: pm} do
+  test "information never expects a reply, and there is no receipt kind", %{hub: hub, pm: pm} do
     worker = join(hub, pm)
 
-    assert {:ok, %{message_id: id}} =
-             send_message(hub, pm, %{
-               to: [worker.node_id],
-               message: "pick up #1 feature",
-               kind: "handoff"
-             })
+    for kind <- ["status", "fyi"] do
+      assert {:error, :invalid_request, why} =
+               send_message(hub, pm, %{
+                 to: [worker.node_id],
+                 message: "the budget moved",
+                 kind: kind,
+                 expects_reply: true
+               })
 
-    assert {:ok, %{receipt: ^id, recorded: true}} =
-             send_message(hub, worker, %{reply_to: id, kind: "ack"})
+      assert why =~ "expects no reply"
+    end
 
-    assert {:ok, %{sent: sent}} = Hub.communicate(auth(pm, %{action: "status"}), hub)
-    assert Enum.any?(sent, &(&1.id == id and worker.node_id in &1.received_by))
-    assert {:ok, %{inbox: %{pending_messages: 0}}} = Hub.list_nodes(auth(pm), hub)
+    assert {:error, :invalid_request, why} =
+             send_message(hub, worker, %{to: [pm.node_id], message: "got it", kind: "ack"})
+
+    assert why =~ "kind must be one of"
+    assert {:ok, %{inbox: %{pending_messages: 0}}} = Hub.list_nodes(auth(worker), hub)
+  end
+
+  test "information mail cannot crowd work out of an inbox", %{hub: hub, pm: pm} do
+    worker = join(hub, pm)
+    status = %{to: [worker.node_id], message: "the budget moved", kind: "status"}
+    handoff = %{to: [worker.node_id], message: "pick up #1 feature", kind: "handoff"}
+
+    assert {:ok, _} = send_message(hub, pm, status)
+    assert {:ok, _} = send_message(hub, pm, status)
+    assert {:error, :inbox_full, _} = send_message(hub, pm, status)
+
+    assert {:ok, _} = send_message(hub, pm, handoff)
+    assert {:ok, _} = send_message(hub, pm, handoff)
+    assert {:error, :inbox_full, _} = send_message(hub, pm, handoff)
+
+    assert {:ok, %{inbox: %{pending_messages: 4, pending_actionable: 2}}} =
+             Hub.list_nodes(auth(worker), hub)
   end
 
   test "a status goes to at most two recipients; a decision may broadcast", %{hub: hub, pm: pm} do
@@ -833,17 +854,23 @@ defmodule AgentTalk.HubTest do
              })
   end
 
-  test "an information body is capped; a decision is not", %{hub: hub, pm: pm} do
+  test "an information body is capped; work is not", %{hub: hub, pm: pm} do
     worker = join(hub, pm)
     long = String.duplicate("a", 1_001)
 
-    assert {:error, :invalid_request, why} =
-             send_message(hub, pm, %{to: [worker.node_id], message: long, kind: "status"})
+    for kind <- ["status", "fyi"] do
+      assert {:error, :invalid_request, why} =
+               send_message(hub, pm, %{to: [worker.node_id], message: long, kind: kind})
 
-    assert why =~ "put the detail in the record"
+      assert why =~ "put the detail in the record"
+    end
 
-    assert {:ok, _} =
-             send_message(hub, pm, %{to: [worker.node_id], message: long, kind: "decision"})
+    for kind <- ["message", "handoff", "decision"] do
+      assert {:ok, _} =
+               send_message(hub, pm, %{to: [worker.node_id], message: long, kind: kind})
+
+      assert {:ok, %{messages: [_]}} = receive_messages(hub, worker)
+    end
   end
 
   defp register(hub, args) do

@@ -9,9 +9,9 @@ defmodule AgentTalk.Tools.Communicate do
   Call receive between tasks to collect messages; use register_node for an idle heartbeat.
   When answering a specific message, set reply_to to its id so the answer can be
   matched to the task it resolves. Set kind to status or fyi for information the
-  recipient should read at its next turn but not wake for; send kind=ack with
-  reply_to instead of a receipt message. A status or fyi goes to at most two
-  recipients, never a broadcast.
+  recipient should read at its next turn but not wake for. A status or fyi expects
+  no reply and goes to at most two recipients, never a broadcast. Receive records
+  collection, so send no receipt or acknowledgment.
   Use status to see your own recent sends and which recipients have received each,
   without removing anything.
   """
@@ -29,12 +29,12 @@ defmodule AgentTalk.Tools.Communicate do
     field(
       :kind,
       {:enum, AgentTalk.Hub.kinds()},
-      description:
-        "message is the default; status/fyi never wake the recipient; ack records a receipt and queues nothing"
+      description: "message is the default; status/fyi never wake the recipient"
     )
 
     field(:expects_reply, :boolean,
-      description: "Defaults to true for message/handoff/decision and false for status/fyi"
+      description:
+        "Defaults to true for message/handoff/decision; status/fyi cannot expect a reply"
     )
   end
 
