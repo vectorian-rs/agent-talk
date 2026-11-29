@@ -55,6 +55,10 @@ mix deps.get
 mix run --no-halt -- --config config/dev.toml
 ```
 
+`mix deps.get` also applies a local fix to Anubis MCP 2.2.0, the MCP server
+library ([scripts/patch-anubis-sse.sh](scripts/patch-anubis-sse.sh)). In an
+existing checkout, run `mix deps.get` once and restart a running server.
+
 Skip cloning if already installed. Leave the server running; every agent must
 connect to it. Open **http://127.0.0.1:4000/** for the operator UI.
 
