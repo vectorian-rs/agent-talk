@@ -235,6 +235,7 @@ defmodule AgentTalk.OperatorLiveTest do
 
     assert has_element?(view, "#operator-notice", "Delivered to 2 members")
     assert has_element?(view, "#operator-notice", "w-3 (#{full.node_id})")
+    assert has_element?(view, "#operator-notice[role=status]:not(.operator-error)")
     assert has_element?(view, "#operator-notice", "Skipped members will not receive this message")
     assert has_element?(view, "#operator-notice", "Retry only those members, not the whole ring")
     refute has_element?(view, "#operator-broadcast textarea", "New task")

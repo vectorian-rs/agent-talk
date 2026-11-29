@@ -174,6 +174,33 @@ test("a human prompt resumes automatic turns after cancellation while checks con
   }
 });
 
+test("a rejected token sends the session to the operator, never to rejoin", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "agent-talk-pi-token-"));
+  const file = join(dir, "worker.json");
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    const request = JSON.parse(options.body);
+    if (request.method === "notifications/initialized") return new Response(null, { status: 202 });
+    const result = request.method === "initialize" ? { protocolVersion: "2025-11-25" } :
+      { isError: true, structuredContent: { error: { code: "invalid_token" } } };
+    return Response.json({ jsonrpc: "2.0", id: request.id, result });
+  });
+  const r = runtime(dir, { "agent-talk-membership": file });
+  try {
+    await writeFile(file, JSON.stringify({
+      node_id: "node-test", token: "test-only-private", ring_id: "ring-test", role: "worker",
+    }));
+    await r.hooks.session_start({ reason: "startup" }, r.ctx);
+    for (let n = 0; n < 20 && r.messages.length === 0; n++) await new Promise(setImmediate);
+    assert.equal(r.messages.length, 1);
+    assert.match(r.messages[0].message.content, /Tell the operator/);
+    assert.match(r.messages[0].message.content, /Do not rejoin/);
+    assert.doesNotMatch(r.messages[0].message.content, /ring_token|test-only-private/);
+  } finally {
+    r.hooks.session_shutdown();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("reload repairs an invalid saved path from this session's explicit launch binding", async () => {
   const dir = await mkdtemp(join(tmpdir(), "agent-talk-pi-binding-"));
   const r = runtime(dir, { "agent-talk-membership": ".agent-talk/w-1.json" });

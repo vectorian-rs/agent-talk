@@ -265,8 +265,8 @@ defmodule AgentTalk.Web.OperatorLive do
       <p
         :if={Phoenix.Flash.get(@flash, :info)}
         id="operator-notice"
-        class="operator-error"
-        role="alert"
+        class="operator-notice"
+        role="status"
         phx-click="clear_error"
         title="Dismiss"
       >
@@ -357,7 +357,7 @@ defmodule AgentTalk.Web.OperatorLive do
                   class="agent-evict"
                   phx-click="evict"
                   phx-value-node_id={node.node_id}
-                  data-confirm={"Evict #{node.name}? This revokes its membership and discards #{node.pending_messages} queued message(s). Its saved credentials will no longer work."}
+                  data-confirm={"Evict #{node.name}? This revokes its membership and discards #{node.pending_messages} queued message(s). Its node token stops working; the ring invitation still admits new joins."}
                   title="Revoke this membership"
                 >
                   Evict

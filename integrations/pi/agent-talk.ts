@@ -57,12 +57,11 @@ export default function agentTalk(pi: ExtensionAPI) {
       loadMembership: () => readMembership(file),
       wake: (event: { kind: string; node_id?: string; pending_messages?: number }) => {
         const content = event.kind === "recovery" ?
-          "AgentTalk rejected this session's saved membership. Read " + JSON.stringify(file) +
-          " privately. Rejoin the existing ring " +
-          "with role and ring_token if necessary, save the complete successful response " +
-          "atomically with mode 0600, and notify peers of a changed ID. " +
-          "An invalid ring invitation requires the operator. Do not create another PM ring " +
-          "as recovery, print credentials, or retry registration endlessly." :
+          "AgentTalk rejected this session's saved membership in " + JSON.stringify(file) +
+          ". Membership survives inactivity and server restarts, so the saved file is wrong " +
+          "or the membership was revoked. Do not rejoin, register a replacement identity or " +
+          "create another PM ring. Tell the operator, who can restore the correct file or " +
+          "explicitly replace this membership. Do not print credentials or retry registration." :
           "AgentTalk inbox notification for " + event.node_id + ": " +
           event.pending_messages + " queued message(s). Read this session's registration " +
           "privately from " + JSON.stringify(file) + ' and call communicate(action="receive") ' +
