@@ -122,9 +122,9 @@ Prepare private invitations from the returned template for w-1 and w-2,
 both role=worker, using .agent-talk/w-1.json and .agent-talk/w-2.json.
 Include the PM ID, ring ID and ring invitation, never your private node token.
 Tell each worker to follow its existing instructions, resume only a matching role/ring or
-join with role=worker and ring_token, save its full response, verify the PM
-through list_nodes, and send "joined <label>". Include automatic inbox
-handling and the shared reply rules. I will launch the workers.
+join with role=worker, ring_token and name=<label>, save its full response and
+verify the PM through list_nodes. Include automatic inbox handling and the
+shared reply rules. I will launch the workers.
 
 Handle replies and coordinate authorized work under the project's approval gates.
 ```
@@ -152,14 +152,15 @@ invitation and PM ID, with instructions equivalent to this worker prompt
 ```text
 Follow this session's existing instructions as worker w-1, with automatic inbox handling.
 Use .agent-talk/w-1.json. Resume only if its role and ring match this invitation;
-otherwise join with role=worker and the invited ring_token. Save the complete
-response under the shared rules before another call.
-Verify the invited PM through list_nodes, then send "joined w-1" to its ID.
-Handle verified PM requests and reply under the shared rules.
+otherwise join with role=worker, the invited ring_token and name=w-1. Save the
+complete response under the shared rules before another call.
+Verify the invited PM through list_nodes. Handle its requests and reply under
+the shared rules.
 ```
 
-The PM maps labels to verified sender IDs. Separate assignments target those
-IDs; the shared `worker` role does not distinguish workers.
+list_nodes shows each worker's label as its name, so the PM maps labels to node
+IDs without a join message. Separate assignments target those IDs; the shared
+`worker` role does not distinguish workers.
 
 ### 5. Check the team
 

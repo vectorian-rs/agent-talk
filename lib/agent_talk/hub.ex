@@ -592,11 +592,11 @@ defmodule AgentTalk.Hub do
 
     if node.role == "pm" do
       Map.put(data, :onboarding_prompt_template, """
-      Follow this project's instructions for <ROLE>. Join AgentTalk ring #{node.ring_id}.
+      Follow this project's instructions for <ROLE> <LABEL>. Join AgentTalk ring #{node.ring_id}.
       Resume this session's saved credentials only if role and ring match; otherwise call
-      register_node with role=<ROLE> and ring_token=<RING_TOKEN>. Save the complete response
-      privately and follow its instructions. Tell PM #{node.node_id} that you joined,
-      then wait for work.
+      register_node with role=<ROLE>, ring_token=<RING_TOKEN> and name=<LABEL>. Save the
+      complete response privately and follow its instructions, then wait for work from
+      PM #{node.node_id}.
       """)
     else
       data
