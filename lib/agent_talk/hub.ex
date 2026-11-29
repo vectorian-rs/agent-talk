@@ -23,7 +23,20 @@ defmodule AgentTalk.Hub do
   # from_name/from_role travel with the copy so a recipient can read who sent a
   # message without a separate list_nodes lookup; both are in History's @fields,
   # so a recovered copy carries them too.
-  @message_fields [:id, :from, :from_name, :from_role, :ring_id, :message, :sent_at, :reply_to]
+  @message_fields [
+    :id,
+    :from,
+    :from_name,
+    :from_role,
+    :ring_id,
+    :message,
+    :sent_at,
+    :reply_to,
+    :kind,
+    :expects_reply,
+    :to,
+    :project
+  ]
 
   # Synthetic sender for operator broadcasts. "operator" is not a registered
   # node and owns no token, so it can address a ring but never authenticate.
@@ -34,6 +47,19 @@ defmodule AgentTalk.Hub do
   # Longest wait a list_nodes call may be parked, under common 30-second
   # HTTP/proxy request timeouts (Anubis's plug allows 30s per request).
   @wait_cap_ms 25_000
+
+  # Message semantics. A handoff, decision or plain message asks for work and
+  # wakes a parked waiter; a status or fyi waits for the recipient's next turn.
+  # receive already records collection, so there is no receipt kind.
+  @kinds ["message", "handoff", "decision", "status", "fyi"]
+  @actionable_kinds ["message", "handoff", "decision"]
+  @information_kinds ["status", "fyi"]
+  @max_body_bytes 1_000
+
+  # Only send carries addressing and content; receive and status reject them.
+  @content_fields [:to, :to_role, :message, :reply_to, :kind, :expects_reply]
+
+  def kinds, do: @kinds
 
   def start_link(opts) do
     GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
@@ -161,7 +187,7 @@ defmodule AgentTalk.Hub do
   end
 
   # Restores every pending delivery, deliberately ignoring max_inbox: the
-  # backlog was accepted before shutdown, and check_capacity/2 already
+  # backlog was accepted before shutdown, and check_capacity/3 already
   # rejects new mail until it drains. The operator window (state.messages)
   # is left untouched — recovery is not history.
   defp recover_inboxes(state, pending) do
@@ -319,14 +345,17 @@ defmodule AgentTalk.Hub do
   end
 
   # Runs after every serialized state change. The wake predicate is hardwired
-  # to "own inbox non-empty or node gone"; a future caller watching anything
-  # else gets an explicit wait_for argument here, not a second parking
-  # mechanism.
+  # to "own inbox holds an actionable message or node gone"; a future caller
+  # watching anything else gets an explicit wait_for argument here, not a
+  # second parking mechanism.
   defp wake_ready_waiters(state) do
     Enum.reduce(Map.keys(state.waiters), state, fn node_id, state ->
       case state.nodes[node_id] do
-        %{inbox: inbox} -> if :queue.is_empty(inbox), do: state, else: wake_waiter(state, node_id)
-        nil -> wake_waiter(state, node_id)
+        %{inbox: inbox} ->
+          if actionable_count(inbox) == 0, do: state, else: wake_waiter(state, node_id)
+
+        nil ->
+          wake_waiter(state, node_id)
       end
     end)
   end
@@ -370,7 +399,7 @@ defmodule AgentTalk.Hub do
   end
 
   # Fan one operator message out to every current member of a ring, built and
-  # delivered through emit_event/5 from a synthetic operator sender (no ring
+  # delivered through emit_event from a synthetic operator sender (no ring
   # project, so project is nil). handle_call's persist + archive + broadcast +
   # wake-waiters wrapper then applies, exactly as for a send.
   defp dispatch({:broadcast, ring_id, message}, state, _now) do
@@ -378,7 +407,7 @@ defmodule AgentTalk.Hub do
 
     with :ok <- validate_message(message),
          :ok <- validate_recipients(recipients),
-         :ok <- check_capacity(recipients, state) do
+         :ok <- check_capacity(recipients, state, true) do
       sender = %{
         id: @operator_id,
         role: @operator_role,
@@ -387,7 +416,7 @@ defmodule AgentTalk.Hub do
         ring_id: ring_id
       }
 
-      emit_event(state, sender, recipients, message, nil)
+      emit_event(state, sender, recipients, message, nil, "decision", true)
     else
       {:error, _, _} = error -> {error, state}
     end
@@ -457,6 +486,7 @@ defmodule AgentTalk.Hub do
 
               inbox = %{
                 pending_messages: :queue.len(caller.inbox),
+                pending_actionable: actionable_count(caller.inbox),
                 next_message_id: next_message_id
               }
 
@@ -466,7 +496,7 @@ defmodule AgentTalk.Hub do
                 wait_ms == nil ->
                   {{:ok, payload}, updated}
 
-                inbox.pending_messages == 0 and wait_ms > 0 ->
+                inbox.pending_actionable == 0 and wait_ms > 0 ->
                   {{:park, caller.node_id, wait_ms, args}, updated}
 
                 true ->
@@ -619,17 +649,17 @@ defmodule AgentTalk.Hub do
     end
   end
 
-  # Only send carries addressing and content; receive and status reject those
-  # fields so a misdirected one is an error, not a silently ignored no-op.
-  defp content_fields?(args) do
-    Enum.any?([:to, :to_role, :message, :reply_to], &(Map.get(args, &1) != nil))
-  end
+  # A misdirected content field is an error, not a silently ignored no-op.
+  defp content_fields?(args), do: Enum.any?(@content_fields, &(Map.get(args, &1) != nil))
+
+  defp content_fields_error(action),
+    do:
+      {:error, :invalid_request, "#{action} takes no #{Enum.join(@content_fields, ", ")} fields"}
 
   defp communicate(%{action: "receive"} = args, state, node) do
     cond do
       content_fields?(args) ->
-        {{:error, :invalid_request, "receive takes no to, to_role, message or reply_to fields"},
-         state}
+        {content_fields_error("receive"), state}
 
       :queue.is_empty(node.inbox) ->
         {{:ok, %{messages: []}}, state}
@@ -653,10 +683,16 @@ defmodule AgentTalk.Hub do
   end
 
   defp communicate(%{action: "send"} = args, state, node) do
-    with :ok <- validate_message(Map.get(args, :message)),
+    kind = Map.get(args, :kind, "message")
+    expects_reply = Map.get(args, :expects_reply, kind in @actionable_kinds)
+
+    with :ok <- validate_kind(kind),
+         :ok <- validate_expects_reply(kind, expects_reply),
+         :ok <- validate_body(Map.get(args, :message), kind),
          :ok <- validate_reply_to(Map.get(args, :reply_to)),
          {:ok, recipients} <- recipients(args, ring_nodes(state, node.ring_id), node.node_id),
-         :ok <- check_capacity(recipients, state) do
+         :ok <- validate_broadcast(kind, recipients),
+         :ok <- check_capacity(recipients, state, expects_reply) do
       sender = %{
         id: node.node_id,
         role: node.role,
@@ -665,7 +701,15 @@ defmodule AgentTalk.Hub do
         ring_id: node.ring_id
       }
 
-      emit_event(state, sender, recipients, args.message, Map.get(args, :reply_to))
+      emit_event(
+        state,
+        sender,
+        recipients,
+        args.message,
+        Map.get(args, :reply_to),
+        kind,
+        expects_reply
+      )
     else
       {:error, _, _} = error -> {error, state}
     end
@@ -677,8 +721,7 @@ defmodule AgentTalk.Hub do
   # renewed by authenticate/3).
   defp communicate(%{action: "status"} = args, state, node) do
     if content_fields?(args) do
-      {{:error, :invalid_request, "status takes no to, to_role, message or reply_to fields"},
-       state}
+      {content_fields_error("status"), state}
     else
       sent =
         for event <- state.messages, event.from == node.node_id do
@@ -731,8 +774,13 @@ defmodule AgentTalk.Hub do
     end
   end
 
-  defp check_capacity(recipients, state) do
-    if Enum.any?(recipients, &(:queue.len(state.nodes[&1].inbox) >= state.max_inbox)) do
+  # Information mail never wakes its reader, so it must not crowd out work: an
+  # actionable send counts only actionable mail against max_inbox, and other
+  # mail is refused once the inbox holds max_inbox messages of any kind.
+  defp check_capacity(recipients, state, actionable) do
+    count = if actionable, do: &actionable_count/1, else: &:queue.len/1
+
+    if Enum.any?(recipients, &(count.(state.nodes[&1].inbox) >= state.max_inbox)) do
       {:error, :inbox_full, "a recipient inbox is full; no messages were delivered"}
     else
       :ok
@@ -748,7 +796,7 @@ defmodule AgentTalk.Hub do
   # operator broadcast each build a `sender` descriptor and call this, so the
   # event schema (see @message_fields) stays defined in exactly one place and
   # both paths archive, deliver and render identically.
-  defp emit_event(state, sender, recipients, message, reply_to) do
+  defp emit_event(state, sender, recipients, message, reply_to, kind, expects_reply) do
     {id, state} = allocate_id("message", state)
 
     event = %{
@@ -758,6 +806,8 @@ defmodule AgentTalk.Hub do
       message: message,
       sent_at: timestamp(state),
       reply_to: reply_to,
+      kind: kind,
+      expects_reply: expects_reply,
       to: recipients,
       from_role: sender.role,
       from_name: sender.name,
@@ -771,6 +821,46 @@ defmodule AgentTalk.Hub do
 
     {{:ok, %{message_id: event.id, delivered_to: recipients}},
      %{state | nodes: nodes, messages: history}}
+  end
+
+  defp validate_kind(kind) when kind in @kinds, do: :ok
+
+  defp validate_kind(_kind),
+    do: {:error, :invalid_request, "kind must be one of #{Enum.join(@kinds, ", ")}"}
+
+  # A status or fyi never asks for work, so it cannot expect a reply.
+  defp validate_expects_reply(kind, true) when kind in @information_kinds,
+    do: {:error, :invalid_request, "a #{kind} expects no reply; send a message to ask for one"}
+
+  defp validate_expects_reply(_kind, value) when is_boolean(value), do: :ok
+
+  defp validate_expects_reply(_kind, _value),
+    do: {:error, :invalid_request, "expects_reply must be true or false"}
+
+  defp validate_body(message, kind) do
+    with :ok <- validate_message(message) do
+      if kind in @information_kinds and byte_size(message) > @max_body_bytes do
+        {:error, :invalid_request,
+         "a #{kind} is at most #{@max_body_bytes} bytes; put the detail in the record"}
+      else
+        :ok
+      end
+    end
+  end
+
+  # Status and fyi go to at most two recipients; other kinds may broadcast.
+  defp validate_broadcast(kind, recipients)
+       when kind in @information_kinds and length(recipients) > 2 do
+    {:error, :invalid_request,
+     "a #{kind} goes to at most two recipients; the record is the broadcast"}
+  end
+
+  defp validate_broadcast(_kind, _recipients), do: :ok
+
+  # Mail archived before kinds existed recovers with expects_reply nil and
+  # stays actionable.
+  defp actionable_count(inbox) do
+    Enum.count(:queue.to_list(inbox), &(Map.get(&1, :expects_reply) != false))
   end
 
   defp validate_message(message) when is_binary(message) do

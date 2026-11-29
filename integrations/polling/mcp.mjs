@@ -28,7 +28,7 @@ export async function readMembership(file) {
 
 // A list_nodes result must echo the caller's ring and carry consistent inbox
 // metadata: a non-negative integer count with next_message_id present exactly
-// when mail is pending. The watcher and the CLI both check this identical shape,
+// when mail is pending, and an optional pending_actionable no larger than it. The watcher and the CLI both check this identical shape,
 // so it lives here once; each caller supplies its own protocol-error message.
 // Returns the validated inbox.
 export function validateInboxMetadata(result, expectedRingId, message) {
@@ -37,6 +37,10 @@ export function validateInboxMetadata(result, expectedRingId, message) {
     result?.ring_id !== expectedRingId ||
     !Number.isInteger(inbox?.pending_messages) ||
     inbox.pending_messages < 0 ||
+    !(inbox.pending_actionable === undefined ||
+      (Number.isInteger(inbox.pending_actionable) &&
+        inbox.pending_actionable >= 0 &&
+        inbox.pending_actionable <= inbox.pending_messages)) ||
     (inbox.pending_messages === 0
       ? inbox.next_message_id !== null
       : typeof inbox.next_message_id !== "string" || inbox.next_message_id.length === 0)

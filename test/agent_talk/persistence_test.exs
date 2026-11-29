@@ -172,14 +172,18 @@ defmodule AgentTalk.PersistenceTest do
       assert restored.from == pm.node_id
 
       assert Enum.sort(Map.keys(restored)) == [
+               :expects_reply,
                :from,
                :from_name,
                :from_role,
                :id,
+               :kind,
                :message,
+               :project,
                :reply_to,
                :ring_id,
-               :sent_at
+               :sent_at,
+               :to
              ],
              "recovered copies must keep the agreed inbox payload contract"
 
@@ -320,6 +324,27 @@ defmodule AgentTalk.PersistenceTest do
 
       assert {:ok, %{messages: [%{id: ^done, message: "Done", reply_to: ^task}]}} =
                receive_messages(hub, pm)
+    end
+
+    test "mail archived before message kinds stays actionable", %{hub: hub, opts: opts} do
+      pm = register(hub, %{role: "pm"})
+      worker = register(hub, %{role: "worker", ring_token: pm.ring_token})
+      assert {:ok, _} = send_message(hub, pm, worker, "Older")
+      stop_supervised!(:persistent_hub)
+
+      {:ok, db} = Exqlite.Sqlite3.open(opts[:history_file])
+
+      :ok =
+        Exqlite.Sqlite3.execute(
+          db,
+          "UPDATE messages SET event_json = json_remove(event_json, '$.kind', '$.expects_reply')"
+        )
+
+      :ok = Exqlite.Sqlite3.close(db)
+      hub = start_hub(opts)
+
+      assert {:ok, %{inbox: %{pending_messages: 1, pending_actionable: 1}}} =
+               Hub.list_nodes(auth(worker), hub)
     end
 
     test "a failed pending query stops startup instead of faking empty inboxes", %{

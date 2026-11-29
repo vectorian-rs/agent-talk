@@ -392,10 +392,11 @@ change role/ring. Invitations survive member expiry and server restarts while
 the membership file is retained.
 A fresh role-only PM call creates another ring.
 
-`inbox` contains `pending_messages` and `next_message_id` (null when empty), even
-with a role filter. Received messages contain `id`, `from`, `from_name`,
-`from_role`, `ring_id`, `message` and `sent_at`, so a recipient reads who sent a
-message without a separate `list_nodes` call. Send returns
+`inbox` contains `pending_messages`, `pending_actionable` and `next_message_id`
+(null when empty), even with a role filter. Received messages contain `id`, `from`,
+`from_name`, `from_role`, `ring_id`, `message`, `sent_at`, `reply_to`, `kind`,
+`expects_reply`, `to` and `project`, so a recipient reads who sent a message
+without a separate `list_nodes` call. Send returns
 `message_id`/`delivered_to`; delivery means queued, so require an application reply
 before acceptance. Tool errors use `isError: true`.
 

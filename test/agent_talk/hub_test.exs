@@ -758,6 +758,121 @@ defmodule AgentTalk.HubTest do
     end
   end
 
+  test "a status is pending but not actionable, a handoff is both", %{hub: hub, pm: pm} do
+    worker = join(hub, pm)
+
+    assert {:ok, _} =
+             send_message(hub, pm, %{
+               to: [worker.node_id],
+               message: "the budget moved",
+               kind: "status"
+             })
+
+    assert {:ok, %{inbox: inbox}} = Hub.list_nodes(auth(worker), hub)
+    assert inbox.pending_messages == 1
+    assert inbox.pending_actionable == 0
+
+    assert {:ok, _} =
+             send_message(hub, pm, %{
+               to: [worker.node_id],
+               message: "pick up #1 feature",
+               kind: "handoff"
+             })
+
+    assert {:ok, %{inbox: inbox}} = Hub.list_nodes(auth(worker), hub)
+    assert inbox.pending_actionable == 1
+  end
+
+  test "the inbox copy carries kind, recipients and project", %{hub: hub, pm: pm} do
+    worker = join(hub, pm)
+
+    assert {:ok, _} =
+             send_message(hub, pm, %{to: [worker.node_id], message: "a status", kind: "status"})
+
+    assert {:ok, %{messages: [message]}} = receive_messages(hub, worker)
+    assert message.kind == "status"
+    assert message.expects_reply == false
+    assert message.to == [worker.node_id]
+    assert Map.has_key?(message, :project)
+  end
+
+  test "information never expects a reply, and there is no receipt kind", %{hub: hub, pm: pm} do
+    worker = join(hub, pm)
+
+    for kind <- ["status", "fyi"] do
+      assert {:error, :invalid_request, why} =
+               send_message(hub, pm, %{
+                 to: [worker.node_id],
+                 message: "the budget moved",
+                 kind: kind,
+                 expects_reply: true
+               })
+
+      assert why =~ "expects no reply"
+    end
+
+    assert {:error, :invalid_request, why} =
+             send_message(hub, worker, %{to: [pm.node_id], message: "got it", kind: "ack"})
+
+    assert why =~ "kind must be one of"
+    assert {:ok, %{inbox: %{pending_messages: 0}}} = Hub.list_nodes(auth(worker), hub)
+  end
+
+  test "information mail cannot crowd work out of an inbox", %{hub: hub, pm: pm} do
+    worker = join(hub, pm)
+    status = %{to: [worker.node_id], message: "the budget moved", kind: "status"}
+    handoff = %{to: [worker.node_id], message: "pick up #1 feature", kind: "handoff"}
+
+    assert {:ok, _} = send_message(hub, pm, status)
+    assert {:ok, _} = send_message(hub, pm, status)
+    assert {:error, :inbox_full, _} = send_message(hub, pm, status)
+
+    assert {:ok, _} = send_message(hub, pm, handoff)
+    assert {:ok, _} = send_message(hub, pm, handoff)
+    assert {:error, :inbox_full, _} = send_message(hub, pm, handoff)
+
+    assert {:ok, %{inbox: %{pending_messages: 4, pending_actionable: 2}}} =
+             Hub.list_nodes(auth(worker), hub)
+  end
+
+  test "a status goes to at most two recipients; a decision may broadcast", %{hub: hub, pm: pm} do
+    worker = join(hub, pm)
+    second = join(hub, pm)
+    third = join(hub, pm)
+    everyone = [worker.node_id, second.node_id, third.node_id]
+
+    assert {:error, :invalid_request, why} =
+             send_message(hub, pm, %{to: everyone, message: "a status", kind: "status"})
+
+    assert why =~ "the record is the broadcast"
+
+    assert {:ok, _} =
+             send_message(hub, pm, %{
+               to: everyone,
+               message: "the schema is frozen",
+               kind: "decision"
+             })
+  end
+
+  test "an information body is capped; work is not", %{hub: hub, pm: pm} do
+    worker = join(hub, pm)
+    long = String.duplicate("a", 1_001)
+
+    for kind <- ["status", "fyi"] do
+      assert {:error, :invalid_request, why} =
+               send_message(hub, pm, %{to: [worker.node_id], message: long, kind: kind})
+
+      assert why =~ "put the detail in the record"
+    end
+
+    for kind <- ["message", "handoff", "decision"] do
+      assert {:ok, _} =
+               send_message(hub, pm, %{to: [worker.node_id], message: long, kind: kind})
+
+      assert {:ok, %{messages: [_]}} = receive_messages(hub, worker)
+    end
+  end
+
   defp register(hub, args) do
     {:ok, node} = Hub.register(args, hub)
     node

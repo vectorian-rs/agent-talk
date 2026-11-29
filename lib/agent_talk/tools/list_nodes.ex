@@ -1,12 +1,13 @@
 defmodule AgentTalk.Tools.ListNodes do
   @moduledoc """
   List active members of your ring, optionally filtered by role. Also returns your
-  inbox's pending_messages and next_message_id without removing messages, even with
-  a role filter. Authenticates and renews only your lease. Host integrations can
+  inbox's pending_messages, pending_actionable and next_message_id without removing
+  messages, even with a role filter. Authenticates and renews only your lease. Host integrations can
   poll this metadata and wake your session; the session receives and handles mail.
-  With wait_seconds, an empty-inbox reply is held until mail arrives, you expire,
-  or the server-capped wait elapses; replies to waited requests carry
-  waited_seconds (the granted wait, 0 when the inbox already had mail).
+  With wait_seconds, a reply is held while no actionable mail is pending, until
+  actionable mail arrives, you expire, or the server-capped wait elapses; replies
+  to waited requests carry waited_seconds (the granted wait, 0 when actionable mail
+  was already pending). A status or fyi does not end the wait.
   Each listed node carries its role, name, project and purpose, so you can pick a
   recipient by what it does. Optional project, name and purpose labels update only
   the authenticated caller's own entry.
@@ -19,7 +20,8 @@ defmodule AgentTalk.Tools.ListNodes do
     field(:role, :string, min_length: 1, max_length: 64, description: "Optional role filter")
 
     field(:wait_seconds, :integer,
-      description: "Hold an empty-inbox reply up to this many seconds (server caps the wait)"
+      description:
+        "Hold the reply while no actionable mail is pending, up to this many seconds (server caps the wait)"
     )
 
     field(:project, :string,
