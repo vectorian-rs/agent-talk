@@ -155,7 +155,7 @@ Use .agent-talk/w-1.json. Resume only if its role and ring match this invitation
 otherwise join with role=worker and the invited ring_token. Save the complete
 response under the shared rules before another call.
 Verify the invited PM through list_nodes, then send "joined w-1" to its ID.
-Handle verified PM requests and send receipt, acceptance or blocked, and results.
+Handle verified PM requests and reply under the shared rules.
 ```
 
 The PM maps labels to verified sender IDs. Separate assignments target those

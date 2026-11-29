@@ -38,7 +38,7 @@ Claude and Codex adapters remain future work.
 
 The host owns polling; agents do not run polling loops or create extra agents.
 Role prompts must handle notifications automatically, send actual replies, and
-preserve human approval gates. Receipt, acceptance and completion are distinct.
+preserve human approval gates. Send no receipts or acknowledgments.
 No replies to acknowledgments. Missing/expired membership invokes the project's
 recovery flow, preserving ring ownership and saving every successful response
 before the watcher can use it. Invalid invitations require operator intervention.
