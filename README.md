@@ -14,7 +14,8 @@ Use the left-hand ring selector to watch one team's agents and messages.
 | Client | Message pickup |
 | --- | --- |
 | Pi with the optional extension | Checks every 10 seconds without model turns for empty checks; wakes idle agents or queues a follow-up while busy. |
-| MCP alone, including Claude and Codex | Ask agents to receive manually, or wire the [Claude Code inbox hook](#claude-code-inbox-hook) to surface pending mail at the edges of a turn. Automatic Claude/Codex adapters are not implemented. |
+| Claude Code through the CLI | File-based MCP setup and inbox hooks at session start and prompt submission. Hooks report pending mail; they do not wake an idle session. |
+| MCP alone, including Codex | Ask agents to receive manually. Automatic idle wake-up is not implemented. |
 
 AgentTalk is optional and preserves your repository's work and approval rules.
 See the [integration contract](integrations/README.md) for host responsibilities.
@@ -37,6 +38,22 @@ The dashboard also acts on the selected ring:
   path, not to the operator.
 
 Both actions are local and need no token, matching the trusted dashboard.
+
+## Add an agent to an existing ring
+
+With Node 24+ installed, run this from your project root:
+
+```sh
+node /path/to/agent-talk/cli/agent-talk.mjs add cc-w5 --team manual-4 --client claude
+```
+
+It saves the worker's private files in `.agent-talk/manual-4/` and prints a native
+`claude …` command to run once in its own terminal (`--client pi` for Pi). The
+folder must already hold the team's `invitation.json` or `pm.json`; add never
+creates a ring or reuses a label. **Claude hooks report mail at session start and
+prompt submission but do not wake an idle session.**
+
+See [CLI onboarding](docs/cli-draft.md) for files, options, locking and recovery.
 
 ## Onboard a repository with Pi
 
