@@ -190,7 +190,7 @@ It does not qualify as the no-empty-model-turn automatic support tier.
 Installed Codex 0.171.0 exposes `codex queue --thread ID --message TEXT --resume`.
 Use this as the first native delivery candidate, binding the exact thread through
 supported session hooks or app-server APIs. Queue success alone is insufficient:
---resume can warn and fail after the message has been queued. Verify that idle
+a failed --resume only warns, and the command still succeeds. Verify that idle
 and busy sessions actually process the notification and that no sibling session
 receives it. Use the documented app-server turn APIs only if necessary; note
 that this surface is experimental and record the tested version.
