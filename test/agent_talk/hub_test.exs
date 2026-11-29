@@ -23,6 +23,7 @@ defmodule AgentTalk.HubTest do
     assert pm.expires_in_seconds == 1
     assert pm.onboarding_prompt_template =~ "<ROLE>"
     assert pm.onboarding_prompt_template =~ "<RING_TOKEN>"
+    assert pm.onboarding_prompt_template =~ "name=<LABEL>"
     assert pm.instructions =~ "Save this complete response"
     separate_tokens = pm.token != pm.ring_token
     assert separate_tokens, "node credentials and ring invitations must be distinct"
