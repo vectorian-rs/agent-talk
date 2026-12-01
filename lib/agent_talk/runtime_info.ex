@@ -2,6 +2,14 @@ defmodule AgentTalk.RuntimeInfo do
   @moduledoc "Public build identity and versions of loaded runtime dependencies."
 
   @dependencies [:anubis_mcp, :phoenix, :phoenix_live_view, :plug, :db_connection]
+  @build_version Mix.Project.config()[:version]
+
+  # Git-only changes do not touch source mtimes. Refresh this module (and the
+  # MCP server's compile-time version) when the build identity changes.
+  @doc false
+  def __mix_recompile__?, do: @build_version != Mix.Project.config()[:version]
+
+  def build_version, do: @build_version
 
   def report do
     version = application_version(:agent_talk)

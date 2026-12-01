@@ -6,6 +6,8 @@ defmodule AgentTalk.RuntimeInfoTest do
   test "report uses the running application's build version and loaded dependencies" do
     info = RuntimeInfo.report()
     assert info.version == to_string(Application.spec(:agent_talk, :vsn))
+    assert info.version == RuntimeInfo.build_version()
+    assert info.version == Mix.Project.config()[:version]
     assert info.version =~ ~r/\A0\.3\.0\+(?:[a-f0-9]{12}(?:\.dirty)?|unknown)\z/
 
     if info.commit == "unknown" do
