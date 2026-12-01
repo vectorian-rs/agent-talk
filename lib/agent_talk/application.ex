@@ -25,7 +25,8 @@ defmodule AgentTalk.Application do
     opts = [strategy: :one_for_one, name: AgentTalk.Supervisor]
 
     Logger.info(
-      "AgentTalk v#{Application.spec(:agent_talk, :vsn)} config: " <>
+      AgentTalk.RuntimeInfo.summary() <>
+        "; config: " <>
         "#{Application.fetch_env!(:agent_talk, :config_file)}; " <>
         "presence timeout: #{div(presence_ms, 1000)} seconds; message history: #{history_limit}; " <>
         "memberships: #{Application.fetch_env!(:agent_talk, :membership_file) || "memory only"}; " <>
