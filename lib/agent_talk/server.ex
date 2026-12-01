@@ -2,7 +2,7 @@ defmodule AgentTalk.Server do
   @moduledoc false
   use Anubis.Server,
     name: "agent-talk",
-    version: Mix.Project.config()[:version],
+    version: AgentTalk.RuntimeInfo.build_version(),
     capabilities: [:tools],
     instructions: """
     A PM calls register_node with role=pm to create a ring. Save the response and

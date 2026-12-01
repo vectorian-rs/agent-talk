@@ -398,6 +398,20 @@ authenticated HTTPS and an appropriate origin allowlist.
 - UI history defaults to the last 50 successful sends across rings. A broadcast
   is one entry. This bounds the live window, not the SQLite archive.
 
+### Running version
+
+MCP initialization reports `serverInfo.version` as `0.3.0+<commit>` (12 hex
+characters), with `.dirty` for a build from a modified checkout. The same version
+appears in the dashboard footer; expand it for build status and loaded dependency
+versions. Startup logs include the same runtime report.
+
+Git metadata is captured by Mix during the build, not read by the running server.
+Updating a checkout does not change an already running process's identity. Builds
+without their own Git metadata report `0.3.0+unknown`; build cleanliness is unknown,
+not clean. Dependency versions come from loaded OTP applications, not `mix.lock`.
+Rebuild and restart after an upgrade. These diagnostics expose no credentials or
+environment variables.
+
 ### Upgrading an existing server
 
 Back up `memberships.json` and the conversation archive privately before an

@@ -11,6 +11,18 @@ defmodule AgentTalk.OperatorLiveTest do
     :ok
   end
 
+  test "the footer reports the running build and expandable runtime dependency versions" do
+    {:ok, view, _} = live(build_conn(), "/")
+    info = AgentTalk.RuntimeInfo.report()
+    assert has_element?(view, "#runtime-info summary #runtime-version", info.version)
+    assert has_element?(view, "#runtime-info", "Commit: #{info.commit}")
+    refute has_element?(view, "#runtime-info[open]")
+
+    for {app, version} <- info.dependencies do
+      assert has_element?(view, "#runtime-info li", "#{app}: #{version}")
+    end
+  end
+
   test "operator sees ring membership, messages and collections without exposing either token" do
     {:ok, view, html} = live(build_conn(), "/")
     assert html =~ "Agent messages"

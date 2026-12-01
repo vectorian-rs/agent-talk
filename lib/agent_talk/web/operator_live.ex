@@ -15,6 +15,7 @@ defmodule AgentTalk.Web.OperatorLive do
        query: "",
        ring: nil,
        compose: "",
+       runtime: AgentTalk.RuntimeInfo.report(),
        review_date: Date.to_iso8601(Date.utc_today())
      )
      |> refresh()}
@@ -433,7 +434,20 @@ defmodule AgentTalk.Web.OperatorLive do
             <p :if={@messages != []} class="stream-end">Showing {length(@visible_messages)} of {length(@messages)} retained messages.</p>
           </section>
         </div>
-        <footer class="operator-footer"><span>AgentTalk</span><span>{if @snapshot.history_persistent, do: "Archive: SQLite", else: "Log: memory only"} · live window: {@snapshot.history_limit}</span></footer>
+        <footer class="operator-footer">
+          <details id="runtime-info">
+            <summary>AgentTalk <span id="runtime-version">{@runtime.version}</span></summary>
+            <p>Commit: {@runtime.commit} · Build: {case @runtime.dirty do
+              true -> "dirty"
+              false -> "clean"
+              nil -> "unknown"
+            end}</p>
+            <ul>
+              <li :for={{app, version} <- Enum.sort(@runtime.dependencies)}>{app}: {version}</li>
+            </ul>
+          </details>
+          <span>{if @snapshot.history_persistent, do: "Archive: SQLite", else: "Log: memory only"} · live window: {@snapshot.history_limit}</span>
+        </footer>
       </main>
     </div>
     """
