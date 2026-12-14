@@ -8,76 +8,98 @@ defmodule AgentTalk.Prompts do
 
   def hash(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
 
-  def load(root) do
-    files = Path.wildcard(Path.join(root, "*/*.md")) |> Enum.reduce(%{}, &add/2)
-    Enum.each(@base, &Map.fetch!(files, &1))
-    profiles = Path.join(root, "profiles.json") |> File.read!() |> JSON.decode!()
-    true = is_map(profiles)
+  def load(root, name \\ Application.fetch_env!(:agent_talk, :catalog)) do
+    unless Regex.match?(~r/\A[a-f0-9]{12}-config\.json\z/, name),
+      do: raise(ArgumentError, "invalid config name")
 
-    Enum.each(profiles, fn {name, profile} ->
-      unless Regex.match?(@slug, name) and match?({:ok, _}, compose_profile(files, profile)) do
-        raise ArgumentError, "invalid prompt profile: #{name}"
+    bytes = File.read!(Path.join(root, name))
+
+    unless name == String.slice(hash(bytes), 0, 12) <> "-config.json",
+      do: raise(ArgumentError, "changed config")
+
+    %{"files" => pins, "profiles" => profiles} = JSON.decode!(bytes)
+    files = Enum.reduce(pins, %{}, fn {path, digest}, acc -> add(root, path, digest, acc) end)
+    Enum.each(@base, &Map.fetch!(files, &1))
+    catalog = %{files: files, profiles: profiles, config: name}
+
+    Enum.each(profiles, fn {id, profile} ->
+      stacks = Map.get(profile, "stack_tools", %{})
+      selections = [[] | Enum.map(Map.keys(stacks), &["stacks/" <> &1])]
+
+      unless Regex.match?(@slug, id) and
+               Enum.all?(selections, &match?({:ok, _}, compose(catalog, ["@" <> id | &1]))) do
+        raise ArgumentError, "invalid prompt profile: #{id}"
       end
     end)
 
-    %{files: files, profiles: profiles}
+    catalog
   end
 
-  defp add(path, catalog) do
-    folder = Path.basename(Path.dirname(path))
-    [prefix, slug] = String.split(Path.basename(path, ".md"), "-", parts: 2)
+  defp add(root, path, digest, files) do
+    [folder, filename] = String.split(path, "/")
+    [_prefix, slug] = String.split(Path.basename(filename, ".md"), "-", parts: 2)
     key = folder <> "/" <> slug
-    body = File.read!(path)
 
-    unless folder in @folders and Regex.match?(@slug, slug) and String.valid?(body) and
-             String.trim(body) != "" and prefix == String.slice(hash(body), 0, 12) and
-             not Map.has_key?(catalog, key) do
-      raise ArgumentError, "invalid hash, name or duplicate prompt: #{path}"
-    end
+    unless folder in @folders and Regex.match?(@slug, slug) and
+             filename == String.slice(digest, 0, 12) <> "-" <> slug <> ".md" and
+             not Map.has_key?(files, key),
+           do: raise(ArgumentError, "invalid catalog path: #{path}")
 
-    Map.put(catalog, key, %{body: body, path: folder <> "/" <> Path.basename(path)})
+    body = File.read!(Path.join(root, path))
+
+    unless hash(body) == digest and String.valid?(body) and String.trim(body) != "",
+      do: raise(ArgumentError, "invalid prompt: #{path}")
+
+    Map.put(files, key, %{body: body, path: path})
   end
 
-  def compose(catalog, ["@" <> name]) do
-    compose_profile(catalog.files, Map.get(catalog.profiles, name))
-  end
+  def compose(catalog, ["@" <> id | extra]) do
+    with %{"parts" => [stage | parts], "allowed_tools" => allowed, "guidance" => guidance} =
+           profile <- catalog.profiles[id],
+         true <- is_list(allowed) and is_list(guidance),
+         true <- Enum.all?(extra, &selector?/1),
+         true <- Enum.all?(parts, &selector?/1),
+         additions =
+           for(
+             "stacks/" <> stack <- extra,
+             tool <- get_in(profile, ["stack_tools", stack]) || [],
+             do: tool
+           ),
+         tools = allowed ++ additions,
+         true <-
+           Enum.uniq(tools) == tools and
+             Enum.all?(tools, &(is_binary(&1) and Regex.match?(@slug, &1))),
+         true <- Enum.all?(guidance, &(&1 in tools)),
+         selected = [stage | parts ++ extra ++ Enum.map(guidance, &("tooling/" <> &1))],
+         {:ok, pack} <- compose_parts(catalog, selected) do
+      names = if tools == [], do: "none", else: Enum.join(tools, ", ")
 
-  def compose(catalog, selection), do: compose_parts(catalog.files, selection)
+      policy =
+        "\n# External tool policy\n\nAllowed tools: #{names}. Use only these external tools. Respect stricter project rules. Stop if a required tool is unavailable.\n"
 
-  defp compose_profile(files, %{"parts" => [stage | extras], "allowed_tools" => tools} = profile)
-       when map_size(profile) == 2 and is_list(tools) do
-    with true <- Enum.all?(tools, &is_binary/1),
-         false <- Enum.any?(extras, &(is_binary(&1) and String.starts_with?(&1, "tooling/"))),
-         selection = [stage | extras] ++ Enum.map(tools, &("tooling/" <> &1)),
-         {:ok, pack} <- compose_parts(files, selection) do
-      names =
-        case tools do
-          [] -> "none"
-          _ -> Enum.join(tools, ", ")
-        end
+      prompt = pack.prompt <> policy
 
-      prompt =
-        pack.prompt <>
-          "\n# External tool policy\n\nAllowed tools: #{names}. Use only these external tools. Respect stricter project rules. Stop if a required tool is unavailable.\n"
-
-      {:ok, Map.merge(pack, %{allowed_tools: tools, prompt: prompt, digest: hash(prompt)})}
+      {:ok,
+       Map.merge(pack, %{profile: id, allowed_tools: tools, prompt: prompt, digest: hash(prompt)})}
     else
       _ -> :error
     end
   end
 
-  defp compose_profile(_, _), do: :error
+  def compose(catalog, selection), do: compose_parts(catalog, selection)
+  defp selector?(key), do: optional?(key) and not String.starts_with?(key, "tooling/")
 
   defp compose_parts(catalog, [stage | extras]) when is_binary(stage) and is_list(extras) do
     keys = @base ++ ["stages/" <> stage] ++ extras
 
     if Enum.all?(extras, &optional?/1) and Enum.uniq(keys) == keys and
-         Enum.all?(keys, &Map.has_key?(catalog, &1)) do
-      files = Enum.map(keys, &Map.fetch!(catalog, &1))
+         Enum.all?(keys, &Map.has_key?(catalog.files, &1)) do
+      files = Enum.map(keys, &Map.fetch!(catalog.files, &1))
       prompt = Enum.map_join(files, "\n", & &1.body)
 
       {:ok,
        %{
+         config: catalog.config,
          stage: stage,
          prompt: prompt,
          digest: hash(prompt),

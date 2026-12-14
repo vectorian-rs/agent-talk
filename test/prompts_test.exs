@@ -88,7 +88,7 @@ defmodule AgentTalk.PromptsTest do
     end
   end
 
-  test "profiles resolve exact ordered files and cannot accept extra parts" do
+  test "profiles separate selected guidance from stack-specific permissions" do
     catalog = Prompts.load("prompts")
 
     for {name, profile} <- catalog.profiles do
@@ -96,40 +96,37 @@ defmodule AgentTalk.PromptsTest do
       assert pack.allowed_tools == profile["allowed_tools"]
 
       assert Enum.filter(pack.parts, &String.starts_with?(&1, "tooling/")) ==
-               Enum.map(pack.allowed_tools, &("tooling/" <> &1))
+               Enum.map(profile["guidance"], &("tooling/" <> &1))
 
       content = Enum.map_join(pack.components, "\n", &File.read!(Path.join("prompts", &1)))
       assert String.starts_with?(pack.prompt, content)
       assert pack.digest == Prompts.hash(pack.prompt)
     end
 
-    assert {:ok, rust} = Prompts.compose(catalog, ["@build-rust"])
-    assert rust.prompt =~ "Allowed tools: git, fd, rg, mise, cargo, jq."
-    assert rust.prompt =~ "# Cargo"
+    assert {:ok, rust} = Prompts.compose(catalog, ~w(@build roles/backend stacks/rust))
+    assert rust.prompt =~ "Allowed tools: git, fd, rg, mise, jq, cargo."
+    refute "tooling/cargo" in rust.parts
+    assert "tooling/mise" in rust.parts
     refute rust.prompt =~ "# Bun"
     assert {:ok, plan} = Prompts.compose(catalog, ["@plan"])
     assert plan.prompt =~ "Allowed tools: none."
-    assert :error = Prompts.compose(catalog, ["@build-rust", "tooling/gh"])
+    assert :error = Prompts.compose(catalog, ["@build", "tooling/gh"])
     assert :error = Prompts.compose(catalog, ["@missing"])
-    assert :error = Prompts.compose(catalog, ["@plan", "roles/backend"])
+    assert :error = Prompts.compose(catalog, ["@build", "stacks/unknown"])
   end
 
   @tag :tmp_dir
-  test "invalid profiles prevent startup", %{tmp_dir: dir} do
-    File.cp_r!("prompts/base", Path.join(dir, "base"))
-    File.cp_r!("prompts/stages", Path.join(dir, "stages"))
-    File.cp_r!("prompts/tooling", Path.join(dir, "tooling"))
-
-    for {parts, tools} <- [
-          {["missing"], []},
-          {["plan"], ["missing"]},
-          {["plan"], ["git", "git"]},
-          {["plan", "tooling/git"], []}
-        ] do
-      profile = %{"bad" => %{"parts" => parts, "allowed_tools" => tools}}
-      File.write!(Path.join(dir, "profiles.json"), JSON.encode!(profile))
-      assert_raise ArgumentError, ~r/invalid prompt profile/, fn -> Prompts.load(dir) end
-    end
+  test "pin the catalog and reject altered configuration or prompt bytes", %{tmp_dir: dir} do
+    File.cp_r!("prompts", dir)
+    name = Application.fetch_env!(:agent_talk, :catalog)
+    config = Path.join(dir, name)
+    bytes = File.read!(config)
+    File.write!(config, bytes <> " ")
+    assert_raise ArgumentError, ~r/changed config/, fn -> Prompts.load(dir) end
+    File.write!(config, bytes)
+    [path] = Path.wildcard(Path.join(dir, "base/*-ponytail.md"))
+    File.write!(path, "changed")
+    assert_raise ArgumentError, ~r/invalid prompt/, fn -> Prompts.load(dir) end
   end
 
   test "unknown, repeated and out-of-scope selections fail" do
@@ -147,10 +144,14 @@ defmodule AgentTalk.PromptsTest do
     end
   end
 
-  @tag :tmp_dir
-  test "edited prompts need a new filename", %{tmp_dir: dir} do
-    File.mkdir_p!(Path.join(dir, "base"))
-    File.write!(Path.join(dir, "base/123456789abc-ponytail.md"), "changed")
-    assert_raise ArgumentError, fn -> Prompts.load(dir) end
+  test "adding guidance changes the digest without granting another tool" do
+    catalog = Prompts.load("prompts")
+    {:ok, first} = Prompts.compose(catalog, ~w(@build stacks/rust))
+    changed = put_in(catalog.profiles["build"]["guidance"], ["mise", "cargo"])
+    {:ok, second} = Prompts.compose(changed, ~w(@build stacks/rust))
+    assert first.allowed_tools == second.allowed_tools
+    refute first.digest == second.digest
+    assert second.prompt =~ "# Cargo"
+    assert :error = Prompts.compose(changed, ~w(@build stacks/astro))
   end
 end

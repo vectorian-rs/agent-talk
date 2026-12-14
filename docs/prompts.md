@@ -2,24 +2,24 @@
 
 ## Profiles
 
-Define reusable combinations in [profiles.json](../prompts/profiles.json). The hub validates every profile at startup. Restart after edits.
-Each profile declares a stage and optional components in `parts`. Its `allowed_tools` list selects external tools in order.
-The hub prepends Ponytail and standard English. It appends each selected tool's Markdown instructions and the explicit allowlist.
+Choose a profile, then add relevant roles, stacks and methods. The profile controls permissions, not the stack prompt.
+The [pinned catalog](../prompts/4155704749c9-config.json) selects one version of each Markdown file and defines the profiles.
 
-~~~json
-{
-  "build-rust": {
-    "parts": ["build", "roles/backend", "stacks/rust"],
-    "allowed_tools": ["git", "fd", "rg", "mise", "cargo", "jq"]
-  }
-}
+~~~sh
+agent-talk compose @build roles/backend stacks/rust
+agent-talk compose @build roles/backend stacks/elixir
+agent-talk compose @build roles/frontend stacks/astro
+agent-talk compose @verify-change roles/backend stacks/rust verification/property
 ~~~
+
+The build profile allows git, fd, rg, mise and jq. Its stack rules add Cargo, Mix or Bun respectively.
+Only `guidance` loads tool instructions. For example, build loads mise guidance but does not load a Git prompt.
 
 Example: fix a Rust API response. Inspect the Git diff, find modules with fd and trace callers with rg.
 Use the project's mise tasks for Cargo tests. Check a synthetic JSON response with jq. No GitHub access is necessary.
-Preview with `agent-talk compose @build-rust | jq '{allowed_tools, components, prompt}'`.
+Preview with `agent-talk compose @build roles/backend stacks/rust | jq '{allowed_tools, components, prompt}'`.
 
-An empty list instructs the agent to use no external tools. Missing guidance, repeated names and inline tooling parts invalidate profiles.
+An empty list instructs the agent to use no external tools. Guidance must reference an allowed tool. Repeated tools and inline tooling parts invalidate profiles.
 This policy guides the model. It does not configure harness capabilities, install tools or enforce a sandbox.
 For example, Pi's `--tools` selects harness tools, not executables. Allowing Bash does not restrict its child processes.
 Use an independent runtime policy for enforcement. Never treat a profile as permission to publish, deploy or change credentials.
@@ -27,15 +27,15 @@ Use an independent runtime policy for enforcement. Never treat a profile as perm
 | Choose | When |
 |---|---|
 | `@plan` or `@plan-team` | Scope a task alone or prepare an explicit handoff. |
-| `@build-elixir` or `@build-rust` | Implement a backend change in a project that uses mise. |
-| `@build-astro` | Implement an Astro frontend change with mise and Bun. |
+| `@build roles/backend stacks/elixir` or `@build roles/backend stacks/rust` | Implement a backend change in a project that uses mise. |
+| `@build roles/frontend stacks/astro` | Implement an Astro frontend change with mise and Bun. |
 | `@simplify` | Review a working change for unnecessary complexity. |
 | `@verify-change` | Check a rule and its real caller with unit and integration tests. |
 | `@verify-protocol` | Check protocol properties with TLA+ through mise. |
 | `@verify-performance` | Measure a workload against an agreed budget. |
 | `@deploy` or `@troubleshoot` | Check release readiness or investigate a failure. Neither grants authority. |
 
-Select one profile explicitly. Do not append parts. Use manual selection for other combinations. Tracking alone loads no profile.
+Select one profile. Never append tool permissions. Use manual selection for unprofiled previews. Tracking alone loads no profile.
 The profile selects logical parts. Preview resolves them to ordered hash-prefixed paths in `components`.
 Pin the reviewed composition digest for execution. A profile name alone does not freeze content or record history.
 
@@ -82,7 +82,11 @@ Use `tooling/ast-grep` for syntax patterns rather than text matches.
 Instrumentation-only tracking selects no prompt. For other tasks, append optional parts in the requested order.
 The catalog rejects unknown names, duplicate selections and extra stages. Project rules override reusable guidance.
 Write one focused instruction per file. Use a short lowercase slug with hyphens, for example `stacks/example.md`.
-Run `mix prompts.hash`, review the rename, run `mix test` and restart the hub.
+Never edit a published file. For a revision, write an unprefixed draft beside the old file, such as `stacks/rust.md`.
+For profile edits, copy the active configuration to a draft outside the catalog. Edit only the draft.
+Run `mix prompts.hash [draft.json]`. The task publishes new hash-prefixed files and prints the new configuration filename.
+It sorts object keys and preserves array order. Keep old versions. Review the diff, remove drafts and select the new filename in `config/config.exs`.
+Run `mix test`, restart the hub and review the new preview. The loader checks configuration bytes and all full file digests.
 
 Filenames use the first 12 lowercase hex digits of SHA-256 over exact file bytes, then a hyphen and the slug.
 The loader checks names and hashes at startup. The composition digest uses all 64 hex digits.
