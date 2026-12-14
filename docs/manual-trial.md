@@ -35,6 +35,9 @@ Expect the reviewed prompt, a Task heading and the task text. This records a pre
 
 ## 3. Run Pi once
 
+This text-mode trial checks prompt quality only. Future [event instrumentation](instrumentation.md) requires `--mode json` and a streaming reader.
+Do not treat JSONL as answer text. Changing the flag alone does not collect metrics.
+
 Check your configured provider and model first. The live command can incur charges.
 Choose a model from `pi --list-models`. Keep the model fixed across comparisons.
 

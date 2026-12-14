@@ -72,6 +72,8 @@ Team handoff is optional. No automatic dispatch, approval, retry or deployment o
 
 ## Measure results
 
+[Agent event instrumentation](docs/instrumentation.md) requires JSONL and a bounded Elixir reader. Current tracking records attempt metadata only.
+
 Check the evidence in the owning project. Explicitly assess a completed attempt once:
 
 ~~~sh
