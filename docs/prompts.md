@@ -3,7 +3,7 @@
 ## Profiles
 
 Choose a profile, then add relevant roles, stacks and methods. The profile controls permissions, not the stack prompt.
-The [pinned catalog](../prompts/4155704749c9-config.json) selects one version of each Markdown file and defines the profiles.
+The [pinned catalog](../prompts/ad2aebb85ee4-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust
@@ -11,6 +11,9 @@ agent-talk compose @build roles/backend stacks/elixir
 agent-talk compose @build roles/frontend stacks/astro
 agent-talk compose @verify-change roles/backend stacks/rust verification/property
 ~~~
+
+Each profile lists its base prompts. Plan, build and simplify select both. Verification selects only standard English.
+Manual selection adds no base prompts. Use `agent-talk compose build base/ponytail` to select one.
 
 The build profile allows git, fd, rg, mise and jq. Its stack rules add Cargo, Mix or Bun respectively.
 Only `guidance` loads tool instructions. For example, build loads mise guidance but does not load a Git prompt.
@@ -66,7 +69,7 @@ One hub serves one catalog. An incompatible pin blocks work until the owner revi
 
 | Folder | Selection | Responsibility |
 |---|---|---|
-| `base/` | Always first, fixed order | Ponytail, then standard English |
+| `base/` | First, in explicit selection order | Ponytail, standard English |
 | `stages/` | Exactly one | Plan, build, simplify, verify, deploy or troubleshoot |
 | `roles/` | Optional | Frontend or backend checks |
 | `stacks/` | Optional | Astro, Rust or Elixir conventions |

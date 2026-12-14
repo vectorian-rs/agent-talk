@@ -39,6 +39,7 @@
   "profiles": {
     "build": {
       "allowed_tools": ["git","fd","rg","mise","jq"],
+      "base": ["base/ponytail","base/standard-english"],
       "guidance": ["mise"],
       "parts": ["build"],
       "stack_tools": {
@@ -49,41 +50,49 @@
     },
     "deploy": {
       "allowed_tools": ["git","gh","jq"],
+      "base": ["base/standard-english"],
       "guidance": ["gh"],
       "parts": ["deploy"]
     },
     "plan": {
       "allowed_tools": [],
+      "base": ["base/ponytail","base/standard-english"],
       "guidance": [],
       "parts": ["plan"]
     },
     "plan-team": {
       "allowed_tools": [],
+      "base": ["base/ponytail","base/standard-english"],
       "guidance": [],
       "parts": ["plan","team/handoff"]
     },
     "simplify": {
       "allowed_tools": ["git","fd","rg","ast-grep","mise"],
+      "base": ["base/ponytail","base/standard-english"],
       "guidance": ["ast-grep","mise"],
       "parts": ["simplify"]
     },
     "troubleshoot": {
       "allowed_tools": ["git","fd","rg","mise","jq"],
+      "base": ["base/standard-english"],
       "guidance": ["mise"],
       "parts": ["troubleshoot"]
     },
     "verify-change": {
       "allowed_tools": ["git","fd","rg","mise","jq"],
+      "base": ["base/standard-english"],
       "guidance": ["mise"],
       "parts": ["verify","verification/unit","verification/integration"]
     },
     "verify-performance": {
       "allowed_tools": ["git","mise","jq"],
+      "base": ["base/standard-english"],
       "guidance": ["mise"],
       "parts": ["verify","verification/performance"]
     },
     "verify-protocol": {
       "allowed_tools": ["git","rg","mise","tla"],
+      "base": ["base/standard-english"],
       "guidance": ["mise","tla"],
       "parts": ["verify","verification/formal","verification/tla"]
     }

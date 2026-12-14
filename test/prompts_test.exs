@@ -2,12 +2,14 @@ defmodule AgentTalk.PromptsTest do
   use ExUnit.Case, async: true
   alias AgentTalk.Prompts
 
-  test "each stage starts with both base prompts; optional parts change the digest" do
+  test "manual selection uses only explicit parts" do
     catalog = Prompts.load("prompts")
 
     for stage <- ~w(plan build simplify verify deploy troubleshoot) do
       {:ok, basic} = Prompts.compose(catalog, [stage])
-      assert basic.parts == ["base/ponytail", "base/standard-english", "stages/" <> stage]
+      assert basic.parts == ["stages/" <> stage]
+      {:ok, styled} = Prompts.compose(catalog, [stage, "base/standard-english"])
+      assert styled.parts == ["base/standard-english" | basic.parts]
       assert basic.digest == Prompts.hash(basic.prompt)
 
       for stack <- ~w(elixir rust) do
@@ -94,6 +96,7 @@ defmodule AgentTalk.PromptsTest do
     for {name, profile} <- catalog.profiles do
       assert {:ok, pack} = Prompts.compose(catalog, ["@" <> name])
       assert pack.allowed_tools == profile["allowed_tools"]
+      assert Enum.filter(pack.parts, &String.starts_with?(&1, "base/")) == profile["base"]
 
       assert Enum.filter(pack.parts, &String.starts_with?(&1, "tooling/")) ==
                Enum.map(profile["guidance"], &("tooling/" <> &1))

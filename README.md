@@ -32,7 +32,7 @@ Reuse the task label across retries. Each invocation gets a separate attempt ID 
 
 ## Opt into orchestration
 
-Choose a [profile](prompts/4155704749c9-config.json) before starting a task. Preview the exact files and review the digest first.
+Choose a [profile](prompts/ad2aebb85ee4-config.json) before starting a task. Preview the exact files and review the digest first.
 
 ~~~bash
 "$AT" compose @build roles/backend stacks/rust | jq '{config, allowed_tools, components, digest, prompt}'

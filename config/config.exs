@@ -1,2 +1,2 @@
 import Config
-config :agent_talk, serve: config_env() != :test, catalog: "4155704749c9-config.json"
+config :agent_talk, serve: config_env() != :test, catalog: "ad2aebb85ee4-config.json"

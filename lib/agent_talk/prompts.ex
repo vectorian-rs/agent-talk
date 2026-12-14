@@ -1,6 +1,5 @@
 defmodule AgentTalk.Prompts do
   @moduledoc "Build a catalog once. Requests select logical names, never file paths."
-  @base ["base/ponytail", "base/standard-english"]
   @optional ~w(roles stacks tooling verification team)
   @folders ["base", "stages" | @optional]
   @prefixes Enum.map(@optional, &(&1 <> "/"))
@@ -19,7 +18,6 @@ defmodule AgentTalk.Prompts do
 
     %{"files" => pins, "profiles" => profiles} = JSON.decode!(bytes)
     files = Enum.reduce(pins, %{}, fn {path, digest}, acc -> add(root, path, digest, acc) end)
-    Enum.each(@base, &Map.fetch!(files, &1))
     catalog = %{files: files, profiles: profiles, config: name}
 
     Enum.each(profiles, fn {id, profile} ->
@@ -56,6 +54,8 @@ defmodule AgentTalk.Prompts do
   def compose(catalog, ["@" <> id | extra]) do
     with %{"parts" => [stage | parts], "allowed_tools" => allowed, "guidance" => guidance} =
            profile <- catalog.profiles[id],
+         base when is_list(base) <- profile["base"],
+         true <- Enum.all?(base, &base?/1),
          true <- is_list(allowed) and is_list(guidance),
          true <- Enum.all?(extra, &selector?/1),
          true <- Enum.all?(parts, &selector?/1),
@@ -71,7 +71,7 @@ defmodule AgentTalk.Prompts do
              Enum.all?(tools, &(is_binary(&1) and Regex.match?(@slug, &1))),
          true <- Enum.all?(guidance, &(&1 in tools)),
          selected = [stage | parts ++ extra ++ Enum.map(guidance, &("tooling/" <> &1))],
-         {:ok, pack} <- compose_parts(catalog, selected) do
+         {:ok, pack} <- compose_parts(catalog, selected, base) do
       names = if tools == [], do: "none", else: Enum.join(tools, ", ")
 
       policy =
@@ -86,11 +86,17 @@ defmodule AgentTalk.Prompts do
     end
   end
 
-  def compose(catalog, selection), do: compose_parts(catalog, selection)
+  def compose(catalog, [stage | extras]) when is_list(extras) do
+    {base, parts} = Enum.split_with(extras, &base?/1)
+    compose_parts(catalog, [stage | parts], base)
+  end
+
+  def compose(_, _), do: :error
+  defp base?(key), do: is_binary(key) and String.starts_with?(key, "base/")
   defp selector?(key), do: optional?(key) and not String.starts_with?(key, "tooling/")
 
-  defp compose_parts(catalog, [stage | extras]) when is_binary(stage) and is_list(extras) do
-    keys = @base ++ ["stages/" <> stage] ++ extras
+  defp compose_parts(catalog, [stage | extras], base) when is_binary(stage) and is_list(extras) do
+    keys = base ++ ["stages/" <> stage] ++ extras
 
     if Enum.all?(extras, &optional?/1) and Enum.uniq(keys) == keys and
          Enum.all?(keys, &Map.has_key?(catalog.files, &1)) do
@@ -111,7 +117,7 @@ defmodule AgentTalk.Prompts do
     end
   end
 
-  defp compose_parts(_, _), do: :error
+  defp compose_parts(_, _, _), do: :error
   defp optional?(key) when is_binary(key), do: String.starts_with?(key, @prefixes)
   defp optional?(_), do: false
 end
