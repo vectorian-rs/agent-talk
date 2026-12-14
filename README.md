@@ -35,7 +35,10 @@ The client executes the command in the caller's directory. The server never exec
 
 ~~~sh
 "$AT" compose build roles/backend stacks/rust | jq -r .prompt
-"$AT" compose verify verification/tla tooling/mise | jq .parts
+"$AT" compose plan tooling/fd tooling/rg | jq .parts
+"$AT" compose verify verification/unit verification/integration | jq .parts
+"$AT" compose verify verification/performance | jq .parts
+"$AT" compose verify verification/formal verification/tla tooling/mise | jq .parts
 "$AT" compose verify roles/frontend stacks/astro tooling/mise tooling/bun | jq .parts
 printf '%s\n' 'Check that the example accepts empty input.' |
   "$AT" run p1 a1 t3 verify roles/backend stacks/elixir -- cat
@@ -55,6 +58,7 @@ The command inherits local permissions. This is not a sandbox. Never use an issu
 | Troubleshoot | Reproduction, cause and a proposed regression check |
 
 Use the first four stages for a change. Deploy only when needed. Troubleshoot on failure, then repeat the affected checks.
+Choose [verification methods](docs/prompts.md#verification-methods) by risk. Use every check the project requires.
 Verification covers the delivered outcome, not just backend code. Select the backend role only for backend work.
 For concurrency, retries or recovery, select [TLA+ modeling](docs/prompts.md#tla-modeling) with the Rust checker.
 Stack and tooling prompts are independent. They do not install or run tools.

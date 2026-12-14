@@ -31,11 +31,13 @@ One hub serves one catalog. An incompatible pin blocks work until the owner revi
 | `stages/` | Exactly one | Plan, build, simplify, verify, deploy or troubleshoot |
 | `roles/` | Optional | Frontend or backend checks |
 | `stacks/` | Optional | Astro, Rust or Elixir conventions |
-| `tooling/` | Optional | mise task selection and Bun scripts, tests and installs |
-| `verification/` | Optional | TLA+ protocol modeling and bounded verification |
+| `tooling/` | Optional | mise, Bun, fd, rg, RTK and Hashline |
+| `verification/` | Optional | Unit, integration, performance and formal methods |
 | `team/` | Optional | Owner, evidence and next decision |
 
 Use `tooling/mise` with any stack. Add `tooling/bun` only when the project uses Bun. Astro requires neither prompt.
+Use `tooling/fd` for paths and `tooling/rg` for content. Select `tooling/rtk` only for optional output reduction.
+Select `tooling/hashline` only for an editor that rejects stale line hashes. These anchors differ from prompt digests.
 Instrumentation-only tracking selects no prompt. For other tasks, append optional parts in the requested order.
 The catalog rejects unknown names, duplicate selections and extra stages. Project rules override reusable guidance.
 Write one focused instruction per file. Use a short lowercase slug with hyphens, for example `stacks/example.md`.
@@ -44,6 +46,20 @@ Run `mix prompts.hash`, review the rename, run `mix test` and restart the hub.
 Filenames use the first 12 lowercase hex digits of SHA-256 over exact file bytes, then a hyphen and the slug.
 The loader checks names and hashes at startup. The composition digest uses all 64 hex digits.
 It covers the ordered files joined with one LF. Keep UTF-8 and LF endings. A changed file changes every dependent digest.
+
+## Verification methods
+
+Use one or more methods for the selected risk. The verify stage does not silently load every method.
+Use build to add missing tests. Use verify to run existing checks and report gaps without changing the product.
+
+| Selection | Question | Evidence |
+|---|---|---|
+| `verification/unit` | Does one rule give the specified result? | Deterministic examples, boundaries and failures |
+| `verification/integration` | Do components work together through the real caller? | Results, stored effects and isolation |
+| `verification/performance` | Does the workload meet its budget? | Comparable repeated measurements against a threshold |
+| `verification/formal` | What holds under explicit assumptions? | Checked properties, scope and remaining obligations |
+
+Add `verification/tla` for the specific model-checking procedure. The general formal prompt does not require TLA+.
 
 ## TLA+ modeling
 

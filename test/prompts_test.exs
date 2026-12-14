@@ -28,6 +28,11 @@ defmodule AgentTalk.PromptsTest do
           ~w(stacks/astro),
           ~w(tooling/mise),
           ~w(tooling/bun),
+          ~w(tooling/fd),
+          ~w(tooling/rg),
+          ~w(tooling/rtk),
+          ~w(tooling/hashline),
+          ~w(tooling/fd tooling/rg tooling/rtk tooling/hashline),
           ~w(roles/frontend stacks/astro tooling/mise tooling/bun)
         ] do
       {:ok, result} = Prompts.compose(catalog, ["verify" | extras])
@@ -35,6 +40,29 @@ defmodule AgentTalk.PromptsTest do
 
       assert result.prompt ==
                basic.prompt <> "\n" <> Enum.map_join(extras, "\n", &Map.fetch!(catalog, &1))
+    end
+  end
+
+  test "verification methods load only when selected and combine with TLA+" do
+    catalog = Prompts.load("prompts")
+    {:ok, basic} = Prompts.compose(catalog, ["verify"])
+
+    for methods <- [
+          ~w(unit),
+          ~w(integration),
+          ~w(performance),
+          ~w(formal),
+          ~w(unit integration),
+          ~w(formal tla)
+        ] do
+      parts = Enum.map(methods, &("verification/" <> &1))
+      {:ok, result} = Prompts.compose(catalog, ["verify" | parts])
+      assert result.parts == basic.parts ++ parts
+
+      for key <- parts do
+        refute basic.prompt =~ Map.fetch!(catalog, key)
+        assert result.prompt =~ Map.fetch!(catalog, key)
+      end
     end
   end
 
