@@ -36,6 +36,10 @@ The client executes the command in the caller's directory. The server never exec
 ~~~sh
 "$AT" compose build roles/backend stacks/rust | jq -r .prompt
 "$AT" compose plan tooling/fd tooling/rg | jq .parts
+"$AT" compose plan tooling/git tooling/gh tooling/jq | jq .parts
+"$AT" compose simplify tooling/ast-grep | jq .parts
+"$AT" compose verify verification/property verification/mutation | jq .parts
+"$AT" compose verify verification/simulation | jq .parts
 "$AT" compose verify verification/unit verification/integration | jq .parts
 "$AT" compose verify verification/performance | jq .parts
 "$AT" compose verify verification/formal verification/tla tooling/mise | jq .parts

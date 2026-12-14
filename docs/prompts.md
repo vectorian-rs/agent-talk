@@ -31,13 +31,15 @@ One hub serves one catalog. An incompatible pin blocks work until the owner revi
 | `stages/` | Exactly one | Plan, build, simplify, verify, deploy or troubleshoot |
 | `roles/` | Optional | Frontend or backend checks |
 | `stacks/` | Optional | Astro, Rust or Elixir conventions |
-| `tooling/` | Optional | mise, Bun, fd, rg, RTK and Hashline |
-| `verification/` | Optional | Unit, integration, performance and formal methods |
+| `tooling/` | Optional | mise, Bun, fd, rg, RTK, Hashline, Git, gh, jq and ast-grep |
+| `verification/` | Optional | [Select by risk](#verification-methods) |
 | `team/` | Optional | Owner, evidence and next decision |
 
 Use `tooling/mise` with any stack. Add `tooling/bun` only when the project uses Bun. Astro requires neither prompt.
 Use `tooling/fd` for paths and `tooling/rg` for content. Select `tooling/rtk` only for optional output reduction.
 Select `tooling/hashline` only for an editor that rejects stale line hashes. These anchors differ from prompt digests.
+Use `tooling/git` for local changes, `tooling/gh` for GitHub and `tooling/jq` for JSON assertions.
+Use `tooling/ast-grep` for syntax patterns rather than text matches.
 Instrumentation-only tracking selects no prompt. For other tasks, append optional parts in the requested order.
 The catalog rejects unknown names, duplicate selections and extra stages. Project rules override reusable guidance.
 Write one focused instruction per file. Use a short lowercase slug with hyphens, for example `stacks/example.md`.
@@ -57,6 +59,9 @@ Use build to add missing tests. Use verify to run existing checks and report gap
 | `verification/unit` | Does one rule give the specified result? | Deterministic examples, boundaries and failures |
 | `verification/integration` | Do components work together through the real caller? | Results, stored effects and isolation |
 | `verification/performance` | Does the workload meet its budget? | Comparable repeated measurements against a threshold |
+| `verification/property` | Does the rule hold across generated inputs? | Seeds and minimized counterexamples |
+| `verification/mutation` | Can tests detect deliberate faults? | Detecting tests and classified survivors |
+| `verification/simulation` | Can event ordering or faults break recovery? | Replayable schedules and invariant checks |
 | `verification/formal` | What holds under explicit assumptions? | Checked properties, scope and remaining obligations |
 
 Add `verification/tla` for the specific model-checking procedure. The general formal prompt does not require TLA+.
