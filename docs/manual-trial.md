@@ -35,16 +35,15 @@ Expect the reviewed prompt, a Task heading and the task text. This records a pre
 
 ## 3. Run Pi once
 
-This text-mode trial checks prompt quality only. Future [event instrumentation](instrumentation.md) requires `--mode json` and a streaming reader.
-Do not treat JSONL as answer text. Changing the flag alone does not collect metrics.
+Use [Pi event instrumentation](instrumentation.md) for this trial. Pair the client flag `--pi-json` with Pi’s `--mode json`.
 
 Check your configured provider and model first. The live command can incur charges.
 Choose a model from `pi --list-models`. Keep the model fixed across comparisons.
 
 ~~~bash
 read -r -p 'Pi provider/model: ' model
-AGENT_TALK_PIN="${pin:?}" "$AT" run demo pi form @plan -- \
-  pi -p --mode text --no-session --no-tools --no-extensions --no-mcp \
+AGENT_TALK_PIN="${pin:?}" "$AT" --pi-json run demo pi form @plan -- \
+  pi -p --mode json --no-session --no-tools --no-extensions --no-mcp \
   --no-skills --no-prompt-templates --no-context-files --no-approve \
   --model "${model:?}" < task.md > answer.txt
 result=$?
@@ -55,7 +54,7 @@ cat answer.txt
 Copy the Pi attempt ID from stderr. Print mode reads stdin once. This trial needs no repository access or tools.
 This trial disables automatic `AGENTS.md` loading. Pi still supplies its own system instructions.
 The digest identifies the composed prompts, not the task or [complete model input](instrumentation.md#input-identity).
-The hub does not save the answer, model, arguments, token counts or cost. Record these locally if needed.
+The hub saves reported model and usage metadata, not the answer or arguments. Check the stream before assessing the result.
 
 ## 4. Judge the result
 
@@ -71,6 +70,7 @@ Leave missing evidence unassessed. The decision is final for this attempt.
 
 ~~~bash
 read -r -p 'Pi attempt ID: ' id
+"$AT" show "$id" | jq '{manifest, pi, exit}'
 read -r -p 'Outcome (verified or failed): ' outcome
 "$AT" assess "$id" "$outcome"
 ~~~

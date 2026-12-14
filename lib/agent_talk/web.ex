@@ -53,14 +53,23 @@ defmodule AgentTalk.Web do
     with true <- Enum.all?(labels, &label?/1),
          {:ok, pack} <- package(catalog, parts),
          true <- pin in ["", pack.digest] do
-      id = Store.record(labels, pack.stage, pack.digest)
+      manifest = Map.take(pack, [:stage, :profile, :config, :allowed_tools, :components, :digest])
+      id = Store.record(labels, pack.stage, pack.digest, manifest)
       {:ok, Map.put(pack, :id, id)}
     end
   end
 
+  defp dispatch("/show", %{"id" => id} = req, _) when map_size(req) == 1 and is_binary(id) do
+    case Store.details(id) do
+      nil -> :error
+      data -> {:ok, data}
+    end
+  end
+
   defp dispatch("/finish", %{"id" => id, "code" => code} = req, _)
-       when map_size(req) == 2 and is_binary(id) and is_integer(code) and code in 0..255 do
-    if Store.finish(id, code), do: {:ok, %{}}, else: :error
+       when is_binary(id) and is_integer(code) and code in 0..255 do
+    valid = map_size(req) == 2 or (map_size(req) == 3 and AgentTalk.Pi.valid?(req["pi"]))
+    if valid and Store.finish(id, code, req["pi"]), do: {:ok, %{}}, else: :error
   end
 
   defp dispatch("/assess", %{"id" => id, "outcome" => outcome} = req, _)

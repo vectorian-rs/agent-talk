@@ -80,7 +80,15 @@ Team handoff is optional. No automatic dispatch, approval, retry or deployment o
 
 ## Measure results
 
-[Agent event instrumentation](docs/instrumentation.md) requires JSONL and a bounded Elixir reader. Current tracking records attempt metadata only.
+Use [Pi event instrumentation](docs/instrumentation.md) for a trusted Pi JSONL command. Ordinary tracking leaves stdout unchanged.
+
+~~~bash
+"$AT" --pi-json track demo pi trial -- pi -p --mode json --no-session --no-tools --no-extensions --no-mcp < task.md
+"$AT" show "$ATTEMPT_ID" | jq '{manifest, pi, exit, outcome}'
+~~~
+
+Use the attempt ID printed on stderr. The client prints only the last assistant text in JSONL mode.
+The [manual trial](docs/manual-trial.md) shows a pinned composition with this same reader.
 
 Check the evidence in the owning project. Explicitly assess a completed attempt once:
 
@@ -101,7 +109,7 @@ The [GEPA experiment plan](docs/gepa.md) connects prompt versions to exact text,
 
 - The hub binds only to loopback. It has no user authentication or tenant isolation. Never expose it through a proxy.
 - Local clients share the dashboard. Use only non-sensitive aliases. Do not put project names, paths or secrets in labels.
-- SQLite stores labels, attempt ID, stage, prompt digest, start time, elapsed time, exit code and assessment.
+- SQLite stores attempt metadata, the resolved prompt manifest and optional Pi summary. It never stores the answer.
 - The client does not send task text, command arguments, output, source files or credentials to the hub.
 - The selected command receives the task. Its own network and retention rules still apply.
 - A failed start blocks execution. A failed completion warns without repeating work. Check effects before retrying.

@@ -1,9 +1,27 @@
-# JSONL instrumentation plan
+# JSONL instrumentation
 
 Decision: require JSONL stdout for agent event metrics. Keep plain command tracking independent of event collection.
-Today, `track` and `run` record attempt metadata only. Neither command parses stdout. The streaming reader is not implemented.
+Add `--pi-json` before `track` or `run` for Pi. Use Pi's `--mode json` and keep stderr separate.
+Each client starts one local Elixir reader. It reads 16 KiB chunks and skips records larger than 1 MiB until LF.
+It emits the last assistant text locally. It writes one bounded summary at EOF, not an event queue or transcript.
+The hub receives that summary with the exit status. Missing completion leaves no Pi summary. Check effects before retrying.
 
-## Requirements
+Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
+A composed attempt records the config filename, ordered prompt paths, digest, stage and any profile and tool allowlist.
+Plain tracking has no prompt manifest beyond its stage and digest marker. Older attempts without details have no replay evidence.
+The reader sums main assistant usage at message end. It ignores tool-internal usage, deltas and repeated turn summaries.
+Treat cost as the harness report, not a bill. Absent costs remain null. Use only non-sensitive provider and model identifiers.
+The reader counts tool starts and reported tool or assistant failures. It does not record command names or arguments.
+A settled stream with assistant messages and no discarded records sets `complete`. This flag does not certify success or complete token reporting.
+No automatic retries, global concurrency limit or model request capture exist. Use one reader at a time for the pilot.
+
+## Reader measurement
+
+A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate Elixir VMs with two schedulers.
+Sampling every 2 MiB gave peak sampled VM totals of 56,506,892 bytes for 100 MiB and 56,413,780 bytes for 10 GiB.
+This tests the reducer only. It excludes pipe handling, concurrent readers and storage delays. It does not establish a production limit.
+
+## Target requirements and remaining checks
 
 1. Read harness events locally. For Pi, use `pi -p --mode json` instead of `--mode text`. Keep stderr separate.
    Use the same reviewed prompt, task, model and permissions as the [manual trial](manual-trial.md).
@@ -26,7 +44,7 @@ Today, `track` and `run` record attempt metadata only. Neither command parses st
 
 ## Input identity
 
-Record an ordered input manifest per attempt. Distinguish what Agent Talk supplied from what the harness sent to the model.
+The current manifest covers composed files. The following design extends it to private context and observable model requests.
 
 - Record public prompt paths in order, for example `base/8843e07b0273-ponytail.md`. Verify each against its full SHA-256 in the pinned catalog.
 - Include each effective `AGENTS.md` in load order, including nested instructions. Hash the bytes at load time, not files read after execution.
@@ -49,7 +67,7 @@ See [GEPA traceability](gepa.md) for local content resolution, evaluation and fe
 |---|---|
 | Framing | Split UTF-8 and CRLF across reads. Parse multiple records per chunk. Preserve Unicode separators inside strings. |
 | Accounting | Replay two turns with deltas, tool calls and repeated summaries. Match exact totals. Leave absent cost unknown. |
-| Invalid input | Feed malformed JSON, unknown events and a partial final record. Count skips and flag lost data without logging payloads. |
+| Invalid input | Feed malformed JSON, unknown events and a partial final record. Ignore unrelated event types. Count malformed records and flag data loss without logging payloads. |
 | Oversize | Send 100 MiB without LF, then LF and a valid record. Retain at most the configured record buffer and resume parsing. |
 | Sustained load | Compare 100 MiB and 10 GiB streams at the concurrency cap. Throttle writes. Confirm bounded memory and queues. |
 | Failure and privacy | Disconnect storage and exit nonzero. Preserve status, warn once and check logs, SQLite and HTML for synthetic secrets. |

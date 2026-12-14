@@ -4,10 +4,13 @@ defmodule AgentTalk.Store do
 
   def start_link(path), do: GenServer.start_link(__MODULE__, path, name: __MODULE__)
 
-  def record(labels, stage, digest),
-    do: GenServer.call(__MODULE__, {:record, labels, stage, digest})
+  def record(labels, stage, digest, manifest \\ %{}),
+    do: GenServer.call(__MODULE__, {:record, labels, stage, digest, manifest})
 
-  def finish(id, code), do: GenServer.call(__MODULE__, {:finish, id, code})
+  def finish(id, code, metrics \\ nil),
+    do: GenServer.call(__MODULE__, {:finish, id, code, metrics})
+
+  def details(id), do: GenServer.call(__MODULE__, {:details, id})
   def assess(id, outcome), do: GenServer.call(__MODULE__, {:assess, id, outcome})
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
 
@@ -20,25 +23,61 @@ defmodule AgentTalk.Store do
       CREATE TABLE IF NOT EXISTS attempts (
         id TEXT PRIMARY KEY, project TEXT, agent TEXT, task TEXT, stage TEXT,
         digest TEXT, started_ms INTEGER, elapsed_ms INTEGER, exit_code INTEGER, outcome TEXT
-      )
+      );
+      CREATE TABLE IF NOT EXISTS details (id TEXT PRIMARY KEY, manifest TEXT, metrics TEXT)
       """)
 
     {:ok, db}
   end
 
   @impl true
-  def handle_call({:record, labels, stage, digest}, _from, db) do
+  def handle_call({:record, labels, stage, digest, manifest}, _from, db) do
     id = Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
     sql = "INSERT INTO attempts VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL)"
+    :ok = DB.execute(db, "BEGIN")
     [] = query(db, sql, [id | labels] ++ [stage, digest, System.system_time(:millisecond)])
+    [] = query(db, "INSERT INTO details VALUES (?,?,NULL)", [id, JSON.encode!(manifest)])
+    :ok = DB.execute(db, "COMMIT")
     {:reply, id, db}
   end
 
-  def handle_call({:finish, id, code}, _from, db) do
+  def handle_call({:details, id}, _from, db) do
+    rows =
+      query(
+        db,
+        "SELECT manifest,metrics,exit_code,outcome FROM details JOIN attempts USING(id) WHERE id=?",
+        [id]
+      )
+
+    details =
+      case rows do
+        [[manifest, metrics, code, outcome]] ->
+          %{
+            manifest: JSON.decode!(manifest),
+            pi: metrics && JSON.decode!(metrics),
+            exit: code,
+            outcome: outcome
+          }
+
+        [] ->
+          nil
+      end
+
+    {:reply, details, db}
+  end
+
+  def handle_call({:finish, id, code, metrics}, _from, db) do
     sql =
       "UPDATE attempts SET elapsed_ms=max(0, ?-started_ms), exit_code=? WHERE id=? AND exit_code IS NULL"
 
-    update(db, sql, [System.system_time(:millisecond), code, id])
+    :ok = DB.execute(db, "BEGIN")
+    {:reply, changed, _} = update(db, sql, [System.system_time(:millisecond), code, id])
+
+    if changed and not is_nil(metrics),
+      do: query(db, "UPDATE details SET metrics=? WHERE id=?", [JSON.encode!(metrics), id])
+
+    :ok = DB.execute(db, "COMMIT")
+    {:reply, changed, db}
   end
 
   def handle_call({:assess, id, outcome}, _from, db) do

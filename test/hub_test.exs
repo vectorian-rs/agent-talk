@@ -116,6 +116,52 @@ defmodule AgentTalk.HubTest do
     assert before == Store.snapshot()
   end
 
+  @tag :tmp_dir
+  test "Pi JSONL passes only the answer to stdout and links counters to the pinned manifest", %{
+    env: env,
+    tmp_dir: dir
+  } do
+    cli = Path.expand("bin/agent-talk")
+    events = Path.join(dir, "example.jsonl")
+
+    msg = %{
+      role: "assistant",
+      provider: "local",
+      model: "test",
+      content: [%{type: "text", text: "answer"}],
+      usage: %{input: 42, output: 1, cacheRead: 0, cacheWrite: 0}
+    }
+
+    stream = [
+      %{type: "session", cwd: "private"},
+      %{type: "message_end", message: msg},
+      %{type: "agent_settled"}
+    ]
+
+    File.write!(events, Enum.map_join(stream, &(JSON.encode!(&1) <> "\n")))
+
+    script =
+      ~S(printf 'private task' | "$1" --pi-json run p a t @plan -- sh -c 'cat >/dev/null; cat "$1"; exit 7' fixture "$2" 2>log)
+
+    assert {"answer", 7} =
+             System.cmd("bash", ["-c", script, "trial", cli, events], env: env, cd: dir)
+
+    ["attempt", id] = File.read!(Path.join(dir, "log")) |> String.split()
+    {out, 0} = System.cmd(cli, ["show", id], env: env)
+    refute out =~ "private"
+    refute out =~ "answer"
+
+    assert %{
+             "exit" => 7,
+             "pi" => %{"input" => 42, "complete" => true},
+             "manifest" => %{"profile" => "plan", "config" => name, "components" => [_, _, stage]}
+           } = JSON.decode!(out)
+
+    assert name == Application.fetch_env!(:agent_talk, :catalog)
+    assert String.ends_with?(stage, "-plan.md")
+    refute Store.finish(id, 0)
+  end
+
   test "an interrupted attempt stays unknown; completion is single use" do
     id = Store.record(~w(p1 a1 t1), "track", "-")
     assert {_, [[_, _, _, _, _, _, nil, nil, nil]]} = Store.snapshot()
