@@ -32,6 +32,7 @@ One hub serves one catalog. An incompatible pin blocks work until the owner revi
 | `roles/` | Optional | Frontend or backend checks |
 | `stacks/` | Optional | Astro, Rust or Elixir conventions |
 | `tooling/` | Optional | mise task selection and Bun scripts, tests and installs |
+| `verification/` | Optional | TLA+ protocol modeling and bounded verification |
 | `team/` | Optional | Owner, evidence and next decision |
 
 Use `tooling/mise` with any stack. Add `tooling/bun` only when the project uses Bun. Astro requires neither prompt.
@@ -43,6 +44,21 @@ Run `mix prompts.hash`, review the rename, run `mix test` and restart the hub.
 Filenames use the first 12 lowercase hex digits of SHA-256 over exact file bytes, then a hyphen and the slug.
 The loader checks names and hashes at startup. The composition digest uses all 64 hex digits.
 It covers the ordered files joined with one LF. Keep UTF-8 and LF endings. A changed file changes every dependent digest.
+
+## TLA+ modeling
+
+Select `verification/tla` for behavior that depends on action order. It does not require the Rust application stack.
+Use `build` to write the model and configurations. Use `verify` to check them independently without editing the design.
+Use the project's pinned checker task first. For a standalone model, the Rust [tla-checker](https://crates.io/crates/tla-checker) CLI uses this form:
+
+~~~sh
+tla --version
+tla Model.tla --config Design.cfg --max-states 100000 --json
+tla Model.tla --config Mutant.cfg --max-states 100000 --json
+~~~
+
+Replace the filenames and exploration limit with the approved profile. Check the named property and trace, not just the exit code.
+Use `--check-liveness` only with explicit temporal properties and fairness assumptions. Report unsupported or incomplete checks separately.
 
 ## Design references
 

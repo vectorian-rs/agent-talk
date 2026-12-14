@@ -38,6 +38,18 @@ defmodule AgentTalk.PromptsTest do
     end
   end
 
+  test "TLA+ applies to modeling and verification without selecting a Rust stack" do
+    catalog = Prompts.load("prompts")
+
+    for stage <- ~w(build verify) do
+      {:ok, plain} = Prompts.compose(catalog, [stage])
+      {:ok, model} = Prompts.compose(catalog, [stage, "verification/tla", "tooling/mise"])
+      assert model.parts == plain.parts ++ ["verification/tla", "tooling/mise"]
+      assert model.prompt =~ "tla-checker"
+      refute plain.prompt =~ "tla-checker"
+    end
+  end
+
   test "unknown, repeated and out-of-scope selections fail" do
     catalog = Prompts.load("prompts")
 

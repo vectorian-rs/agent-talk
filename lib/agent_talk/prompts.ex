@@ -1,7 +1,7 @@
 defmodule AgentTalk.Prompts do
   @moduledoc "Build a catalog once. Requests select logical names, never file paths."
   @base ["base/ponytail", "base/standard-english"]
-  @optional ~w(roles stacks tooling team)
+  @optional ~w(roles stacks tooling verification team)
   @folders ["base", "stages" | @optional]
   @prefixes Enum.map(@optional, &(&1 <> "/"))
   @slug ~r/\A[a-z][a-z0-9-]*\z/
