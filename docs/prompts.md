@@ -3,7 +3,26 @@
 ## Profiles
 
 Define reusable combinations in [profiles.json](../prompts/profiles.json). The hub validates every profile at startup. Restart after edits.
-Each list starts with one stage. The hub prepends Ponytail and standard English, then preserves the declared order.
+Each profile declares a stage and optional components in `parts`. Its `allowed_tools` list selects external tools in order.
+The hub prepends Ponytail and standard English. It appends each selected tool's Markdown instructions and the explicit allowlist.
+
+~~~json
+{
+  "build-rust": {
+    "parts": ["build", "roles/backend", "stacks/rust"],
+    "allowed_tools": ["git", "fd", "rg", "mise", "cargo", "jq"]
+  }
+}
+~~~
+
+Example: fix a Rust API response. Inspect the Git diff, find modules with fd and trace callers with rg.
+Use the project's mise tasks for Cargo tests. Check a synthetic JSON response with jq. No GitHub access is necessary.
+Preview with `agent-talk compose @build-rust | jq '{allowed_tools, components, prompt}'`.
+
+An empty list instructs the agent to use no external tools. Missing guidance, repeated names and inline tooling parts invalidate profiles.
+This policy guides the model. It does not configure harness capabilities, install tools or enforce a sandbox.
+For example, Pi's `--tools` selects harness tools, not executables. Allowing Bash does not restrict its child processes.
+Use an independent runtime policy for enforcement. Never treat a profile as permission to publish, deploy or change credentials.
 
 | Choose | When |
 |---|---|
@@ -51,7 +70,7 @@ One hub serves one catalog. An incompatible pin blocks work until the owner revi
 | `stages/` | Exactly one | Plan, build, simplify, verify, deploy or troubleshoot |
 | `roles/` | Optional | Frontend or backend checks |
 | `stacks/` | Optional | Astro, Rust or Elixir conventions |
-| `tooling/` | Optional | mise, Bun, fd, rg, RTK, Hashline, Git, gh, jq and ast-grep |
+| `tooling/` | Optional | mise, Cargo, Mix, Bun, tla, fd, rg, RTK, Hashline, Git, gh, jq and ast-grep |
 | `verification/` | Optional | [Select by risk](#verification-methods) |
 | `team/` | Optional | Owner, evidence and next decision |
 
@@ -67,7 +86,7 @@ Run `mix prompts.hash`, review the rename, run `mix test` and restart the hub.
 
 Filenames use the first 12 lowercase hex digits of SHA-256 over exact file bytes, then a hyphen and the slug.
 The loader checks names and hashes at startup. The composition digest uses all 64 hex digits.
-It covers the ordered files joined with one LF. Keep UTF-8 and LF endings. A changed file changes every dependent digest.
+It covers the ordered files joined with one LF and, for profiles, the generated tool policy. Keep UTF-8 and LF endings. A changed file changes every dependent digest.
 
 ## Verification methods
 

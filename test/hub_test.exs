@@ -63,6 +63,7 @@ defmodule AgentTalk.HubTest do
     {preview, 0} = System.cmd(Path.expand("bin/agent-talk"), ~w(compose @build-astro), env: env)
     %{"digest" => pin, "prompt" => prompt, "components" => files} = JSON.decode!(preview)
     assert Enum.any?(files, &String.ends_with?(&1, "-astro.md"))
+    assert prompt =~ "Allowed tools: git, fd, rg, mise, bun, jq."
     cli = Path.expand("bin/agent-talk")
 
     {out, 0} =

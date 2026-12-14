@@ -91,14 +91,25 @@ defmodule AgentTalk.PromptsTest do
   test "profiles resolve exact ordered files and cannot accept extra parts" do
     catalog = Prompts.load("prompts")
 
-    for {name, selection} <- catalog.profiles do
+    for {name, profile} <- catalog.profiles do
       assert {:ok, pack} = Prompts.compose(catalog, ["@" <> name])
-      assert {:ok, ^pack} = Prompts.compose(catalog, selection)
+      assert pack.allowed_tools == profile["allowed_tools"]
 
-      assert pack.prompt ==
-               Enum.map_join(pack.components, "\n", &File.read!(Path.join("prompts", &1)))
+      assert Enum.filter(pack.parts, &String.starts_with?(&1, "tooling/")) ==
+               Enum.map(pack.allowed_tools, &("tooling/" <> &1))
+
+      content = Enum.map_join(pack.components, "\n", &File.read!(Path.join("prompts", &1)))
+      assert String.starts_with?(pack.prompt, content)
+      assert pack.digest == Prompts.hash(pack.prompt)
     end
 
+    assert {:ok, rust} = Prompts.compose(catalog, ["@build-rust"])
+    assert rust.prompt =~ "Allowed tools: git, fd, rg, mise, cargo, jq."
+    assert rust.prompt =~ "# Cargo"
+    refute rust.prompt =~ "# Bun"
+    assert {:ok, plan} = Prompts.compose(catalog, ["@plan"])
+    assert plan.prompt =~ "Allowed tools: none."
+    assert :error = Prompts.compose(catalog, ["@build-rust", "tooling/gh"])
     assert :error = Prompts.compose(catalog, ["@missing"])
     assert :error = Prompts.compose(catalog, ["@plan", "roles/backend"])
   end
@@ -106,8 +117,19 @@ defmodule AgentTalk.PromptsTest do
   @tag :tmp_dir
   test "invalid profiles prevent startup", %{tmp_dir: dir} do
     File.cp_r!("prompts/base", Path.join(dir, "base"))
-    File.write!(Path.join(dir, "profiles.json"), ~s({"bad":["missing"]}))
-    assert_raise ArgumentError, ~r/invalid prompt profile/, fn -> Prompts.load(dir) end
+    File.cp_r!("prompts/stages", Path.join(dir, "stages"))
+    File.cp_r!("prompts/tooling", Path.join(dir, "tooling"))
+
+    for {parts, tools} <- [
+          {["missing"], []},
+          {["plan"], ["missing"]},
+          {["plan"], ["git", "git"]},
+          {["plan", "tooling/git"], []}
+        ] do
+      profile = %{"bad" => %{"parts" => parts, "allowed_tools" => tools}}
+      File.write!(Path.join(dir, "profiles.json"), JSON.encode!(profile))
+      assert_raise ArgumentError, ~r/invalid prompt profile/, fn -> Prompts.load(dir) end
+    end
   end
 
   test "unknown, repeated and out-of-scope selections fail" do

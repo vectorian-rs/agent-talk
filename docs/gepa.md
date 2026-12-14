@@ -19,7 +19,7 @@ The runner and GEPA use the same [ordered manifest](instrumentation.md#input-ide
 Use `<folder>/<hash>-<slug>.md`. Derive the GEPA key from the folder and slug. Do not duplicate the name and hash in each entry.
 
 1. Use the existing 12-digit SHA-256 prefix. Pin the full SHA-256 once per path in the reviewed catalog. Reject collisions.
-2. Pin the ordered paths before launch. The shared reader checks each file against the pinned catalog before composition.
+2. Pin the ordered paths, tool allowlist and renderer before launch. Verify each file and include the generated policy in the composition digest.
 3. The GEPA adapter opens those exact paths with the same reader. It passes verified component text to GEPA.
 4. Save each changed candidate under a new hash-prefixed filename. Change only that path in the candidate manifest.
 5. Retain all referenced versions. Reject missing or corrupt files. Never resolve a recorded path by slug alone.

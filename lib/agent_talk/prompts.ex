@@ -14,8 +14,8 @@ defmodule AgentTalk.Prompts do
     profiles = Path.join(root, "profiles.json") |> File.read!() |> JSON.decode!()
     true = is_map(profiles)
 
-    Enum.each(profiles, fn {name, selection} ->
-      unless Regex.match?(@slug, name) and match?({:ok, _}, compose_parts(files, selection)) do
+    Enum.each(profiles, fn {name, profile} ->
+      unless Regex.match?(@slug, name) and match?({:ok, _}, compose_profile(files, profile)) do
         raise ArgumentError, "invalid prompt profile: #{name}"
       end
     end)
@@ -39,10 +39,34 @@ defmodule AgentTalk.Prompts do
   end
 
   def compose(catalog, ["@" <> name]) do
-    compose_parts(catalog.files, Map.get(catalog.profiles, name))
+    compose_profile(catalog.files, Map.get(catalog.profiles, name))
   end
 
   def compose(catalog, selection), do: compose_parts(catalog.files, selection)
+
+  defp compose_profile(files, %{"parts" => [stage | extras], "allowed_tools" => tools} = profile)
+       when map_size(profile) == 2 and is_list(tools) do
+    with true <- Enum.all?(tools, &is_binary/1),
+         false <- Enum.any?(extras, &(is_binary(&1) and String.starts_with?(&1, "tooling/"))),
+         selection = [stage | extras] ++ Enum.map(tools, &("tooling/" <> &1)),
+         {:ok, pack} <- compose_parts(files, selection) do
+      names =
+        case tools do
+          [] -> "none"
+          _ -> Enum.join(tools, ", ")
+        end
+
+      prompt =
+        pack.prompt <>
+          "\n# External tool policy\n\nAllowed tools: #{names}. Use only these external tools. Respect stricter project rules. Stop if a required tool is unavailable.\n"
+
+      {:ok, Map.merge(pack, %{allowed_tools: tools, prompt: prompt, digest: hash(prompt)})}
+    else
+      _ -> :error
+    end
+  end
+
+  defp compose_profile(_, _), do: :error
 
   defp compose_parts(catalog, [stage | extras]) when is_binary(stage) and is_list(extras) do
     keys = @base ++ ["stages/" <> stage] ++ extras

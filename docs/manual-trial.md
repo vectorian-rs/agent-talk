@@ -23,7 +23,7 @@ printf '%s\n' 'A form accepts whitespace-only names. Plan the smallest change to
 "$AT" compose @plan > preview.json && jq -r '.components[], .prompt, .digest' preview.json
 ~~~
 
-Check Ponytail, standard English and plan, in that order. No attempt exists yet.
+Check Ponytail, standard English, plan and the empty external tool policy, in that order. No attempt exists yet.
 After review, pin the saved preview. Use a local command to see exactly what the harness will receive on stdin.
 
 ~~~bash

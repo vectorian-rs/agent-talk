@@ -1,13 +1,46 @@
 {
-  "plan": ["plan"],
-  "plan-team": ["plan", "team/handoff"],
-  "build-elixir": ["build", "roles/backend", "stacks/elixir", "tooling/mise"],
-  "build-rust": ["build", "roles/backend", "stacks/rust", "tooling/mise"],
-  "build-astro": ["build", "roles/frontend", "stacks/astro", "tooling/mise", "tooling/bun"],
-  "simplify": ["simplify"],
-  "verify-change": ["verify", "verification/unit", "verification/integration"],
-  "verify-protocol": ["verify", "verification/formal", "verification/tla", "tooling/mise"],
-  "verify-performance": ["verify", "verification/performance"],
-  "deploy": ["deploy"],
-  "troubleshoot": ["troubleshoot"]
+  "plan": {
+    "parts": ["plan"],
+    "allowed_tools": []
+  },
+  "plan-team": {
+    "parts": ["plan", "team/handoff"],
+    "allowed_tools": []
+  },
+  "build-elixir": {
+    "parts": ["build", "roles/backend", "stacks/elixir"],
+    "allowed_tools": ["git", "fd", "rg", "mise", "mix", "jq"]
+  },
+  "build-rust": {
+    "parts": ["build", "roles/backend", "stacks/rust"],
+    "allowed_tools": ["git", "fd", "rg", "mise", "cargo", "jq"]
+  },
+  "build-astro": {
+    "parts": ["build", "roles/frontend", "stacks/astro"],
+    "allowed_tools": ["git", "fd", "rg", "mise", "bun", "jq"]
+  },
+  "simplify": {
+    "parts": ["simplify"],
+    "allowed_tools": ["git", "fd", "rg", "ast-grep", "mise"]
+  },
+  "verify-change": {
+    "parts": ["verify", "verification/unit", "verification/integration"],
+    "allowed_tools": ["git", "fd", "rg", "mise", "jq"]
+  },
+  "verify-protocol": {
+    "parts": ["verify", "verification/formal", "verification/tla"],
+    "allowed_tools": ["git", "rg", "mise", "tla"]
+  },
+  "verify-performance": {
+    "parts": ["verify", "verification/performance"],
+    "allowed_tools": ["git", "mise", "jq"]
+  },
+  "deploy": {
+    "parts": ["deploy"],
+    "allowed_tools": ["git", "gh", "jq"]
+  },
+  "troubleshoot": {
+    "parts": ["troubleshoot"],
+    "allowed_tools": ["git", "fd", "rg", "mise", "jq"]
+  }
 }
