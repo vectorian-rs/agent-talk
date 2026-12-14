@@ -1,7 +1,9 @@
 defmodule AgentTalk.Prompts do
   @moduledoc "Build a catalog once. Requests select logical names, never file paths."
   @base ["base/ponytail", "base/standard-english"]
-  @folders ~w(base stages roles stacks team)
+  @optional ~w(roles stacks tooling team)
+  @folders ["base", "stages" | @optional]
+  @prefixes Enum.map(@optional, &(&1 <> "/"))
   @slug ~r/\A[a-z][a-z0-9-]*\z/
 
   def hash(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
@@ -40,6 +42,6 @@ defmodule AgentTalk.Prompts do
   end
 
   def compose(_, _), do: :error
-  defp optional?(key) when is_binary(key), do: String.starts_with?(key, ~w(roles/ stacks/ team/))
+  defp optional?(key) when is_binary(key), do: String.starts_with?(key, @prefixes)
   defp optional?(_), do: false
 end

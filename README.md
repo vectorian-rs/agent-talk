@@ -35,7 +35,7 @@ The client executes the command in the caller's directory. The server never exec
 
 ~~~sh
 "$AT" compose build roles/backend stacks/rust | jq -r .prompt
-"$AT" compose verify roles/frontend team/handoff | jq .parts
+"$AT" compose verify roles/frontend stacks/astro tooling/mise tooling/bun | jq .parts
 printf '%s\n' 'Check that the example accepts empty input.' |
   "$AT" run p1 a1 t3 verify roles/backend stacks/elixir -- cat
 ~~~
@@ -55,6 +55,7 @@ The command inherits local permissions. This is not a sandbox. Never use an issu
 
 Use the first four stages for a change. Deploy only when needed. Troubleshoot on failure, then repeat the affected checks.
 Verification covers the delivered outcome, not just backend code. Select the backend role only for backend work.
+Stack and tooling prompts are independent. They do not install or run tools.
 Team handoff is optional. No automatic dispatch, approval, retry or deployment occurs.
 
 ## Measure results

@@ -30,9 +30,11 @@ One hub serves one catalog. An incompatible pin blocks work until the owner revi
 | `base/` | Always first, fixed order | Ponytail, then standard English |
 | `stages/` | Exactly one | Plan, build, simplify, verify, deploy or troubleshoot |
 | `roles/` | Optional | Frontend or backend checks |
-| `stacks/` | Optional | Rust or Elixir conventions |
+| `stacks/` | Optional | Astro, Rust or Elixir conventions |
+| `tooling/` | Optional | mise task selection and Bun scripts, tests and installs |
 | `team/` | Optional | Owner, evidence and next decision |
 
+Use `tooling/mise` with any stack. Add `tooling/bun` only when the project uses Bun. Astro requires neither prompt.
 Instrumentation-only tracking selects no prompt. For other tasks, append optional parts in the requested order.
 The catalog rejects unknown names, duplicate selections and extra stages. Project rules override reusable guidance.
 Write one focused instruction per file. Use a short lowercase slug with hyphens, for example `stacks/example.md`.

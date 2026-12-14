@@ -20,6 +20,24 @@ defmodule AgentTalk.PromptsTest do
     end
   end
 
+  test "Astro and tooling compose independently and preserve selection order" do
+    catalog = Prompts.load("prompts")
+    {:ok, basic} = Prompts.compose(catalog, ["verify"])
+
+    for extras <- [
+          ~w(stacks/astro),
+          ~w(tooling/mise),
+          ~w(tooling/bun),
+          ~w(roles/frontend stacks/astro tooling/mise tooling/bun)
+        ] do
+      {:ok, result} = Prompts.compose(catalog, ["verify" | extras])
+      assert result.parts == basic.parts ++ extras
+
+      assert result.prompt ==
+               basic.prompt <> "\n" <> Enum.map_join(extras, "\n", &Map.fetch!(catalog, &1))
+    end
+  end
+
   test "unknown, repeated and out-of-scope selections fail" do
     catalog = Prompts.load("prompts")
 
