@@ -3,6 +3,8 @@
 One local dashboard measures work across projects. Start with instrumentation alone.
 Optionally compose Markdown prompts and run one task at a time. No harness plugin or skill installation.
 
+[Run one prompt by hand](docs/manual-trial.md). Inspect the exact input before starting a tool-free Pi trial.
+
 ## Start once
 
 Use Elixir 1.18 or later, OTP 27 or later, Bash, curl and jq. Pinned runs also need shasum.
