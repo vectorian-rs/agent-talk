@@ -4,23 +4,26 @@ Proposal only. Keep tracking independent of optimization. Start with one editabl
 
 ## 1. Resolve exact bytes, not today's files
 
-The task runner and GEPA adapter open the same immutable prompt file by its full hash-based filename.
-Use one reader and one file per distinct prompt. Do not copy prompts into an optimizer directory or database.
-Keep the logical component name in the [ordered manifest](instrumentation.md#input-identity), not in the object filename.
+The runner and GEPA use the same [ordered manifest](instrumentation.md#input-identity). Each entry is one path relative to `prompts/`.
 
-Example: the current `stages/plan` prompt resolves to this immutable object:
-
-~~~text
-objects/sha256/5d91d5c4b7f146c93634b77e50d1994cfcdbb6b71738f24e1cb171e3ed799ff9
+~~~json
+{
+  "components": [
+    "base/8843e07b0273-ponytail.md",
+    "base/df486f2ddaf8-standard-english.md",
+    "stages/5d91d5c4b7f1-plan.md"
+  ]
+}
 ~~~
 
-1. Publish each prompt once under the full SHA-256 of its bytes, including final newlines. Never overwrite an existing file.
-2. Pin the ordered filenames before launch. The runner reads each file, verifies its digest and composes the task input.
-3. The GEPA adapter reads the same filenames from that attempt's manifest. It passes verified component text to GEPA.
-4. Publish each proposed edit before evaluation. Replace only that filename in a new manifest. Run it through the same reader.
-5. Retain referenced files. Reject missing or corrupt files for both consumers. Never substitute the latest version.
+Use `<folder>/<hash>-<slug>.md`. Derive the GEPA key from the folder and slug. Do not duplicate the name and hash in each entry.
 
-The current short, hash-prefixed Markdown names support authoring only. The proposed store never uses those prefixes as addresses.
+1. Use the existing 12-digit SHA-256 prefix. Pin the full SHA-256 once per path in the reviewed catalog. Reject collisions.
+2. Pin the ordered paths before launch. The shared reader checks each file against the pinned catalog before composition.
+3. The GEPA adapter opens those exact paths with the same reader. It passes verified component text to GEPA.
+4. Save each changed candidate under a new hash-prefixed filename. Change only that path in the candidate manifest.
+5. Retain all referenced versions. Reject missing or corrupt files. Never resolve a recorded path by slug alone.
+
 For approved private snapshots such as effective AGENTS.md files, use a project-local HMAC-SHA-256 namespace and restricted storage.
 Do not snapshot private content without permission. Mark runs with unavailable required inputs ineligible for replay.
 Keep private references, case text, outputs and feedback in the owning project. The hub stores only opaque references and metrics.
@@ -57,7 +60,7 @@ Keep duration, tokens and cost separate from correctness. Never reward a cheaper
 
 - Assert both consumers open the same file and read identical bytes. Change one byte and require a new filename.
 - Remove the file. Both consumers must fail, even if a newer version exists.
-- Race identical writes and require one intact object. Reject missing, corrupt and prefix-only addresses.
+- Race identical writes and require one intact file. Reject paths outside the catalog and conflicting full digests for one path.
 - Recompose unchanged inputs byte for byte. Mutate one component. Check its parent link and all frozen fingerprints.
 - Interleave retries and failures. Verify case alignment, score direction and diagnostic feedback. Reject missing evidence.
 - Confirm held-out cases never enter reflection. Check exported records and hub storage for synthetic private markers.

@@ -28,7 +28,7 @@ Today, `track` and `run` record attempt metadata only. Neither command parses st
 
 Record an ordered input manifest per attempt. Distinguish what Agent Talk supplied from what the harness sent to the model.
 
-- Record the position, role, opaque source ID and full SHA-256 of each selected public Markdown prompt. Never use filename prefixes as evidence.
+- Record public prompt paths in order, for example `base/8843e07b0273-ponytail.md`. Verify each against its full SHA-256 in the pinned catalog.
 - Include each effective `AGENTS.md` in load order, including nested instructions. Hash the bytes at load time, not files read after execution.
   Record whether context loading was disabled, observed or unknown. Never infer inclusion from a file's presence.
 - Keep the existing composition digest for pinning. Separately fingerprint exact stdin bytes, including task delimiters, newlines and task text.
