@@ -1,0 +1,129 @@
+defmodule AgentTalk.HubTest do
+  use ExUnit.Case
+  alias AgentTalk.{Prompts, Store, Web}
+
+  setup do
+    start_supervised!({Store, ":memory:"})
+    catalog = Prompts.load("prompts")
+
+    server =
+      start_supervised!(
+        {Bandit, plug: {Web, catalog}, ip: {127, 0, 0, 1}, port: 0, startup_log: false}
+      )
+
+    {:ok, {_, port}} = ThousandIsland.listener_info(server)
+
+    %{
+      env: [{"AGENT_TALK_PORT", Integer.to_string(port)}, {"AGENT_TALK_PIN", nil}],
+      catalog: catalog
+    }
+  end
+
+  test "one hub serves two projects and preserves command status", %{env: env, catalog: catalog} do
+    assert {"", 7} =
+             System.cmd(Path.expand("bin/agent-talk"), ~w(track p1 a1 t1 -- sh -c) ++ ["exit 7"],
+               env: env
+             )
+
+    {preview, 0} =
+      System.cmd(Path.expand("bin/agent-talk"), ~w(compose verify roles/backend stacks/rust),
+        env: env
+      )
+
+    %{"digest" => pin, "prompt" => prompt} = JSON.decode!(preview)
+
+    cmd =
+      "printf 'private example' | bin/agent-talk run p2 a2 t2 verify roles/backend stacks/rust -- cat"
+
+    {out, 0} =
+      System.cmd("bash", ["-c", cmd],
+        env: List.keystore(env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", pin})
+      )
+
+    assert out == prompt <> "\n# Task\n\nprivate example\n"
+    {groups, recent} = Store.snapshot()
+
+    assert [
+             ["p2", "a2", "verify", ^pin, 1, 1, 1, _, 0, 0],
+             ["p1", "a1", "track", "-", 1, 1, 0, _, 0, 0]
+           ] =
+             groups
+
+    assert length(recent) == 2
+    page = Plug.Test.conn(:get, "http://127.0.0.1/") |> Web.call(catalog)
+    assert page.status == 200
+    assert page.resp_body =~ "p1"
+    assert page.resp_body =~ "p2"
+    refute page.resp_body =~ "private example"
+    refute page.resp_body =~ "exit 7"
+  end
+
+  @tag :tmp_dir
+  test "a stale pin blocks execution before the command starts", %{env: env, tmp_dir: dir} do
+    script = ~S(printf 'example' | bin/agent-talk run p1 a1 t1 plan -- touch "$1")
+    marker = Path.join(dir, "started")
+
+    {_, status} =
+      System.cmd("bash", ["-c", script, "test", marker],
+        stderr_to_stdout: true,
+        env: List.keystore(env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", "stale"})
+      )
+
+    refute status == 0
+    refute File.exists?(marker)
+    assert {[], []} == Store.snapshot()
+  end
+
+  @tag :tmp_dir
+  test "a restart preserves recorded results", %{tmp_dir: dir} do
+    path = Path.join(dir, "history.sqlite3")
+    stop_supervised!(Store)
+    start_supervised!({Store, path})
+    id = Store.record(~w(p1 a1 t1), "track", "-")
+    assert Store.finish(id, 0)
+    before = Store.snapshot()
+    stop_supervised!(Store)
+    start_supervised!({Store, path})
+    assert before == Store.snapshot()
+  end
+
+  test "an interrupted attempt stays unknown; completion is single use" do
+    id = Store.record(~w(p1 a1 t1), "track", "-")
+    assert {_, [[_, _, _, _, _, _, nil, nil, nil]]} = Store.snapshot()
+    refute Store.assess(id, "verified")
+    assert Store.finish(id, 1)
+    refute Store.finish(id, 0)
+  end
+
+  test "assessment requires an explicit decision and cannot be overwritten", %{env: env} do
+    id = Store.record(~w(p1 a1 t1), "track", "-")
+    assert Store.finish(id, 0)
+    assert {"", 0} = System.cmd(Path.expand("bin/agent-talk"), ["assess", id, "failed"], env: env)
+    refute Store.assess(id, "verified")
+    assert {[[_, _, _, _, 1, 1, 1, _, 1, 0]], [row]} = Store.snapshot()
+    assert List.last(row) == "failed"
+  end
+
+  test "invalid requests and stale pins do not start a task", %{catalog: catalog} do
+    req = %{"labels" => ~w(p1 a1 t1), "parts" => ["build"], "pin" => ""}
+
+    for invalid <- [
+          %{req | "labels" => ["/path", "a", "t"]},
+          %{req | "pin" => "old"},
+          Map.put(req, "task_body", "text"),
+          %{req | "parts" => ["unknown"]}
+        ] do
+      conn =
+        Plug.Test.conn(:post, "http://127.0.0.1/start", JSON.encode!(invalid))
+        |> Plug.Conn.put_req_header("content-type", "application/json")
+
+      assert Web.call(conn, catalog).status == 400
+    end
+
+    assert Plug.Test.conn(:get, "http://invalid.test/")
+           |> Web.call(catalog)
+           |> Map.fetch!(:status) == 403
+
+    assert {[], []} == Store.snapshot()
+  end
+end

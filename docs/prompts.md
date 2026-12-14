@@ -1,0 +1,55 @@
+# Shared prompts
+
+## Consume without copying
+
+Install one reviewed Agent Talk revision on the workstation. Run one hub and point all clients at that checkout.
+Keep the task, grants, checks and release policy in the consuming project. Do not upload project files to this repository.
+A project needs only the logical selection and an optional approved digest. No submodule, generated files or harness setup.
+
+Preview the exact selection before accepting a new digest:
+
+~~~sh
+"$AT" compose build roles/backend stacks/elixir | jq '{parts, digest, prompt}'
+~~~
+
+Record the reviewed digest beside the project's task definition. In a later session, pass that saved value unchanged:
+
+~~~sh
+AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build roles/backend stacks/elixir -- cat < task.md
+~~~
+
+Do not derive the expected digest from a fresh response at execution time. The server refuses stale pins.
+The client also hashes the returned prompt before passing it on. The digest excludes the private task and command.
+A hash identifies bytes, not authorship. Review the Git revision separately.
+One hub serves one catalog. An incompatible pin blocks work until the owner reviews the change.
+
+## Composition
+
+| Folder | Selection | Responsibility |
+|---|---|---|
+| `base/` | Always first, fixed order | Ponytail, then standard English |
+| `stages/` | Exactly one | Plan, build, simplify, verify, deploy or troubleshoot |
+| `roles/` | Optional | Frontend or backend checks |
+| `stacks/` | Optional | Rust or Elixir conventions |
+| `team/` | Optional | Owner, evidence and next decision |
+
+Instrumentation-only tracking selects no prompt. For other tasks, append optional parts in the requested order.
+The catalog rejects unknown names, duplicate selections and extra stages. Project rules override reusable guidance.
+Write one focused instruction per file. Use a short lowercase slug with hyphens, for example `stacks/example.md`.
+Run `mix prompts.hash`, review the rename, run `mix test` and restart the hub.
+
+Filenames use the first 12 lowercase hex digits of SHA-256 over exact file bytes, then a hyphen and the slug.
+The loader checks names and hashes at startup. The composition digest uses all 64 hex digits.
+It covers the ordered files joined with one LF. Keep UTF-8 and LF endings. A changed file changes every dependent digest.
+
+## Design references
+
+These prompts are original summaries of general practices. They do not install upstream skills, hooks or commands.
+
+| Reference | Adopt | Leave out |
+|---|---|---|
+| [Ponytail](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/AGENTS.md) | Check existing behavior and prefer the smallest complete change | Harness setup and global installation |
+| [Planning](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/planning-and-task-breakdown) | Small tasks with explicit dependencies and checks | Parallel dispatch and prescribed planning files |
+| [Simplification](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-simplification) and [review](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-review-and-quality) | Preserve behavior and check concrete risks | A mandatory separate reviewer for each concern |
+| [Shipping](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/shipping-and-launch) and [debugging](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/debugging-and-error-recovery) | Recovery checks and evidence before repairs | A universal release procedure |
+| [Instrumentation](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/observability-and-instrumentation) | Define success before measuring it | Raw session transcripts and vendor-specific event formats |

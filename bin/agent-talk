@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -eu
+
+usage() {
+  printf '%s\n' 'agent-talk track PROJECT AGENT TASK -- COMMAND [ARG...]' \
+    'agent-talk assess ATTEMPT verified|failed' \
+    'agent-talk compose STAGE [PART...]' \
+    'agent-talk run PROJECT AGENT TASK STAGE [PART...] -- COMMAND [ARG...] < task.md' >&2
+  exit 64
+}
+
+port=${AGENT_TALK_PORT:-4737}
+[[ "$port" =~ ^[0-9]{1,5}$ ]] || usage
+
+post() {
+  curl -q --noproxy '*' --max-time 5 -fsS -H 'Content-Type: application/json' \
+    --data-binary @- "http://127.0.0.1:$port/$1"
+}
+
+mode=${1:-}
+case "$mode" in
+  assess)
+    [ "$#" -eq 3 ] || usage
+    jq -cn --arg id "$2" --arg outcome "$3" '{id:$id,outcome:$outcome}' | post assess >/dev/null
+    exit ;;
+  compose)
+    shift
+    [ "$#" -gt 0 ] || usage
+    jq -cn --args '$ARGS.positional' -- "$@" | post compose
+    printf '\n'
+    exit ;;
+  track|run) [ "$#" -ge 6 ] || usage ;;
+  *) usage ;;
+esac
+shift
+project=$1 agent=$2 task=$3
+shift 3
+parts='[]'
+pin=''
+if [ "$mode" = run ]; then
+  [ "$1" != -- ] || usage
+  items=()
+  while [ "$#" -gt 0 ] && [ "$1" != -- ]; do
+    items+=("$1")
+    shift
+  done
+  parts=$(jq -cn --args '$ARGS.positional' -- "${items[@]}")
+  pin=${AGENT_TALK_PIN:-}
+fi
+[ "$#" -ge 2 ] && [ "$1" = -- ] || usage
+shift
+if [ "$mode" = run ]; then
+  [ ! -t 0 ] || usage
+  input=$(cat)
+  [[ "$input" =~ [^[:space:]] ]] || usage
+fi
+
+request=$(jq -cn --argjson parts "$parts" --arg pin "$pin" \
+  '{labels:$ARGS.positional, parts:$parts, pin:$pin}' --args -- "$project" "$agent" "$task")
+response=$(printf '%s' "$request" | post start)
+id=$(jq -er '.id' <<<"$response")
+printf 'attempt %s\n' "$id" >&2
+if [ "$mode" = run ]; then
+  if [ -n "$pin" ]; then
+    actual=$(jq -ej '.prompt' <<<"$response" | shasum -a 256)
+    [ "${actual%% *}" = "$pin" ] || { echo 'Prompt digest mismatch' >&2; exit 65; }
+  fi
+  if { jq -ej '.prompt' <<<"$response" && printf '\n# Task\n\n%s\n' "$input"; } | "$@"; then
+    code=0
+  else
+    code=$?
+  fi
+else
+  if "$@"; then code=0; else code=$?; fi
+fi
+
+if ! printf '{"id":"%s","code":%d}' "$id" "$code" | post finish >/dev/null; then
+  echo "Missing completion for $id (exit $code). Check the result. Do not retry automatically." >&2
+fi
+exit "$code"
