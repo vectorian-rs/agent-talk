@@ -20,7 +20,7 @@ Open [the dashboard](http://127.0.0.1:4737/). Start terminal B in the same check
 AT="$PWD/bin/agent-talk"
 trial=$(mktemp -d) && cd "$trial" || exit 1
 printf '%s\n' 'A form accepts whitespace-only names. Plan the smallest change to reject them and retain valid names. Give one example of each. Use only these facts. Return at most six lines.' > task.md
-"$AT" compose plan > preview.json && jq -r '.parts[], .prompt, .digest' preview.json
+"$AT" compose @plan > preview.json && jq -r '.components[], .prompt, .digest' preview.json
 ~~~
 
 Check Ponytail, standard English and plan, in that order. No attempt exists yet.
@@ -28,7 +28,7 @@ After review, pin the saved preview. Use a local command to see exactly what the
 
 ~~~bash
 pin=$(jq -er .digest preview.json) || exit 1
-AGENT_TALK_PIN="${pin:?}" "$AT" run demo preview form plan -- cat < task.md
+AGENT_TALK_PIN="${pin:?}" "$AT" run demo preview form @plan -- cat < task.md
 ~~~
 
 Expect the reviewed prompt, a Task heading and the task text. This records a preview attempt, not a model result.
@@ -43,7 +43,7 @@ Choose a model from `pi --list-models`. Keep the model fixed across comparisons.
 
 ~~~bash
 read -r -p 'Pi provider/model: ' model
-AGENT_TALK_PIN="${pin:?}" "$AT" run demo pi form plan -- \
+AGENT_TALK_PIN="${pin:?}" "$AT" run demo pi form @plan -- \
   pi -p --mode text --no-session --no-tools --no-extensions --no-mcp \
   --no-skills --no-prompt-templates --no-context-files --no-approve \
   --model "${model:?}" < task.md > answer.txt

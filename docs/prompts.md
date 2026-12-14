@@ -1,5 +1,25 @@
 # Shared prompts
 
+## Profiles
+
+Define reusable combinations in [profiles.json](../prompts/profiles.json). The hub validates every profile at startup. Restart after edits.
+Each list starts with one stage. The hub prepends Ponytail and standard English, then preserves the declared order.
+
+| Choose | When |
+|---|---|
+| `@plan` or `@plan-team` | Scope a task alone or prepare an explicit handoff. |
+| `@build-elixir` or `@build-rust` | Implement a backend change in a project that uses mise. |
+| `@build-astro` | Implement an Astro frontend change with mise and Bun. |
+| `@simplify` | Review a working change for unnecessary complexity. |
+| `@verify-change` | Check a rule and its real caller with unit and integration tests. |
+| `@verify-protocol` | Check protocol properties with TLA+ through mise. |
+| `@verify-performance` | Measure a workload against an agreed budget. |
+| `@deploy` or `@troubleshoot` | Check release readiness or investigate a failure. Neither grants authority. |
+
+Select one profile explicitly. Do not append parts. Use manual selection for other combinations. Tracking alone loads no profile.
+The profile selects logical parts. Preview resolves them to ordered hash-prefixed paths in `components`.
+Pin the reviewed composition digest for execution. A profile name alone does not freeze content or record history.
+
 ## Consume without copying
 
 Install one reviewed Agent Talk revision on the workstation. Run one hub and point all clients at that checkout.

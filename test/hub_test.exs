@@ -59,6 +59,25 @@ defmodule AgentTalk.HubTest do
   end
 
   @tag :tmp_dir
+  test "a profile runs exactly the reviewed composition", %{env: env, tmp_dir: dir} do
+    {preview, 0} = System.cmd(Path.expand("bin/agent-talk"), ~w(compose @build-astro), env: env)
+    %{"digest" => pin, "prompt" => prompt, "components" => files} = JSON.decode!(preview)
+    assert Enum.any?(files, &String.ends_with?(&1, "-astro.md"))
+    cli = Path.expand("bin/agent-talk")
+
+    {out, 0} =
+      System.cmd(
+        "bash",
+        ["-c", ~S(printf task | "$1" run p a t @build-astro -- cat), "test", cli],
+        cd: dir,
+        env: List.keystore(env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", pin})
+      )
+
+    assert out == prompt <> "\n# Task\n\ntask\n"
+    assert {_, [["p", "a", "t", "build", ^pin | _]]} = Store.snapshot()
+  end
+
+  @tag :tmp_dir
   test "a stale pin blocks execution before the command starts", %{env: env, tmp_dir: dir} do
     script = ~S(printf 'example' | bin/agent-talk run p1 a1 t1 plan -- touch "$1")
     marker = Path.join(dir, "started")

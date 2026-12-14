@@ -44,7 +44,8 @@ defmodule AgentTalk.PromptsTest do
       assert result.parts == basic.parts ++ extras
 
       assert result.prompt ==
-               basic.prompt <> "\n" <> Enum.map_join(extras, "\n", &Map.fetch!(catalog, &1))
+               basic.prompt <>
+                 "\n" <> Enum.map_join(extras, "\n", &Map.fetch!(catalog.files, &1).body)
     end
   end
 
@@ -69,8 +70,8 @@ defmodule AgentTalk.PromptsTest do
       assert result.parts == basic.parts ++ parts
 
       for key <- parts do
-        refute basic.prompt =~ Map.fetch!(catalog, key)
-        assert result.prompt =~ Map.fetch!(catalog, key)
+        refute basic.prompt =~ Map.fetch!(catalog.files, key).body
+        assert result.prompt =~ Map.fetch!(catalog.files, key).body
       end
     end
   end
@@ -85,6 +86,28 @@ defmodule AgentTalk.PromptsTest do
       assert model.prompt =~ "tla-checker"
       refute plain.prompt =~ "tla-checker"
     end
+  end
+
+  test "profiles resolve exact ordered files and cannot accept extra parts" do
+    catalog = Prompts.load("prompts")
+
+    for {name, selection} <- catalog.profiles do
+      assert {:ok, pack} = Prompts.compose(catalog, ["@" <> name])
+      assert {:ok, ^pack} = Prompts.compose(catalog, selection)
+
+      assert pack.prompt ==
+               Enum.map_join(pack.components, "\n", &File.read!(Path.join("prompts", &1)))
+    end
+
+    assert :error = Prompts.compose(catalog, ["@missing"])
+    assert :error = Prompts.compose(catalog, ["@plan", "roles/backend"])
+  end
+
+  @tag :tmp_dir
+  test "invalid profiles prevent startup", %{tmp_dir: dir} do
+    File.cp_r!("prompts/base", Path.join(dir, "base"))
+    File.write!(Path.join(dir, "profiles.json"), ~s({"bad":["missing"]}))
+    assert_raise ArgumentError, ~r/invalid prompt profile/, fn -> Prompts.load(dir) end
   end
 
   test "unknown, repeated and out-of-scope selections fail" do

@@ -9,9 +9,18 @@ defmodule AgentTalk.Prompts do
   def hash(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
 
   def load(root) do
-    catalog = Path.wildcard(Path.join(root, "*/*.md")) |> Enum.reduce(%{}, &add/2)
-    Enum.each(@base, &Map.fetch!(catalog, &1))
-    catalog
+    files = Path.wildcard(Path.join(root, "*/*.md")) |> Enum.reduce(%{}, &add/2)
+    Enum.each(@base, &Map.fetch!(files, &1))
+    profiles = Path.join(root, "profiles.json") |> File.read!() |> JSON.decode!()
+    true = is_map(profiles)
+
+    Enum.each(profiles, fn {name, selection} ->
+      unless Regex.match?(@slug, name) and match?({:ok, _}, compose_parts(files, selection)) do
+        raise ArgumentError, "invalid prompt profile: #{name}"
+      end
+    end)
+
+    %{files: files, profiles: profiles}
   end
 
   defp add(path, catalog) do
@@ -26,22 +35,37 @@ defmodule AgentTalk.Prompts do
       raise ArgumentError, "invalid hash, name or duplicate prompt: #{path}"
     end
 
-    Map.put(catalog, key, body)
+    Map.put(catalog, key, %{body: body, path: folder <> "/" <> Path.basename(path)})
   end
 
-  def compose(catalog, [stage | extras]) when is_binary(stage) do
+  def compose(catalog, ["@" <> name]) do
+    compose_parts(catalog.files, Map.get(catalog.profiles, name))
+  end
+
+  def compose(catalog, selection), do: compose_parts(catalog.files, selection)
+
+  defp compose_parts(catalog, [stage | extras]) when is_binary(stage) and is_list(extras) do
     keys = @base ++ ["stages/" <> stage] ++ extras
 
     if Enum.all?(extras, &optional?/1) and Enum.uniq(keys) == keys and
          Enum.all?(keys, &Map.has_key?(catalog, &1)) do
-      prompt = Enum.map_join(keys, "\n", &Map.fetch!(catalog, &1))
-      {:ok, %{stage: stage, prompt: prompt, digest: hash(prompt), parts: keys}}
+      files = Enum.map(keys, &Map.fetch!(catalog, &1))
+      prompt = Enum.map_join(files, "\n", & &1.body)
+
+      {:ok,
+       %{
+         stage: stage,
+         prompt: prompt,
+         digest: hash(prompt),
+         parts: keys,
+         components: Enum.map(files, & &1.path)
+       }}
     else
       :error
     end
   end
 
-  def compose(_, _), do: :error
+  defp compose_parts(_, _), do: :error
   defp optional?(key) when is_binary(key), do: String.starts_with?(key, @prefixes)
   defp optional?(_), do: false
 end

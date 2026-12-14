@@ -32,7 +32,14 @@ Reuse the task label across retries. Each invocation gets a separate attempt ID 
 
 ## Opt into orchestration
 
-The owner selects the task, stage and command. Elixir resolves the prompt and records the attempt.
+Choose a [profile](prompts/profiles.json) before starting a task. Preview the exact files and review the digest first.
+
+~~~bash
+"$AT" compose @build-astro | jq '{components, digest, prompt}'
+AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the reviewed digest}" "$AT" run p1 a1 t1 @build-astro -- cat < task.md
+~~~
+
+See [profile selection](docs/prompts.md#profiles) for when to use each combination. The examples below select parts manually.
 The client executes the command in the caller's directory. The server never executes a submitted command.
 
 ~~~sh
