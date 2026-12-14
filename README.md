@@ -87,6 +87,8 @@ Mean time excludes unfinished attempts and includes failures. Missing completion
 Compare the same tasks at the same revision and permissions. Change one prompt at a time.
 Check assessment coverage and repeat attempts before comparing speed. Do not rank unrelated projects by elapsed time.
 
+The [GEPA experiment plan](docs/gepa.md) connects prompt versions to exact text, scored cases and actionable feedback.
+
 ## Boundaries
 
 - The hub binds only to loopback. It has no user authentication or tenant isolation. Never expose it through a proxy.

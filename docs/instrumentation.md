@@ -41,6 +41,8 @@ Record an ordered input manifest per attempt. Distinguish what Agent Talk suppli
 Check that reordering prompts changes the composition digest but preserves individual hashes. Change only the task and check only downstream fingerprints change.
 Change a loaded instruction and check its fingerprint changes. Disable discovery and confirm no automatic instruction appears in the manifest.
 
+See [GEPA traceability](gepa.md) for local content resolution, evaluation and feedback. A fingerprint alone cannot recover prompt text.
+
 ## Acceptance checks
 
 | Scenario | Required result |
