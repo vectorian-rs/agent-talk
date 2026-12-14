@@ -53,7 +53,8 @@ cat answer.txt
 ~~~
 
 Copy the Pi attempt ID from stderr. Print mode reads stdin once. This trial needs no repository access or tools.
-Pi still supplies its own system instructions. The digest covers neither the task nor harness settings.
+This trial disables automatic `AGENTS.md` loading. Pi still supplies its own system instructions.
+The digest identifies the composed prompts, not the task or [complete model input](instrumentation.md#input-identity).
 The hub does not save the answer, model, arguments, token counts or cost. Record these locally if needed.
 
 ## 4. Judge the result
