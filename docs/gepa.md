@@ -4,19 +4,24 @@ Proposal only. Keep tracking independent of optimization. Start with one editabl
 
 ## 1. Resolve exact bytes, not today's files
 
-At composition, use the same immutable bytes for hashing and rendering. Record the [ordered manifest](instrumentation.md#input-identity) before launch.
-Use the logical name as the stable GEPA key. Use the full digest as the version. The filename prefix is a display hint.
+Use a project-local content store. The exact bytes determine the entire filename. Git history is not required for lookup.
+Keep the logical component name in the [ordered manifest](instrumentation.md#input-identity), not in the object filename.
 
-| Example field | Value |
-|---|---|
-| Component | `stages/plan` |
-| Source revision | `3a790e60ccfad93233830a8295932603843480ec` |
-| Source file | `prompts/stages/5d91d5c4b7f1-plan.md` |
-| SHA-256 | `5d91d5c4b7f146c93634b77e50d1994cfcdbb6b71738f24e1cb171e3ed799ff9` |
+Example: the current `stages/plan` prompt resolves to this immutable object:
 
-Resolve public content locally with `git show REV:PATH`. Verify the full digest before decoding UTF-8. Preserve final newlines.
-Require clean, retained revisions for the pilot. Reject missing or mismatched bytes. Never fall back to the current branch.
-Keep uncommitted candidate bytes once per digest in the authorized experiment directory. Record parent candidate, changed key and attempt IDs.
+~~~text
+objects/sha256/5d91d5c4b7f146c93634b77e50d1994cfcdbb6b71738f24e1cb171e3ed799ff9
+~~~
+
+1. Read the selected prompt once. Hash the exact bytes, including final newlines. Never hash its path, role or Git revision.
+2. Write those bytes to a temporary file. Publish atomically without overwriting an existing object. Verify any existing object before reuse.
+3. Record the component key, position and full digest before launch. Compose from those same bytes. Retain objects while any manifest references them.
+4. For replay, load by digest alone. Verify the bytes before decoding UTF-8. Reject missing or corrupt objects without consulting the checkout.
+5. Store each proposed edit the same way. Record parent candidate, changed key and attempt IDs separately. Identical bytes share one object.
+
+The current short, hash-prefixed Markdown names support authoring only. The proposed store never uses those prefixes as addresses.
+For approved private snapshots such as effective AGENTS.md files, use a project-local HMAC-SHA-256 namespace and restricted storage.
+Do not snapshot private content without permission. Mark runs with unavailable required inputs ineligible for replay.
 Keep private references, case text, outputs and feedback in the owning project. The hub stores only opaque references and metrics.
 Freeze policy, effective AGENTS.md files, base prompts, order, renderer, harness, model, tools and permissions. Never optimize authority.
 For controlled trials, disable implicit instruction loading and supply approved context explicitly where policy permits. Otherwise record observed context or exclude the run.
@@ -49,7 +54,8 @@ Keep duration, tokens and cost separate from correctness. Never reward a cheaper
 
 ## Verification
 
-- Resolve the example after a rename. Reject a changed byte, missing revision or prefix-only match.
+- Rename the source and verify the address stays fixed. Change one byte and require a new address. Replay both without Git.
+- Race identical writes and require one intact object. Reject missing, corrupt and prefix-only addresses.
 - Recompose unchanged inputs byte for byte. Mutate one component. Check its parent link and all frozen fingerprints.
 - Interleave retries and failures. Verify case alignment, score direction and diagnostic feedback. Reject missing evidence.
 - Confirm held-out cases never enter reflection. Check exported records and hub storage for synthetic private markers.
