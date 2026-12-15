@@ -7,7 +7,7 @@ It emits the last assistant text locally. It writes one bounded summary at EOF, 
 The hub receives that summary with the exit status. Missing completion leaves no Pi summary. Check effects before retrying.
 
 Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
-A composed attempt records the config filename, ordered prompt paths, digest, stage and any profile and tool allowlist.
+A composed attempt records the config filename and full SHA-256, renderer ID, ordered prompt paths, composition digest, stage and any profile and tool allowlist.
 Plain tracking has no prompt manifest beyond its stage and digest marker. Older attempts without details have no replay evidence.
 The reader sums main assistant usage at message end. It ignores tool-internal usage, deltas and repeated turn summaries.
 Treat cost as the harness report, not a bill. Absent costs remain null. Use only non-sensitive provider and model identifiers.
@@ -44,7 +44,8 @@ This tests the reducer only. It excludes pipe handling, concurrent readers and s
 
 ## Input identity
 
-The current manifest covers composed files. The following design extends it to private context and observable model requests.
+The [replayable manifest](prompts.md#replay-a-composition) identifies only the public composition. `markdown-v1` joins Markdown files with one LF and appends the profile policy when selected. Keep this renderer stable; version any change to the byte format.
+`show` reports `model_input: "unknown"`. Neither stdin nor Pi events establish the bytes sent to the model. The following private fingerprints are proposed, not collected.
 
 - Record public prompt paths in order, for example `base/8843e07b0273-ponytail.md`. Verify each against its full SHA-256 in the pinned catalog.
 - Include each effective `AGENTS.md` in load order, including nested instructions. Hash the bytes at load time, not files read after execution.

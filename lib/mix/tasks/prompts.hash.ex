@@ -6,25 +6,33 @@ defmodule Mix.Tasks.Prompts.Hash do
   def run(args) do
     Mix.Task.run("compile")
 
-    source =
+    digest =
       case args do
-        [] -> Path.join("prompts", Application.fetch_env!(:agent_talk, :catalog))
-        [draft] -> draft
+        [] -> publish!("prompts")
+        [draft] -> publish!("prompts", File.read!(draft))
         _ -> Mix.raise("usage: mix prompts.hash [config-draft.json]")
       end
 
-    config = File.read!(source) |> JSON.decode!()
+    Mix.shell().info(
+      "Review #{Prompts.config_name(digest)}. Set catalog_digest to #{digest} in config/config.exs and remove the drafts."
+    )
+  end
+
+  def publish!(root, draft \\ nil) do
+    source =
+      draft || Prompts.config_bytes!(root, Application.fetch_env!(:agent_talk, :catalog_digest))
+
+    config = Prompts.decode_config!(source)
 
     drafts =
-      Path.wildcard("prompts/*/*.md")
+      Path.wildcard(Path.join(root, "*/*.md"))
       |> Enum.reject(&Regex.match?(~r/^[a-f0-9]{12}-/, Path.basename(&1)))
 
     updated = Enum.reduce(drafts, config, &publish/2)
     bytes = canonical(updated) <> "\n"
-    name = String.slice(Prompts.hash(bytes), 0, 12) <> "-config.json"
-    write_once(Path.join("prompts", name), bytes)
-    Prompts.load("prompts", name)
-    Mix.shell().info("Review #{name}. Select it in config/config.exs and remove the drafts.")
+    catalog = Prompts.validate!(root, bytes)
+    write_once(Path.join(root, catalog.config), bytes)
+    catalog.config_digest
   end
 
   defp canonical(value) when is_map(value) do
@@ -38,12 +46,16 @@ defmodule Mix.Tasks.Prompts.Hash do
   defp canonical(value), do: JSON.encode!(value)
 
   defp publish(path, config) do
+    unless File.lstat!(Path.dirname(path)).type == :directory and
+             File.lstat!(path).type == :regular,
+           do: Mix.raise("invalid draft: #{path}")
+
     body = File.read!(path)
     hash = Prompts.hash(body)
     folder = Path.basename(Path.dirname(path))
     file = Path.basename(path)
     target = folder <> "/" <> String.slice(hash, 0, 12) <> "-" <> file
-    write_once(Path.join("prompts", target), body)
+    write_once(Path.join(Path.dirname(path), Path.basename(target)), body)
 
     update_in(config["files"], fn files ->
       files
@@ -55,15 +67,25 @@ defmodule Mix.Tasks.Prompts.Hash do
   end
 
   defp write_once(path, bytes) do
-    case File.write(path, bytes, [:exclusive]) do
-      :ok ->
-        :ok
+    # A same-directory hard link exposes complete bytes without replacing an existing name.
+    tmp = path <> "." <> Base.encode16(:crypto.strong_rand_bytes(12)) <> ".tmp"
 
-      {:error, :eexist} ->
-        if File.read!(path) != bytes, do: Mix.raise("content conflict: #{path}")
+    try do
+      File.write!(tmp, bytes, [:exclusive])
 
-      {:error, reason} ->
-        Mix.raise("#{path}: #{reason}")
+      case File.ln(tmp, path) do
+        :ok ->
+          :ok
+
+        {:error, :eexist} ->
+          unless File.lstat!(path).type == :regular and File.read!(path) == bytes,
+            do: Mix.raise("content conflict: #{path}")
+
+        {:error, reason} ->
+          Mix.raise("#{path}: #{reason}")
+      end
+    after
+      File.rm(tmp)
     end
   end
 end

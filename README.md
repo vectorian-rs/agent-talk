@@ -35,7 +35,7 @@ Reuse the task label across retries. Each invocation gets a separate attempt ID 
 Choose a [profile](prompts/ad2aebb85ee4-config.json) before starting a task. Preview the exact files and review the digest first.
 
 ~~~bash
-"$AT" compose @build roles/backend stacks/rust | jq '{config, allowed_tools, components, digest, prompt}'
+"$AT" compose @build roles/backend stacks/rust | jq '{config, config_digest, renderer, allowed_tools, components, digest, prompt}'
 AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the reviewed digest}" "$AT" run p1 a1 t1 @build roles/backend stacks/rust -- cat < task.md
 ~~~
 
@@ -89,6 +89,7 @@ Use [Pi event instrumentation](docs/instrumentation.md) for a trusted Pi JSONL c
 
 Use the attempt ID printed on stderr. The client prints only the last assistant text in JSONL mode.
 The [manual trial](docs/manual-trial.md) shows a pinned composition with this same reader.
+[Replay the public prompt](docs/prompts.md#replay-a-composition) without repeating the task. The actual model input remains unknown.
 
 Check the evidence in the owning project. Explicitly assess a completed attempt once:
 

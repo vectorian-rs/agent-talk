@@ -2,7 +2,7 @@
 
 ## Profiles
 
-Choose a profile, then add relevant roles, stacks and methods. The profile controls permissions, not the stack prompt.
+Choose a profile, then add relevant roles, stacks and methods. The profile lists allowed tools. Only the harness or runtime can enforce permissions.
 The [pinned catalog](../prompts/ad2aebb85ee4-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
@@ -63,7 +63,24 @@ AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 
 Do not derive the expected digest from a fresh response at execution time. The server refuses stale pins.
 The client also hashes the returned prompt before passing it on. The digest excludes the private task and command.
 A hash identifies bytes, not authorship. Review the Git revision separately.
-One hub serves one catalog. An incompatible pin blocks work until the owner reviews the change.
+One hub serves one active catalog. An incompatible pin blocks work until the owner reviews the change.
+
+## Replay a composition
+
+From the compiled Agent Talk checkout, pass a stored manifest to the same reader used for execution:
+
+~~~sh
+"$AT" show "$ATTEMPT_ID" | mix run --no-start --no-compile -e '
+  attempt = JSON.decode!(IO.read(:stdio, :eof))
+  replay = AgentTalk.Prompts.replay!("prompts", attempt["manifest"])
+  IO.write(replay.prompt)
+'
+~~~
+
+This prints the public prompt without running a command or creating an attempt. The reader returns the ordered paths and verified Markdown bytes in `replay.files`.
+Replay uses the recorded catalog, not the active selection. It rejects missing files, changed bytes, a different order, policy or renderer, and a mismatched digest.
+The two catalogs published before renderer IDs are recognized by their full hashes. Only the bases listed in a historical manifest can be replayed.
+Tracking without a composition has nothing to replay. The task, harness context and actual model request are not recoverable from a composition.
 
 ## Composition
 
@@ -87,8 +104,9 @@ The catalog rejects unknown names, duplicate selections and extra stages. Projec
 Write one focused instruction per file. Use a short lowercase slug with hyphens, for example `stacks/example.md`.
 Never edit a published file. For a revision, write an unprefixed draft beside the old file, such as `stacks/rust.md`.
 For profile edits, copy the active configuration to a draft outside the catalog. Edit only the draft.
-Run `mix prompts.hash [draft.json]`. The task publishes new hash-prefixed files and prints the new configuration filename.
-It sorts object keys and preserves array order. Keep old versions. Review the diff, remove drafts and select the new filename in `config/config.exs`.
+Run `mix prompts.hash [draft.json]`. It sorts object keys, preserves array order and prints the new configuration filename and full SHA-256.
+Publication requires local hard links. Each complete file appears under its final name without overwriting existing bytes. Identical writes are safe; conflicting bytes fail.
+Keep old versions. Review the diff, remove drafts and set `catalog_digest` in `config/config.exs` to the reviewed full hash.
 Run `mix test`, restart the hub and review the new preview. The loader checks configuration bytes and all full file digests.
 
 Filenames use the first 12 lowercase hex digits of SHA-256 over exact file bytes, then a hyphen and the slug.

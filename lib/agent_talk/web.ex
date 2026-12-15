@@ -53,7 +53,7 @@ defmodule AgentTalk.Web do
     with true <- Enum.all?(labels, &label?/1),
          {:ok, pack} <- package(catalog, parts),
          true <- pin in ["", pack.digest] do
-      manifest = Map.take(pack, [:stage, :profile, :config, :allowed_tools, :components, :digest])
+      manifest = Prompts.manifest(pack)
       id = Store.record(labels, pack.stage, pack.digest, manifest)
       {:ok, Map.put(pack, :id, id)}
     end

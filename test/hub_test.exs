@@ -154,10 +154,15 @@ defmodule AgentTalk.HubTest do
     assert %{
              "exit" => 7,
              "pi" => %{"input" => 42, "complete" => true},
-             "manifest" => %{"profile" => "plan", "config" => name, "components" => [_, _, stage]}
+             "model_input" => "unknown",
+             "manifest" =>
+               %{"profile" => "plan", "config" => name, "components" => [_, _, stage]} = manifest
            } = JSON.decode!(out)
 
-    assert name == Application.fetch_env!(:agent_talk, :catalog)
+    assert manifest["config_digest"] == Application.fetch_env!(:agent_talk, :catalog_digest)
+    assert name == Prompts.config_name(manifest["config_digest"])
+    assert manifest["renderer"] == "markdown-v1"
+    assert Prompts.replay!("prompts", manifest).prompt =~ "# Plan"
     assert String.ends_with?(stage, "-plan.md")
     refute Store.finish(id, 0)
   end

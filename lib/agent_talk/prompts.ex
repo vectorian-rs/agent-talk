@@ -5,22 +5,58 @@ defmodule AgentTalk.Prompts do
   @prefixes Enum.map(@optional, &(&1 <> "/"))
   @slug ~r/\A[a-z][a-z0-9-]*\z/
 
+  @renderer "markdown-v1"
+  # Only these two catalogs produced manifests before we recorded both identities.
+  @legacy ~w(4155704749c99e5ca6fd30eddf887435025f0cc28f85ea1557e0e731813d3543
+             ad2aebb85ee4b12c91ea22bf7ea79b2abfba4dad55b902b8481e8d24278291e4)
+
   def hash(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
 
-  def load(root, name \\ Application.fetch_env!(:agent_talk, :catalog)) do
-    unless Regex.match?(~r/\A[a-f0-9]{12}-config\.json\z/, name),
-      do: raise(ArgumentError, "invalid config name")
+  def config_name(digest) do
+    unless is_binary(digest) and Regex.match?(~r/\A[a-f0-9]{64}\z/, digest),
+      do: raise(ArgumentError, "invalid config digest")
 
-    bytes = File.read!(Path.join(root, name))
+    binary_part(digest, 0, 12) <> "-config.json"
+  end
 
-    unless name == String.slice(hash(bytes), 0, 12) <> "-config.json",
-      do: raise(ArgumentError, "changed config")
+  def load(root, digest \\ Application.fetch_env!(:agent_talk, :catalog_digest)) do
+    validate!(root, config_bytes!(root, digest))
+  end
 
-    %{"files" => pins, "profiles" => profiles} = JSON.decode!(bytes)
+  def config_bytes!(root, digest) do
+    bytes = read_file!(root, config_name(digest))
+    unless hash(bytes) == digest, do: raise(ArgumentError, "changed config")
+    bytes
+  end
+
+  def decode_config!(bytes) do
+    unique = fn entries, acc ->
+      object = Map.new(entries)
+      if map_size(object) != length(entries), do: raise(ArgumentError, "duplicate key in config")
+      {object, acc}
+    end
+
+    case JSON.decode(bytes, nil, object_finish: unique) do
+      {%{"files" => files, "profiles" => profiles} = config, nil, ""}
+      when is_map(files) and is_map(profiles) ->
+        config
+
+      _ ->
+        raise ArgumentError, "invalid config"
+    end
+  end
+
+  defp catalog!(root, bytes) do
+    digest = hash(bytes)
+    %{"files" => pins, "profiles" => profiles} = decode_config!(bytes)
     files = Enum.reduce(pins, %{}, fn {path, digest}, acc -> add(root, path, digest, acc) end)
-    catalog = %{files: files, profiles: profiles, config: name}
+    %{files: files, profiles: profiles, config: config_name(digest), config_digest: digest}
+  end
 
-    Enum.each(profiles, fn {id, profile} ->
+  def validate!(root, bytes) do
+    catalog = catalog!(root, bytes)
+
+    Enum.each(catalog.profiles, fn {id, profile} ->
       stacks = Map.get(profile, "stack_tools", %{})
       selections = [[] | Enum.map(Map.keys(stacks), &["stacks/" <> &1])]
 
@@ -33,6 +69,12 @@ defmodule AgentTalk.Prompts do
     catalog
   end
 
+  defp read_file!(root, path) do
+    file = Path.join(root, path)
+    unless File.lstat!(file).type == :regular, do: raise(ArgumentError, "invalid file: #{path}")
+    File.read!(file)
+  end
+
   defp add(root, path, digest, files) do
     [folder, filename] = String.split(path, "/")
     [_prefix, slug] = String.split(Path.basename(filename, ".md"), "-", parts: 2)
@@ -43,12 +85,74 @@ defmodule AgentTalk.Prompts do
              not Map.has_key?(files, key),
            do: raise(ArgumentError, "invalid catalog path: #{path}")
 
-    body = File.read!(Path.join(root, path))
+    unless File.lstat!(Path.join(root, folder)).type == :directory,
+      do: raise(ArgumentError, "invalid folder: #{folder}")
+
+    body = read_file!(root, path)
 
     unless hash(body) == digest and String.valid?(body) and String.trim(body) != "",
       do: raise(ArgumentError, "invalid prompt: #{path}")
 
     Map.put(files, key, %{body: body, path: path})
+  end
+
+  def manifest(pack) do
+    fields = ~w(stage profile config config_digest renderer allowed_tools components digest)a
+    Map.new(Map.take(pack, fields), fn {key, value} -> {Atom.to_string(key), value} end)
+  end
+
+  @doc "Rebuild a stored composition and return its verified, ordered component bytes."
+  def replay!(root, %{"config" => name, "components" => paths} = recorded) when is_list(paths) do
+    legacy =
+      not Map.has_key?(recorded, "renderer") and not Map.has_key?(recorded, "config_digest")
+
+    recorded =
+      if legacy do
+        digest = Enum.find(@legacy, &(config_name(&1) == name))
+        Map.merge(recorded, %{"config_digest" => digest, "renderer" => "markdown-v1"})
+      else
+        recorded
+      end
+
+    digest = recorded["config_digest"]
+
+    unless config_name(digest) == name and recorded["renderer"] == @renderer,
+      do: raise(ArgumentError, "unknown composition identity")
+
+    catalog = catalog!(root, config_bytes!(root, digest))
+    by_path = Map.new(catalog.files, fn {key, file} -> {file.path, key} end)
+    keys = Enum.map(paths, &by_path[&1])
+
+    with true <- Enum.all?(keys, &is_binary/1),
+         {base, ["stages/" <> stage | extras]} <- Enum.split_while(keys, &base?/1),
+         {:ok, pack} <- recompose(catalog, recorded["profile"], stage, base, extras, legacy),
+         true <- recorded == manifest(pack) do
+      %{prompt: pack.prompt, files: Enum.map(keys, &catalog.files[&1])}
+    else
+      _ -> raise ArgumentError, "composition does not match manifest"
+    end
+  end
+
+  def replay!(_, _), do: raise(ArgumentError, "missing composition manifest")
+
+  defp recompose(catalog, nil, stage, base, extras, _),
+    do: compose(catalog, [stage | base ++ extras])
+
+  defp recompose(catalog, id, _, base, extras, legacy) do
+    case catalog.profiles[id] do
+      %{"parts" => [_ | fixed]} = profile ->
+        # Old profiles had no base field. Only use bases explicitly recorded in this attempt.
+        catalog =
+          if legacy and not Map.has_key?(profile, "base"),
+            do: put_in(catalog.profiles[id]["base"], base),
+            else: catalog
+
+        additions = Enum.filter(extras, &(selector?(&1) and &1 not in fixed))
+        compose(catalog, ["@" <> id | additions])
+
+      _ ->
+        :error
+    end
   end
 
   def compose(catalog, ["@" <> id | extra]) do
@@ -106,6 +210,8 @@ defmodule AgentTalk.Prompts do
       {:ok,
        %{
          config: catalog.config,
+         config_digest: catalog.config_digest,
+         renderer: @renderer,
          stage: stage,
          prompt: prompt,
          digest: hash(prompt),

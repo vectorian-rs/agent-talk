@@ -54,6 +54,7 @@ defmodule AgentTalk.Store do
         [[manifest, metrics, code, outcome]] ->
           %{
             manifest: JSON.decode!(manifest),
+            model_input: "unknown",
             pi: metrics && JSON.decode!(metrics),
             exit: code,
             outcome: outcome
