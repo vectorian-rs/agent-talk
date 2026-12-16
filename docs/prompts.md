@@ -2,7 +2,7 @@
 
 ## Plan, Build, Deploy
 
-Start with [one activity from a plan](tasks.md). Use a profile for a reusable standalone selection. These categories are not mandatory steps. Keep the task list, contract, approvals and evidence in the owning project. Preview and pin the prompt for each attempt.
+Start with [one activity from a plan](tasks.md). Use a profile for a reusable standalone selection. These categories are not mandatory steps. Read the active plan and progress through the Agent Talk API. Preview and pin the prompt for each attempt.
 
 | Phase | What to do | Prompt selection on this checkout |
 |---|---|---|
