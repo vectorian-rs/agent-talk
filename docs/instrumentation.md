@@ -1,40 +1,45 @@
 # JSONL instrumentation
 
-Decision: require JSONL stdout for agent event metrics. Keep plain command tracking independent of event collection.
+Use JSONL on stdout for agent metrics. Plain command tracking requires no event stream.
 Add `--pi-json` before `track` or `run` for Pi. Use Pi's `--mode json` and keep stderr separate.
-Each client starts one local Elixir reader. It reads 16 KiB chunks and skips records larger than 1 MiB until LF.
-It emits the last assistant text locally. It writes one bounded summary at EOF, not an event queue or transcript.
+The Bun client sends Pi stdout to one local Elixir reader. The reader processes 16 KiB chunks.
+It skips records larger than 1 MiB through the next LF. At EOF it returns one summary and the last assistant text.
+The client prints the text locally.
 The hub receives that summary with the exit status. Missing completion leaves no Pi summary. Check effects before retrying.
 
 Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
-A composed attempt records the config filename and full SHA-256, renderer ID, ordered prompt paths, composition digest, stage and any profile and tool allowlist.
+A composed attempt records the configuration filename, full SHA-256, renderer ID, ordered prompt paths and composition digest.
+It also records the stage, profile and tool list.
 Plain tracking has no prompt manifest beyond its stage and digest marker. Older attempts without details have no replay evidence.
 The reader sums main assistant usage at message end. It ignores tool-internal usage, deltas and repeated turn summaries.
-Treat cost as the harness report, not a bill. Absent costs remain null. Use only non-sensitive provider and model identifiers.
-The reader counts tool starts and reported tool or assistant failures. It does not record command names or arguments.
-A settled stream with assistant messages and no discarded records sets `complete`. This flag does not certify success or complete token reporting.
-No automatic retries, global concurrency limit or model request capture exist. Use one reader at a time for the pilot.
+The harness supplies the cost estimate. Missing costs remain null. Use only non-sensitive provider and model identifiers.
+The reader counts tool starts and reported failures. The summary excludes command names and arguments.
+A settled stream with assistant messages and no discarded records sets `complete`. Check task success and token coverage separately.
+Use one reader at a time. The client has no global concurrency limit. The owner controls retries.
+
+Known limits: the reader counts duplicate assistant `message_end` events twice.
+It can report a settled retry as complete when only an earlier attempt produced an answer.
 
 ## Reader measurement
 
 A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate Elixir VMs with two schedulers.
 Sampling every 2 MiB gave peak sampled VM totals of 56,506,892 bytes for 100 MiB and 56,413,780 bytes for 10 GiB.
-This tests the reducer only. It excludes pipe handling, concurrent readers and storage delays. It does not establish a production limit.
+These results cover only the reducer. Measure the pipe, concurrent readers and storage delays before setting production limits.
 
 ## Target requirements and remaining checks
 
-1. Read harness events locally. For Pi, use `pi -p --mode json` instead of `--mode text`. Keep stderr separate.
+1. Read harness events locally. For Pi, use `pi -p --mode json`. Keep stderr separate.
    Use the same reviewed prompt, task, model and permissions as the [manual trial](manual-trial.md).
-   Treat the session header as metadata. Count usage once per completed assistant message, never from deltas or repeated turn summaries.
+   Treat the session header as metadata. Count usage once per completed assistant message. Exclude deltas and repeated turn summaries.
    Record attempt ID, harness, provider, model, selected settings, prompt digest, timing, tool counts and error categories.
-   Separate input, output, cache reads and cache writes. Record reported cost and currency only when known. Missing values are not zero.
-   Keep stream completeness, child exit and human assessment independent. Deliver final answer text to the local caller, not the hub.
+   Separate input, output, cache reads and cache writes. Record reported cost and currency only when known. Use null for missing values.
+   Keep stream completeness, child exit and human assessment independent. Return the answer only to the local caller.
    Send only allowlisted metrics. Exclude task text, reasoning, credentials, arguments, paths, tool payloads and answer text.
-   Do not archive raw JSONL in this iteration. Raw streams can contain private content. Do not pipe them to the shared dashboard.
+   Raw streams can contain private content. Discard each raw record after processing.
 2. Bound Elixir memory independently of stream length. Start with 16 KiB reads and a 1 MiB record limit before decoding.
    Read on demand from a local pipe. Split bytes on LF, remove optional CR and decode only complete JSON objects.
    Enforce the limit across chunks. Discard oversized records through the next LF without retaining their remaining bytes.
-   Never collect stdout with `System.cmd/3`, unbounded line reads or a list of events. Do not queue one message per event.
+   Keep full streams out of memory. Avoid `System.cmd/3`, unbounded line reads, event lists and per-event queues.
    Extract bounded scalar fields immediately. Copy retained strings out of large binaries. Keep fixed counters per active attempt.
    Limit simultaneous readers. Use synchronous writes or bounded batches with backpressure. Bound write time and retry counts.
    On storage failure, keep draining stdout, flag incomplete metrics and preserve the child exit status. Never rerun the command.
@@ -44,18 +49,21 @@ This tests the reducer only. It excludes pipe handling, concurrent readers and s
 
 ## Input identity
 
-The [replayable manifest](prompts.md#replay-a-composition) identifies only the public composition. `markdown-v1` joins Markdown files with one LF and appends the profile policy when selected. Keep this renderer stable; version any change to the byte format.
-`show` reports `model_input: "unknown"`. Neither stdin nor Pi events establish the bytes sent to the model. The following private fingerprints are proposed, not collected.
+The [manifest](prompts.md#replay-a-composition) identifies the public composition. The `markdown-v1` renderer joins files with one LF.
+It appends the policy for a selected profile. Assign a new renderer ID to each change in byte format.
+`show` reports `model_input: "unknown"`. The harness controls the final request.
+
+The following proposal adds private fingerprints:
 
 - Record public prompt paths in order, for example `base/8843e07b0273-ponytail.md`. Verify each against its full SHA-256 in the pinned catalog.
-- Include each effective `AGENTS.md` in load order, including nested instructions. Hash the bytes at load time, not files read after execution.
+- Include each effective `AGENTS.md` in load order, including nested instructions. Hash the bytes when the harness loads them.
   Record whether context loading was disabled, observed or unknown. Never infer inclusion from a file's presence.
 - Keep the existing composition digest for pinning. Separately fingerprint exact stdin bytes, including task delimiters, newlines and task text.
   Use project-keyed HMAC-SHA-256 for private inputs, including project instructions, task text and combined private payloads. Keep keys local.
 - If the harness exposes the final model request, fingerprint each request at dispatch, including system instructions, messages and tool definitions.
   Associate each fingerprint with its turn and retry. Record the harness version and model. Exclude credentials and transport headers.
-  Otherwise mark model input unknown. JSONL events and stdin alone do not prove which instructions reached the model.
-- Store identifiers and fingerprints only. Stream hashes without retaining payloads. A matching fingerprint verifies candidate bytes, not their meaning.
+  Otherwise mark model input unknown.
+- Store identifiers and fingerprints only. Stream hashes without retaining payloads. Use the fingerprint to check candidate bytes.
 
 Check that reordering prompts changes the composition digest but preserves individual hashes. Change only the task and check only downstream fingerprints change.
 Change a loaded instruction and check its fingerprint changes. Disable discovery and confirm no automatic instruction appears in the manifest.

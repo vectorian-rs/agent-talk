@@ -5,12 +5,11 @@ defmodule AgentTalk.Pi do
   @counts ~w(messages tools errors discarded)
   @identity ~w(provider model)
 
-  def run(path) do
+  def run do
     :ok = :io.setopts(:standard_io, encoding: :latin1)
     {metrics, answer} = read(IO.binstream(:stdio, 16_384))
-    File.write!(path, JSON.encode!(metrics))
     if not metrics["complete"], do: IO.puts(:stderr, "Incomplete Pi instrumentation")
-    IO.binwrite(answer)
+    IO.binwrite(JSON.encode!(%{metrics: metrics, answer: answer}))
   end
 
   def read(chunks) do

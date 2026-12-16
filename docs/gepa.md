@@ -1,10 +1,11 @@
-# Trace a prompt from an attempt to GEPA
+# Evaluate a planning prompt with GEPA
 
-Proposal only. Keep tracking independent of optimization. Start with one editable component, `stages/plan`, and synthetic cases.
+This proposal uses synthetic cases. The owner selects the model, approves each export and sets the call budget.
+The trial changes one prompt: `stages/plan`. Command tracking works independently.
 
-## 1. Resolve exact bytes, not today's files
+## 1. Recover the prompt
 
-The runner and GEPA use the same [ordered manifest](instrumentation.md#input-identity). Each entry is one path relative to `prompts/`.
+Read the [attempt manifest](instrumentation.md#input-identity). Each component path starts at `prompts/`.
 
 ~~~json
 {
@@ -16,51 +17,55 @@ The runner and GEPA use the same [ordered manifest](instrumentation.md#input-ide
 }
 ~~~
 
-Use `<folder>/<hash>-<slug>.md`. Derive the GEPA key from the folder and slug. Do not duplicate the name and hash in each entry.
+1. Load the recorded catalog. Check its full SHA-256 digest and renderer ID.
+2. Use the [replay reader](prompts.md#replay-a-composition) for execution and evaluation. Read the files in manifest order.
+3. Check each file against its full digest in the catalog. Reject missing files, changed bytes and prefix collisions.
+4. Check the composition digest. Include the tool policy in this check.
+5. Derive each GEPA key from the folder and slug in `<folder>/<hash>-<slug>.md`. The hash contains 12 hexadecimal digits.
 
-1. Use the existing 12-digit SHA-256 prefix. Pin the full SHA-256 once per path in the reviewed catalog. Reject collisions.
-2. Pin the ordered paths, tool allowlist and renderer before launch. Verify each file and include the generated policy in the composition digest.
-3. The GEPA adapter opens those exact paths with the same reader. It passes verified component text to GEPA.
-4. Save each changed candidate under a new hash-prefixed filename. Change only that path in the candidate manifest.
-5. Retain all referenced versions. Reject missing or corrupt files. Never resolve a recorded path by slug alone.
+Keep the base prompts, order, renderer, tool policy, harness, model, tools and permissions fixed.
+Keep the effective `AGENTS.md` instructions fixed. Supply them explicitly if project policy permits.
+Otherwise, record the instructions that the harness loads. Exclude cases with unknown required inputs.
 
-For approved private snapshots such as effective AGENTS.md files, use a project-local HMAC-SHA-256 namespace and restricted storage.
-Do not snapshot private content without permission. Mark runs with unavailable required inputs ineligible for replay.
-Keep private references, case text, outputs and feedback in the owning project. The hub stores only opaque references and metrics.
-Freeze policy, effective AGENTS.md files, base prompts, order, renderer, harness, model, tools and permissions. Never optimize authority.
-For controlled trials, disable implicit instruction loading and supply approved context explicitly where policy permits. Otherwise record observed context or exclude the run.
+Obtain permission before saving private inputs. Use project keys and HMAC-SHA-256 for private identifiers.
+Restrict access to snapshots. Keep private references, cases, outputs and feedback in the project.
+Send only approved identifiers and metrics to the hub.
 
-## 2. Supply GEPA with an evaluator, not a log dump
+## 2. Configure the evaluator
 
-Use the upstream [optimizer](https://github.com/gepa-ai/gepa/blob/a1c0d0339aaac1b547448c3b7f0aa7eab63ecc47/src/gepa/api.py#L53) and [adapter contract](https://github.com/gepa-ai/gepa/blob/a1c0d0339aaac1b547448c3b7f0aa7eab63ecc47/src/gepa/core/adapter.py#L163) outside the Elixir hub.
+Run the [optimizer](https://github.com/gepa-ai/gepa/blob/a1c0d0339aaac1b547448c3b7f0aa7eab63ecc47/src/gepa/api.py#L53) and [adapter](https://github.com/gepa-ai/gepa/blob/a1c0d0339aaac1b547448c3b7f0aa7eab63ecc47/src/gepa/core/adapter.py#L163) outside the Elixir hub.
 
-| GEPA input | Local source |
+| GEPA interface | Required data or action |
 |---|---|
-| `seed_candidate` | Map `stages/plan` to its verified Markdown text, not its path, hash or combined prompt. |
-| `trainset`, `valset` | Freeze distinct case families before optimization. Store case ID, task, fixture revision, expected behavior and rubric version. |
-| `evaluate` | Run the candidate manifest from a clean fixture. Never inject unversioned candidate text. |
-| `EvaluationBatch` | Return one approved output and numeric score per case in input order. Include one trajectory per case when requested. |
-| `make_reflective_dataset` | Return approved training examples per selected key with `Inputs`, `Generated Outputs` and specific `Feedback`. |
+| `seed_candidate` | Set `stages/plan` to the verified Markdown text of that component. |
+| `trainset`, `valset` | Separate case families before the trial. Record each case ID, task, fixture revision, expected result and rubric version. |
+| `evaluate` | Start each case with a clean fixture. Load the candidate from its verified manifest. |
+| `EvaluationBatch` | Return one approved output and numeric score per case in input order. Include one trajectory per case on request. |
+| `make_reflective_dataset` | Return approved training examples for each key. Include `Inputs`, `Generated Outputs` and `Feedback`. |
 
-Join attempts to cases and evaluator results by ID, never by row order or task label. Keep retries distinct.
-Example: the task rejects blank names. The answer rejects empty strings only. Feedback: “Three spaces still pass. Check whitespace-only input.”
-Score each case 1 only when all required checks pass, otherwise 0. Preserve failed criterion IDs and observations.
-Do not score infrastructure failures, missing outputs or unknown assessments as model failures. Stop incomplete batches rather than dropping cases.
-Keep duration, tokens and cost separate from correctness. Never reward a cheaper incorrect answer.
+Match each result to its case ID and attempt ID. Give each retry a separate attempt ID.
+Score a case 1 if all required checks pass. Score it 0 if a required check fails.
+Record each failed criterion and the observed result. Report duration, tokens and cost separately.
+Stop the batch if infrastructure fails or evidence is missing. Leave those cases unscored.
 
-## 3. Run the smallest useful trial
+Example: the plan checks empty names. The form still accepts three spaces.
+Feedback: “The form accepts three spaces. Add a check for whitespace-only names.”
 
-1. Replay the [manual trial](manual-trial.md) with an approved local answer file and rubric. Verify the manifest reproduces the composed bytes.
-2. Add varied training and validation cases. Dry-run one baseline and one deliberate regression through the evaluator before calling GEPA.
-3. Approve both model destinations, export fields and call budgets first. Exclude secrets, private reasoning, raw transcripts and validation feedback from reflection.
-4. Compare baseline and proposed text on identical validation cases. Record per-case results and regressions. Use untouched cases for the final decision.
-5. Review the text diff and evidence before promoting a candidate. Promote the reviewed filename, not a copy. Never auto-promote.
+## 3. Run the trial
+
+1. Replay the [manual trial](manual-trial.md) with an approved local answer and rubric. Check the exact prompt bytes.
+2. Test the evaluator with the baseline and a deliberate regression. Check the expected scores before calling GEPA.
+3. Obtain approval for both model destinations, export fields and call budgets.
+4. Limit reflection to approved training data. Exclude secrets, private reasoning, raw transcripts and validation feedback.
+5. Save each changed prompt under a new hash-prefixed filename. Update its catalog entry and manifest reference. Retain all referenced versions.
+6. Compare both prompts on the same validation cases. Record each result and regression. Reserve separate cases for the final test.
+7. Ask the owner to review the diff and results. Select the reviewed filename only after approval.
 
 ## Verification
 
-- Assert both consumers open the same file and read identical bytes. Change one byte and require a new filename.
-- Remove the file. Both consumers must fail, even if a newer version exists.
-- Race identical writes and require one intact file. Reject paths outside the catalog and conflicting full digests for one path.
-- Recompose unchanged inputs byte for byte. Mutate one component. Check its parent link and all frozen fingerprints.
-- Interleave retries and failures. Verify case alignment, score direction and diagnostic feedback. Reject missing evidence.
-- Confirm held-out cases never enter reflection. Check exported records and hub storage for synthetic private markers.
+- Check that both readers return identical bytes. Change one byte. Require a new filename.
+- Remove a file. Check that both readers fail even when a newer version exists.
+- Publish identical files concurrently. Check the resulting file. Reject paths outside the catalog and conflicting digests.
+- Reproduce the baseline bytes. Change one component. Check its parent reference and all fixed fingerprints.
+- Interleave retries and failures. Check case IDs, scores, feedback and missing evidence.
+- Check that reflection excludes validation and test cases. Search exports and hub storage for synthetic private markers.

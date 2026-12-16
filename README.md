@@ -1,23 +1,23 @@
 # Agent Talk
 
-One local dashboard measures work across projects. Start with instrumentation alone.
-Optionally compose Markdown prompts and run one task at a time. No harness plugin or skill installation.
+Agent Talk records local commands in SQLite. One dashboard shows attempts across projects.
+The TypeScript client runs on Bun. The Elixir hub serves the dashboard and resolves Markdown prompts.
 
-[Run one prompt by hand](docs/manual-trial.md). Inspect the exact input before starting a tool-free Pi trial.
+## Start the hub
 
-## Start once
-
-Use Elixir 1.18 or later, OTP 27 or later, Bash, curl and jq. Pinned runs also need shasum.
-Install a C toolchain if Exqlite cannot download a native build.
+Use Elixir 1.18 or later, OTP 27 or later and Bun 1.4.5 on a trusted workstation.
+Install a C compiler and build tools if Exqlite cannot download its native library.
+The examples use `jq` to select JSON fields.
 
 ~~~sh
 mix deps.get
-mix test
+mix test --warnings-as-errors
+bun test
 mix run --no-halt
 ~~~
 
-Open [127.0.0.1:4737](http://127.0.0.1:4737/). Keep this process running on a trusted, single-user machine.
-In a second terminal, set the client path from the same checkout. Then work from any project directory.
+Open [127.0.0.1:4737](http://127.0.0.1:4737/). Keep the hub running.
+Open a second terminal in the same checkout. Set the client path once per terminal.
 
 ~~~sh
 AT="$PWD/bin/agent-talk"
@@ -25,95 +25,88 @@ AT="$PWD/bin/agent-talk"
 "$AT" track p2 a2 t2 -- false
 ~~~
 
-The second command deliberately exits with status 1. Both attempts appear in the same dashboard.
-Replace the sample commands with local checks or agent commands. The client preserves their output and exit status.
-Use opaque project, agent and task labels: 1–40 ASCII letters, digits, underscores or hyphens.
-Reuse the task label across retries. Each invocation gets a separate attempt ID on stderr.
+The second command exits with status 1. Check both attempts on the dashboard.
+Use the same client from any project directory. Each attempt gets a separate ID on stderr.
+Use 1–40 ASCII letters, digits, underscores or hyphens for each label. Reuse the task label for retries.
 
-## Opt into orchestration
+## Run a command
 
-Choose a [profile](prompts/ad2aebb85ee4-config.json) before starting a task. Preview the exact files and review the digest first.
+Use `track PROJECT AGENT TASK -- COMMAND [ARG...]` to measure a command.
+The client starts the executable directly. It preserves the working directory, arguments, streams and exit status.
+The command inherits local permissions. Choose a trusted executable. Keep task text on stdin.
 
-~~~bash
+## Compose a prompt
+
+Choose a [profile](docs/prompts.md#profiles). Check the component order, tool policy, prompt and digest.
+
+~~~sh
 "$AT" compose @build roles/backend stacks/rust | jq '{config, config_digest, renderer, allowed_tools, components, digest, prompt}'
+~~~
+
+Save the reviewed digest as `REVIEWED_DIGEST`. Run this local check with a nonempty text file:
+
+~~~sh
 AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the reviewed digest}" "$AT" run p1 a1 t1 @build roles/backend stacks/rust -- cat < task.md
 ~~~
 
-Profiles declare external tools. Only selected tools add instructions. They do not enforce permissions or restrict a shell.
-See [profile selection](docs/prompts.md#profiles) for when to use each combination. The examples below select parts manually.
-The client executes the command in the caller's directory. The server never executes a submitted command.
+The client checks the prompt digest. It sends the prompt and task to `cat` through stdin.
+Replace `cat` with a trusted program that reads stdin. The hub receives only the selection, labels and pin at startup.
+Enforce tool permissions in the harness or runtime. Profiles supply instructions only.
+
+For manual selection, specify the stage first. Add each required part in order.
 
 ~~~sh
-"$AT" compose build roles/backend stacks/rust | jq -r .prompt
-"$AT" compose plan tooling/fd tooling/rg | jq .parts
-"$AT" compose plan tooling/git tooling/gh tooling/jq | jq .parts
-"$AT" compose simplify tooling/ast-grep | jq .parts
-"$AT" compose verify verification/property verification/mutation | jq .parts
-"$AT" compose verify verification/simulation | jq .parts
-"$AT" compose verify verification/unit verification/integration | jq .parts
-"$AT" compose verify verification/performance | jq .parts
-"$AT" compose verify verification/formal verification/tla tooling/mise | jq .parts
-"$AT" compose verify roles/frontend stacks/astro tooling/mise tooling/bun | jq .parts
-printf '%s\n' 'Check that the example accepts empty input.' |
-  "$AT" run p1 a1 t3 verify roles/backend stacks/elixir -- cat
+"$AT" compose plan tooling/fd tooling/rg
+"$AT" compose build roles/backend stacks/rust
+"$AT" compose simplify tooling/ast-grep
+"$AT" compose verify roles/frontend stacks/astro tooling/mise tooling/bun
+"$AT" compose verify verification/formal verification/tla tooling/mise
 ~~~
-
-The last example prints the composed input without calling a model. Replace `cat` with a trusted command that reads stdin.
-Use `run` for nonempty text tasks only. Task text is input, never a shell command.
-The command inherits local permissions. This is not a sandbox. Never use an issue body as a command.
 
 | Stage | Result |
 |---|---|
 | Plan | One testable outcome, owner, constraints and acceptance checks |
 | Build | A working change through its caller |
-| Simplify | Less complexity with the same behavior, or no change |
-| Verify | Independent evidence for each criterion, including refusals and gaps |
-| Deploy | Readiness report unless the project explicitly authorizes a release |
-| Troubleshoot | Reproduction, cause and a proposed regression check |
+| Simplify | A simpler implementation with the same behavior, or a decision to keep the code |
+| Verify | Evidence and gaps for each criterion, including refusals |
+| Deploy | A readiness report unless the project authorizes a release |
+| Troubleshoot | A reproduction, cause and proposed regression check |
 
-Use the first four stages for a change. Deploy only when needed. Troubleshoot on failure, then repeat the affected checks.
-Choose [verification methods](docs/prompts.md#verification-methods) by risk. Use every check the project requires.
-Verification covers the delivered outcome, not just backend code. Select the backend role only for backend work.
-For concurrency, retries or recovery, select [TLA+ modeling](docs/prompts.md#tla-modeling) with the Rust checker.
-Stack and tooling prompts are independent. They do not install or run tools.
-Team handoff is optional. No automatic dispatch, approval, retry or deployment occurs.
+Choose [verification methods](docs/prompts.md#verification-methods) by risk. Run every check that the project requires.
+The owner selects each task, retry, handoff and deployment.
 
 ## Measure results
 
-Use [Pi event instrumentation](docs/instrumentation.md) for a trusted Pi JSONL command. Ordinary tracking leaves stdout unchanged.
+For Pi, follow the [manual trial](docs/manual-trial.md). Use [JSONL](docs/instrumentation.md) for event metrics.
+The client returns the last assistant text locally. Use the attempt ID from stderr to inspect the result.
 
-~~~bash
-"$AT" --pi-json track demo pi trial -- pi -p --mode json --no-session --no-tools --no-extensions --no-mcp < task.md
+~~~sh
 "$AT" show "$ATTEMPT_ID" | jq '{manifest, pi, exit, outcome}'
 ~~~
 
-Use the attempt ID printed on stderr. The client prints only the last assistant text in JSONL mode.
-The [manual trial](docs/manual-trial.md) shows a pinned composition with this same reader.
-[Replay the public prompt](docs/prompts.md#replay-a-composition) without repeating the task. The actual model input remains unknown.
-
-Check the evidence in the owning project. Explicitly assess a completed attempt once:
+[Replay the public prompt](docs/prompts.md#replay-a-composition) without repeating the command. The actual model input remains unknown.
+Check the evidence in the owning project. Record one assessment after completion:
 
 ~~~sh
 "$AT" assess "$ATTEMPT_ID" verified
 ~~~
 
-Use `failed` if the evidence fails. Leave the outcome unset when evidence is missing.
-Exit zero is a process result, not a verification decision. Assessments are local observations, not approvals.
-The dashboard groups attempts by project, agent, stage and prompt digest. Time includes the client round trip.
-Mean time excludes unfinished attempts and includes failures. Missing completions remain unknown after interruption.
-Compare the same tasks at the same revision and permissions. Change one prompt at a time.
-Check assessment coverage and repeat attempts before comparing speed. Do not rank unrelated projects by elapsed time.
+Use `failed` for a demonstrated failure. Leave the outcome unset if evidence is missing.
+The dashboard records exit status and assessment separately. The project controls approval.
 
-The [GEPA experiment plan](docs/gepa.md) connects prompt versions to exact text, scored cases and actionable feedback.
+The dashboard groups attempts by project, agent, stage and prompt digest. Elapsed time includes the client round trip.
+Mean time includes failures and excludes unfinished attempts. Interrupted attempts can lack a completion record.
+Compare the same tasks at the same revision and permissions. Check assessment coverage and retry counts.
+The [GEPA proposal](docs/gepa.md) describes a separate trial for one planning prompt.
 
-## Boundaries
+## Local data and permissions
 
-- The hub binds only to loopback. It has no user authentication or tenant isolation. Never expose it through a proxy.
-- Local clients share the dashboard. Use only non-sensitive aliases. Do not put project names, paths or secrets in labels.
-- SQLite stores attempt metadata, the resolved prompt manifest and optional Pi summary. It never stores the answer.
-- The client does not send task text, command arguments, output, source files or credentials to the hub.
-- The selected command receives the task. Its own network and retention rules still apply.
-- A failed start blocks execution. A failed completion warns without repeating work. Check effects before retrying.
-- Stop the server before deleting `data/attempts.sqlite3` to clear history. Keep local data out of Git.
+- Keep the hub on loopback. All local users share access. The hub has no authentication or tenant isolation.
+- Use opaque labels. Exclude project names, paths and secrets.
+- SQLite stores attempt metadata, the public manifest and optional Pi metrics.
+- Keep task text, command arguments, output, source files and credentials on the client.
+- Check the selected command's network access and retention policy before sending private data.
+- A failed start blocks execution. A failed completion produces a warning. Check effects before retrying.
+- Stop the hub before deleting `data/attempts.sqlite3` to clear history. Keep local data out of Git.
 
-See [project consumption and prompt design](docs/prompts.md) for version pins, sources and extension rules.
+See [shared prompts](docs/prompts.md) for version pins, sources and publication rules.

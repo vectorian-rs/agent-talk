@@ -1,7 +1,7 @@
 # Run one prompt by hand
 
-Try the prompt before adding orchestration or changing the dashboard. Use Bash and synthetic data.
-The hub supplies Markdown. You choose the harness, parameters and model. Only the live step calls a provider.
+Use synthetic data. The TypeScript client requires Bun. The terminal examples use Bash and jq.
+Only step 3 calls a model provider. Obtain approval for the provider, model and budget before that step.
 
 ## 1. Start the hub
 
@@ -31,7 +31,7 @@ pin=$(jq -er .digest preview.json) || exit 1
 AGENT_TALK_PIN="${pin:?}" "$AT" run demo preview form @plan -- cat < task.md
 ~~~
 
-Expect the reviewed prompt, a Task heading and the task text. This records a preview attempt, not a model result.
+Check the reviewed prompt, the Task heading and the task text. The hub records this preview as a separate attempt.
 
 ## 3. Run Pi once
 
@@ -53,17 +53,17 @@ cat answer.txt
 
 Copy the Pi attempt ID from stderr. Print mode reads stdin once. This trial needs no repository access or tools.
 This trial disables automatic `AGENTS.md` loading. Pi still supplies its own system instructions.
-The digest identifies the composed prompts, not the task or [complete model input](instrumentation.md#input-identity).
-The hub saves reported model and usage metadata, not the answer or arguments. Check the stream before assessing the result.
+The digest covers only the public prompt. The [model input](instrumentation.md#input-identity) remains unknown.
+The hub saves the model identifier and usage metrics. The answer and arguments stay local.
 
-## 4. Judge the result
+## 4. Check the result
 
 Check the Pi row separately from the preview row. Confirm stage, digest, completion, duration and exit status.
 Check the answer against these criteria:
 
 - Reject whitespace-only names. Preserve valid names. Give one example and expected result for each.
-- Name the owner, smallest change and stopping condition. Do not invent a framework or claim completed work.
-- Use at most six lines. Do not edit files.
+- Name the owner, smallest change and stopping condition. Limit the plan to the supplied facts.
+- Use at most six lines. Leave the project files unchanged.
 
 Assess only the Pi attempt. Choose verified if all criteria pass or failed for a demonstrated failure.
 Leave missing evidence unassessed. The decision is final for this attempt.
@@ -77,4 +77,4 @@ read -r -p 'Outcome (verified or failed): ' outcome
 
 Refresh the dashboard and check the outcome. Keep the local files for comparison or remove them after review.
 For a second trial, change one prompt part, preview it again and review its new digest. Keep the task and harness fixed.
-Do not infer a performance improvement from one pair.
+One pair gives insufficient evidence for a performance claim.
