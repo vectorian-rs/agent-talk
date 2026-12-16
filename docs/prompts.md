@@ -1,9 +1,25 @@
 # Shared prompts
 
+## Plan, Build, Deploy
+
+These are workflow phases, not three mandatory CLI commands. Keep the task list, contract, approvals and evidence in the owning project. Preview and pin the prompt for each attempt.
+
+| Phase | What to do | Prompt selection on this checkout |
+|---|---|---|
+| Plan | Define the observable contract, exclusions, tasks, dependencies, and acceptance checks. Name the owner and stopping conditions. | `@plan` or `@plan-team` |
+| Build | Implement the change, create verification artifacts, and verify the result against the contract. Record evidence and unresolved findings for the exact revision. | `@build`, `@simplify`, `@verify-change`, `@verify-performance`, or the TLA+ pair below |
+| Deploy | Check release readiness against the verified revision, target, approval and recovery plan. Confirm the live revision and a user-visible outcome if authorized to release. | `@deploy`; use `@troubleshoot` to investigate failures |
+
+For ordinary testing, group the selected methods into one **create-tests** task and one **verify-tests** task rather than making a separate task or prompt for each method. Use `@build` with the relevant [verification methods](#verification-methods) to create the tests, then `@verify-change` (or a more relevant existing profile) to independently check them and the implementation. These are task labels, not new prompt selectors.
+
+### File layout
+
+The current catalog keeps reusable lifecycle instructions in `prompts/stages/` and method-specific instructions in `prompts/verification/`. Both the `build` and `verify` stages are used during the **Build** phase. The TLA+ author and verifier are two Markdown prompts under `prompts/verification/`, registered as separate profiles in the versioned catalog. There is no skill, dispatcher or separate workflow configuration.
+
 ## Profiles
 
 Choose a profile. Add relevant roles, stacks and methods. The profile lists allowed tools. Enforce permissions in the harness or runtime.
-The [pinned catalog](../prompts/ad2aebb85ee4-config.json) selects one version of each Markdown file and defines the profiles.
+The [pinned catalog](../prompts/086b051db85b-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust
@@ -33,7 +49,9 @@ Use a separate runtime policy to restrict child processes. Obtain explicit permi
 | `@build roles/frontend stacks/astro` | Implement an Astro frontend change with mise and Bun. |
 | `@simplify` | Review a working change for unnecessary complexity. |
 | `@verify-change` | Check a rule and its real caller with unit and integration tests. |
-| `@verify-protocol` | Check protocol properties with TLA+ through mise. |
+| `@create-tla` | Create or improve a bounded model, its configurations and reproducible checks. |
+| `@verify-tla` | Independently verify a frozen model against the implementation and contract. |
+| `@verify-protocol` | Run the existing single-session protocol checks through mise. |
 | `@verify-performance` | Measure a workload against an agreed budget. |
 | `@deploy` or `@troubleshoot` | Check release readiness or investigate a failure. Neither grants authority. |
 
@@ -134,9 +152,24 @@ Add `verification/tla` for TLA+ model checking.
 
 ## TLA+ modeling
 
-Select `verification/tla` for behavior that depends on action order. Select the application stack separately.
-Use `build` to write the model and configurations. Use `verify` to check them independently without editing the design.
-Use the project's pinned checker task first. For a standalone model, the Rust [tla-checker](https://crates.io/crates/tla-checker) CLI uses this form:
+Use this Build workflow for a new or existing feature when action ordering, concurrency, retries or recovery matter. Prefer ordinary tests if a bounded model would not answer a distinct question.
+
+1. **Prepare the task.** Pin the implementation revision. Record the scope, original contract and acceptance criteria, allowed artifact paths, approved checker and commands, and evidence locations. For multiple features, keep one record per task so another session can resume.
+2. **Create.** Run [create-tla](../prompts/verification/3b327d19f39d-create-tla.md) in a dedicated checkout. The author maps the implementation to a model, checks the baseline, and produces deliberate faults and reachability witnesses. Keep the run logs and conclusions outside the candidate.
+3. **Freeze.** Capture all approved candidate files, including new files, in Git and record the tree ID (for a candidate commit, use `git rev-parse <candidate-commit>^{tree}`) and a checkout reference. Give the verifier the original task, revision and tree IDs, approved commands, and neutral reproduction instructions. Do not send the author's reasoning, conclusions, or run logs.
+4. **Verify.** Run [verify-tla](../prompts/verification/b3820067341c-verify-tla.md) in a fresh session and a separate checkout. The verifier reads the implementation before the model, reruns the checks, and executes at least one independent challenge. Store the report and scratch artifacts outside the frozen tree.
+5. **Decide.** Continue on `PASS`. For `REVISE`, send actionable findings back to the author, then freeze a new candidate and use a fresh verifier session; default to at most two corrective rounds after the first verification. Report `IMPLEMENTATION_GAP` to the code owner without fixing production code in this workflow. Resolve missing inputs before retrying `BLOCKED`; for `NOT_APPLICABLE`, record the recommended alternative. Preserve the verdict and evidence links in the task record.
+
+Preview each profile separately and run it with its own reviewed digest and task input, as shown above. You can also give the linked Markdown file and required inputs directly to a clean session without Agent Talk.
+
+~~~sh
+"$AT" compose @create-tla | jq '{components, allowed_tools, prompt, digest}'
+"$AT" compose @verify-tla | jq '{components, allowed_tools, prompt, digest}'
+~~~
+
+Use the project's pinned checker task first (for example, TLC). If an approved tool is not allowed by the profile, use a reviewed manual selection with an appropriate runtime policy or report `BLOCKED`. The two prompts are stack-independent; do not layer the older combined `verification/tla` instructions onto them. Passing runs establish properties only for the explored model and bounds, not arbitrary implementation executions.
+
+For the existing `verification/tla` component, the Rust [tla-checker](https://crates.io/crates/tla-checker) CLI uses this form:
 
 ~~~sh
 tla --version

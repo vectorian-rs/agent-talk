@@ -90,6 +90,26 @@ defmodule AgentTalk.PromptsTest do
     end
   end
 
+  test "TLA+ author and verifier compose independently and replay" do
+    catalog = Prompts.load("prompts")
+
+    for {profile, stage, method, other} <- [
+          {"@create-tla", "build", "verification/create-tla", "verification/verify-tla"},
+          {"@verify-tla", "verify", "verification/verify-tla", "verification/create-tla"}
+        ] do
+      assert {:ok, pack} = Prompts.compose(catalog, [profile])
+
+      assert pack.parts == ["base/standard-english", "stages/" <> stage, method, "tooling/mise"]
+      assert pack.prompt =~ catalog.files[method].body
+      refute pack.prompt =~ catalog.files[other].body
+      refute "verification/tla" in pack.parts
+
+      assert {:ok, manual} = Prompts.compose(catalog, [stage, method])
+      assert manual.parts == ["stages/" <> stage, method]
+      assert Prompts.replay!("prompts", Prompts.manifest(pack)).prompt == pack.prompt
+    end
+  end
+
   test "profiles separate selected guidance from stack-specific permissions" do
     catalog = Prompts.load("prompts")
 

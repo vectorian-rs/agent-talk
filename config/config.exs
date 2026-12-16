@@ -2,4 +2,4 @@ import Config
 
 config :agent_talk,
   serve: config_env() != :test,
-  catalog_digest: "ad2aebb85ee4b12c91ea22bf7ea79b2abfba4dad55b902b8481e8d24278291e4"
+  catalog_digest: "086b051db85bd7034640612b1a850e4b90853b22c95242c74ea2e2e1e807a404"

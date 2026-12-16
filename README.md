@@ -17,6 +17,14 @@ It records execution results separately from your assessment of the work.
 The dashboard compares attempts. SQLite keeps local history and approved evidence for future prompt evaluation.
 Honeycomb receives operational telemetry through OpenTelemetry. Private inputs and outputs stay outside telemetry.
 
+## Plan, Build, Deploy
+
+- **Plan:** Define the contract, split the work into tasks, and decide what evidence each task needs.
+- **Build:** Implement the change and verify it before release. Create and review ordinary tests as one pair of tasks; use the [TLA+ prompt pair](docs/prompts.md#tla-modeling) when concurrency, ordering or recovery calls for a bounded model.
+- **Deploy:** Review the verification evidence for the exact revision and target. Release only with explicit approval.
+
+Agent Talk tracks individual attempts; it does not dispatch these phases automatically. See [the workflow and prompt layout](docs/prompts.md#plan-build-deploy).
+
 ## Start the hub
 
 These instructions use the **current CLI**. It starts commands in your directory and waits for them to exit.
