@@ -1,7 +1,9 @@
 defmodule AgentTalk.Prompts do
   @moduledoc "Build a catalog once. Requests select logical names, never file paths."
   @optional ~w(roles stacks tooling verification team)
-  @folders ["base", "stages" | @optional]
+  @categories ~w(plan build deploy)
+  @folders @categories ++ ["base", "stages" | @optional]
+  @activity_prefixes Enum.map(@categories, &(&1 <> "/"))
   @prefixes Enum.map(@optional, &(&1 <> "/"))
   @slug ~r/\A[a-z][a-z0-9-]*\z/
 
@@ -9,6 +11,23 @@ defmodule AgentTalk.Prompts do
   # Only these two catalogs produced manifests before we recorded both identities.
   @legacy ~w(4155704749c99e5ca6fd30eddf887435025f0cc28f85ea1557e0e731813d3543
              ad2aebb85ee4b12c91ea22bf7ea79b2abfba4dad55b902b8481e8d24278291e4)
+
+  def activity?(key), do: is_binary(key) and String.starts_with?(key, @activity_prefixes)
+
+  @tla_methods ~w(verification/tla verification/create-tla verification/verify-tla)
+
+  # Retained stage-based catalogs predate activity constraints. Replay them unchanged.
+  def compatible_methods?("stages/" <> _, _), do: true
+
+  def compatible_methods?(activity, parts) do
+    case Enum.filter(parts, &(&1 in @tla_methods)) do
+      [] -> true
+      ["verification/tla"] -> true
+      ["verification/create-tla"] -> activity == "build/create-formal-verification"
+      ["verification/verify-tla"] -> activity == "build/verify"
+      _ -> false
+    end
+  end
 
   def hash(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
 
@@ -29,15 +48,22 @@ defmodule AgentTalk.Prompts do
     bytes
   end
 
-  def decode_config!(bytes) do
+  def decode_unique!(bytes) do
     unique = fn entries, acc ->
       object = Map.new(entries)
-      if map_size(object) != length(entries), do: raise(ArgumentError, "duplicate key in config")
+      if map_size(object) != length(entries), do: raise(ArgumentError, "duplicate key in JSON")
       {object, acc}
     end
 
     case JSON.decode(bytes, nil, object_finish: unique) do
-      {%{"files" => files, "profiles" => profiles} = config, nil, ""}
+      {value, nil, ""} -> value
+      _ -> raise ArgumentError, "invalid JSON"
+    end
+  end
+
+  def decode_config!(bytes) do
+    case decode_unique!(bytes) do
+      %{"files" => files, "profiles" => profiles} = config
       when is_map(files) and is_map(profiles) ->
         config
 
@@ -55,6 +81,10 @@ defmodule AgentTalk.Prompts do
 
   def validate!(root, bytes) do
     catalog = catalog!(root, bytes)
+
+    if catalog.config_digest not in @legacy and
+         Enum.any?(Map.keys(catalog.files), &String.starts_with?(&1, "stages/")),
+       do: raise(ArgumentError, "use a plan, build or deploy activity")
 
     Enum.each(catalog.profiles, fn {id, profile} ->
       stacks = Map.get(profile, "stack_tools", %{})
@@ -124,8 +154,9 @@ defmodule AgentTalk.Prompts do
     keys = Enum.map(paths, &by_path[&1])
 
     with true <- Enum.all?(keys, &is_binary/1),
-         {base, ["stages/" <> stage | extras]} <- Enum.split_while(keys, &base?/1),
-         {:ok, pack} <- recompose(catalog, recorded["profile"], stage, base, extras, legacy),
+         {base, [activity | extras]} <- Enum.split_while(keys, &base?/1),
+         selector = String.replace_prefix(activity, "stages/", ""),
+         {:ok, pack} <- recompose(catalog, recorded["profile"], selector, base, extras, legacy),
          true <- recorded == manifest(pack) do
       %{prompt: pack.prompt, files: Enum.map(keys, &catalog.files[&1])}
     else
@@ -200,9 +231,18 @@ defmodule AgentTalk.Prompts do
   defp selector?(key), do: optional?(key) and not String.starts_with?(key, "tooling/")
 
   defp compose_parts(catalog, [stage | extras], base) when is_binary(stage) and is_list(extras) do
-    keys = base ++ ["stages/" <> stage] ++ extras
+    # Retained catalogs used unqualified names in stages/.
+    {category, activity} =
+      if activity?(stage) do
+        {hd(String.split(stage, "/")), stage}
+      else
+        {stage, "stages/" <> stage}
+      end
+
+    keys = base ++ [activity] ++ extras
 
     if Enum.all?(extras, &optional?/1) and Enum.uniq(keys) == keys and
+         compatible_methods?(activity, extras) and
          Enum.all?(keys, &Map.has_key?(catalog.files, &1)) do
       files = Enum.map(keys, &Map.fetch!(catalog.files, &1))
       prompt = Enum.map_join(files, "\n", & &1.body)
@@ -212,7 +252,7 @@ defmodule AgentTalk.Prompts do
          config: catalog.config,
          config_digest: catalog.config_digest,
          renderer: @renderer,
-         stage: stage,
+         stage: category,
          prompt: prompt,
          digest: hash(prompt),
          parts: keys,

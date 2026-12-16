@@ -2,7 +2,7 @@
 
 ## Plan, Build, Deploy
 
-These are workflow phases, not three mandatory CLI commands. Keep the task list, contract, approvals and evidence in the owning project. Preview and pin the prompt for each attempt.
+Start with [one activity from a plan](tasks.md). Use a profile for a reusable standalone selection. These categories are not mandatory steps. Keep the task list, contract, approvals and evidence in the owning project. Preview and pin the prompt for each attempt.
 
 | Phase | What to do | Prompt selection on this checkout |
 |---|---|---|
@@ -12,14 +12,10 @@ These are workflow phases, not three mandatory CLI commands. Keep the task list,
 
 For ordinary testing, group the selected methods into one **create-tests** task and one **verify-tests** task rather than making a separate task or prompt for each method. Use `@build` with the relevant [verification methods](#verification-methods) to create the tests, then `@verify-change` (or a more relevant existing profile) to independently check them and the implementation. These are task labels, not new prompt selectors.
 
-### File layout
-
-The current catalog keeps reusable lifecycle instructions in `prompts/stages/` and method-specific instructions in `prompts/verification/`. Both the `build` and `verify` stages are used during the **Build** phase. The TLA+ author and verifier are two Markdown prompts under `prompts/verification/`, registered as separate profiles in the versioned catalog. There is no skill, dispatcher or separate workflow configuration.
-
 ## Profiles
 
 Choose a profile. Add relevant roles, stacks and methods. The profile lists allowed tools. Enforce permissions in the harness or runtime.
-The [pinned catalog](../prompts/086b051db85b-config.json) selects one version of each Markdown file and defines the profiles.
+The [pinned catalog](../prompts/75c88d4b98fc-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust
@@ -29,7 +25,7 @@ agent-talk compose @verify-change roles/backend stacks/rust verification/propert
 ~~~
 
 Each profile lists its base prompts. Plan, build and simplify select both. Verification selects only standard English.
-Manual selection adds no base prompts. Use `agent-talk compose build base/ponytail` to select one.
+Manual selection adds no base prompts. Use `agent-talk compose build/implement base/ponytail` to select one.
 
 The build profile lists git, fd, rg, mise and jq. Rust adds Cargo. Elixir adds Mix. Astro adds Bun.
 Only `guidance` loads tool instructions. The build profile loads mise guidance.
@@ -70,13 +66,13 @@ Record the selection and optional approved digest there.
 Preview the exact selection before accepting a new digest:
 
 ~~~sh
-"$AT" compose build roles/backend stacks/elixir | jq '{parts, digest, prompt}'
+"$AT" compose build/implement-backend stacks/elixir | jq '{parts, digest, prompt}'
 ~~~
 
 Record the reviewed digest beside the project's task definition. In a later session, pass that saved value unchanged:
 
 ~~~sh
-AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build roles/backend stacks/elixir -- cat < task.md
+AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build/implement-backend stacks/elixir -- cat < task.md
 ~~~
 
 Use only the saved digest for the pin. The server rejects stale pins.
@@ -107,9 +103,9 @@ Only composed attempts support replay. The manifest excludes the task, harness c
 | Folder | Selection | Responsibility |
 |---|---|---|
 | `base/` | First, in explicit selection order | Ponytail, standard English |
-| `stages/` | Exactly one | Plan, build, simplify, verify, deploy or troubleshoot |
+| `plan/`, `build/`, `deploy/` | Exactly one activity | [Select by input and output](tasks.md) |
 | `roles/` | Optional | Frontend or backend checks |
-| `stacks/` | Optional | Astro, Rust or Elixir conventions |
+| `stacks/` | Optional | Astro, TypeScript, Terraform, Rust or Elixir conventions |
 | `tooling/` | Optional | mise, Cargo, Mix, Bun, tla, fd, rg, RTK, Hashline, Git, gh, jq and ast-grep |
 | `verification/` | Optional | [Select by risk](#verification-methods) |
 | `team/` | Optional | Owner, evidence and next decision |
@@ -120,7 +116,7 @@ Select `tooling/hashline` only for an editor that rejects stale line hashes. The
 Use `tooling/git` for local changes, `tooling/gh` for GitHub and `tooling/jq` for JSON assertions.
 Use `tooling/ast-grep` for syntax patterns.
 Instrumentation-only tracking selects no prompt. For other tasks, append optional parts in the requested order.
-The catalog rejects unknown names, duplicate selections and extra stages. Project rules override reusable guidance.
+The catalog rejects unknown names, duplicate selections and extra activities. Project rules override reusable guidance.
 Write one focused instruction per file. Use a short lowercase slug with hyphens, for example `stacks/example.md`.
 Never edit a published file. For a revision, write an unprefixed draft beside the old file, such as `stacks/rust.md`.
 For profile edits, copy the active configuration to a draft outside the catalog. Edit only the draft.
@@ -135,8 +131,8 @@ It covers the ordered files joined with one LF and, for profiles, the generated 
 
 ## Verification methods
 
-Choose the methods that address the risk. The verify stage loads only the selected methods.
-Use build to add missing tests. Use verify to run existing checks and report gaps without changing the product.
+Choose the methods that address the risk. The `build/verify` activity loads only the selected methods.
+Use `build/implement` to add missing tests. Use `build/verify` to run existing checks and report gaps without changing the product.
 
 | Selection | Question | Evidence |
 |---|---|---|
@@ -148,11 +144,19 @@ Use build to add missing tests. Use verify to run existing checks and report gap
 | `verification/simulation` | Can event ordering or faults break recovery? | Replayable schedules and invariant checks |
 | `verification/formal` | What holds under explicit assumptions? | Checked properties, scope and remaining obligations |
 
-Add `verification/tla` for TLA+ model checking.
+Use `@verify-protocol` for a single-session `verification/tla` check. For independent review use the pair below.
 
 ## TLA+ modeling
 
 Use this Build workflow for a new or existing feature when action ordering, concurrency, retries or recovery matter. Prefer ordinary tests if a bounded model would not answer a distinct question.
+
+| Profile | Plan activity | Plan `methods` |
+|---|---|---|
+| `@create-tla` | `build/create-formal-verification` | `["create-tla"]` |
+| `@verify-tla` | `build/verify` | `["verify-tla"]` |
+
+Use two tasks. If `M1` creates the model, set `"depends_on": ["M1"]` on the verifier. Bind the frozen candidate and neutral reproduction instructions, not the author's analysis.
+The catalog rejects the wrong activity, both methods together, or either one with the combined `verification/tla` method. Plan selections do not inherit profile tool policies.
 
 1. **Prepare the task.** Pin the implementation revision. Record the scope, original contract and acceptance criteria, allowed artifact paths, approved checker and commands, and evidence locations. For multiple features, keep one record per task so another session can resume.
 2. **Create.** Run [create-tla](../prompts/verification/3b327d19f39d-create-tla.md) in a dedicated checkout. The author maps the implementation to a model, checks the baseline, and produces deliberate faults and reachability witnesses. Keep the run logs and conclusions outside the candidate.
@@ -167,7 +171,7 @@ Preview each profile separately and run it with its own reviewed digest and task
 "$AT" compose @verify-tla | jq '{components, allowed_tools, prompt, digest}'
 ~~~
 
-Use the project's pinned checker task first (for example, TLC). If an approved tool is not allowed by the profile, use a reviewed manual selection with an appropriate runtime policy or report `BLOCKED`. The two prompts are stack-independent; do not layer the older combined `verification/tla` instructions onto them. Passing runs establish properties only for the explored model and bounds, not arbitrary implementation executions.
+Use the project's pinned checker task first (for example, TLC). If an approved tool is not allowed by the profile, use a reviewed manual selection with an appropriate runtime policy or report `BLOCKED`. The two prompts are stack-independent. Passing runs establish properties only for the explored model and bounds, not arbitrary implementation executions.
 
 For the existing `verification/tla` component, the Rust [tla-checker](https://crates.io/crates/tla-checker) CLI uses this form:
 

@@ -1,0 +1,113 @@
+{
+  "files": {
+    "base/8843e07b0273-ponytail.md": "8843e07b0273f1625ff41aedbeda871b1aaec1b09ec6970cfb38829cfd98a27b",
+    "base/df486f2ddaf8-standard-english.md": "df486f2ddaf88d7bcf21a8e87312f0412fd7c7692b44f0cffb83420ae4a79f77",
+    "build/01af86549eb8-implement-backend.md": "01af86549eb881e1367189c0eec76626235508deeca0a735035648a4518f2b6b",
+    "build/09ab6fe4d2ae-simplify-implementation.md": "09ab6fe4d2aee7572413d116fae63747548d45398f6a98166df9c0f9e5a50ff1",
+    "build/38ffc10239db-verify.md": "38ffc10239db5992df6e172195fc90f8006f9136de04657a1118306ea16c4bcf",
+    "build/56433f05ad29-implement-infra.md": "56433f05ad29358e5d3e564abe51f8232c073782780927f4646168fcc1cb1fb2",
+    "build/8c453864eec2-implement.md": "8c453864eec2eaac2fddedaa30ee2dc60f45035cd37b012ceb0e1d280b7a3383",
+    "build/b51d7d3c8680-create-formal-verification.md": "b51d7d3c868018ea7dfa01d99f0762f73ec6ae234418bb99ced671320d0bf1e5",
+    "build/b7baea3f3acc-code-review.md": "b7baea3f3acc9032811fc8a45ffadbab800129b4b7a2eb08b33be8a06a77cebb",
+    "build/f4ab56405069-implement-frontend.md": "f4ab5640506972be935e4bb18d1d9e51f4f87b5d76be083b1ad794c356f09fd5",
+    "build/f534f915ed38-security-review.md": "f534f915ed38546d49eb4fe0d3268821afb55a81da8c27cf2af228a01bdc3ecd",
+    "deploy/09ae8d522d44-review-finops.md": "09ae8d522d44a82e977b39edaa5dc293501ee1db8641e3870b77755c45a97201",
+    "deploy/1a3117dbbc94-check-logs.md": "1a3117dbbc94b1010762779ad61e43a8cbf2d3c26f4f403bb31b6a4162fafb8f",
+    "deploy/6a3ad089d2ca-troubleshoot-incident.md": "6a3ad089d2ca7ffd95ab76fe0592ec02f4eb06276fe37dc77e0bbf8c98576e2c",
+    "deploy/6ba42b356716-review-release-changes.md": "6ba42b35671678a0bce9bdb75f3ebc6011a9f1acb11d030d0dd0384e00b40666",
+    "deploy/e21cb5f6d255-release.md": "e21cb5f6d255818e0690eecec451e88f8e1cc9f6cf1b4e443d1fc20ad30c6ae4",
+    "plan/0c31605669cb-create-spec.md": "0c31605669cb896ba0ed5e1ae29d38d784f5e719b9f7481c9584dbccf7697de3",
+    "plan/5dd6a45c4460-create-plan.md": "5dd6a45c44603f7f0c41d53d3b0cfdfd16b12660301796a0ec85f8a1ab648e5b",
+    "plan/fd8143e3df02-verify-plan.md": "fd8143e3df02458507ae716dabcc96c7903b5d5d64878a554c8a42d53f9dae3d",
+    "roles/161d5c7a5c7b-frontend.md": "161d5c7a5c7bfdb780e5faca766d65198457976761cae208039ee554cc59a9a4",
+    "roles/cd29d1b7151e-backend.md": "cd29d1b7151e8c83b5f1a2472fb061d336baad66113d811ddcae4154ed5d5f8c",
+    "stacks/3457ccc51a0a-terraform.md": "3457ccc51a0a36adb6c1f911fb1490daafdf2580d25992f40864101ef8f71cc2",
+    "stacks/3ddb02dda1eb-elixir.md": "3ddb02dda1ebadcfeadb364510164bc4566db791a2e4032c84592d3302dcb2a7",
+    "stacks/d85e9dd74ba3-typescript.md": "d85e9dd74ba3579c106b2e7d5c062a3de3d5f0a2f21af0f8aba7202a43f5fbaa",
+    "stacks/dad02bab3181-astro.md": "dad02bab3181ff54b35f531e7afdb543cf1fda74b38b181de3639076ae31077d",
+    "stacks/ff0eb9b3f9e9-rust.md": "ff0eb9b3f9e987ff610c5b63b767f022b34230c2c3fbdea61f5ea37121a06735",
+    "team/03412f077559-handoff.md": "03412f077559d4d6c0152c924b320321cf3be68a64bb2b550e8b990dc56df41b",
+    "tooling/07e898011597-mix.md": "07e8980115979afd9a8258798845ff27b85107fc9866cb846d9c0d5959ab3903",
+    "tooling/25fbea02b1ad-gh.md": "25fbea02b1ad292995be1c75f355be51904f2b51ece80ea90b6e5096c581ae53",
+    "tooling/50bcf152f5aa-ast-grep.md": "50bcf152f5aa55e6ce9aad5758aa784d0112d8f58126dde00e32548ae5dede6e",
+    "tooling/58796c147f3d-rg.md": "58796c147f3d5c41bf40ab9d7fecb407562994951038d70494a3fa763268a4ca",
+    "tooling/62d6d1e14f24-cargo.md": "62d6d1e14f24ee31d3147319eb7d5036aa7c0df2a13651f4256f11b95a0b49f7",
+    "tooling/67c8029ffb5d-rtk.md": "67c8029ffb5da88724edeeb2110e3667376b00812440f08472af9d401a8968c6",
+    "tooling/97854cf9460e-tla.md": "97854cf9460e1056c758b1c34e2ffde3bc0b16047da81121dd635058efceb4cd",
+    "tooling/a218975d0621-git.md": "a218975d062102d8d1a8e0b30d3cbb28591b5341185a671643cd7cea80e1983a",
+    "tooling/b4f687e4971d-mise.md": "b4f687e4971d63d25ac499670a93b643208e9050cb18a3bc8608031718380ca5",
+    "tooling/cbb077a51dfd-jq.md": "cbb077a51dfd71cdf5334a84f5cb1a6304b431539429d5ce2afb18d440c04256",
+    "tooling/ed033724f6d9-fd.md": "ed033724f6d9a7a82f6788a19fd7c12b912605de63e30c52faf75a7f58f110ca",
+    "tooling/f2a76d614cf9-hashline.md": "f2a76d614cf928fcf8944a8ca3e9563d72fe8dc5e7990e2d9b0565c0097e48c6",
+    "tooling/f9a101364e68-bun.md": "f9a101364e685628f66a736380cdce2944e2d96ed8b44a10cca370c2bfb92875",
+    "verification/06ac6bb2a761-unit.md": "06ac6bb2a76185980148e97572b7a7295e35e32079c2a8ca6da4d84bc140e408",
+    "verification/08a3b02f4f7a-simulation.md": "08a3b02f4f7a7b697626fb4193eec6872cb3fb03bd8e236290886549fe3ad9bf",
+    "verification/0a0eda66f745-formal.md": "0a0eda66f745e79d9c4733150e1e524f5391b444140c6ae5e8fd5bc21f7fbb81",
+    "verification/3156c6ed8742-tla.md": "3156c6ed8742a58dfc3e2c1c53eb7df0072f9c360bd38242239bc0a416997501",
+    "verification/39721dc5bc72-integration.md": "39721dc5bc7294233233a68d52b609db7174d3fdfc73738eadf2136a873d2cfd",
+    "verification/b33ac3560555-performance.md": "b33ac3560555f781fb0c672c937b9ba8cf54e6360d1d2ba0fdb12dcd8da8d471",
+    "verification/e55c4b6c85c2-property.md": "e55c4b6c85c2cc1298235e16a09547a12f14cd7646660738c3b4d8087911a20f",
+    "verification/ff0afb76b1de-mutation.md": "ff0afb76b1de8730ae2515f89c5047dd01c497fd26e3f1d8013848ec3842c86b"
+  },
+  "profiles": {
+    "build": {
+      "allowed_tools": ["git","fd","rg","mise","jq"],
+      "base": ["base/ponytail","base/standard-english"],
+      "guidance": ["mise"],
+      "parts": ["build/implement"],
+      "stack_tools": {
+        "astro": ["bun"],
+        "elixir": ["mix"],
+        "rust": ["cargo"]
+      }
+    },
+    "deploy": {
+      "allowed_tools": ["git","gh","jq"],
+      "base": ["base/standard-english"],
+      "guidance": ["gh"],
+      "parts": ["deploy/release"]
+    },
+    "plan": {
+      "allowed_tools": [],
+      "base": ["base/ponytail","base/standard-english"],
+      "guidance": [],
+      "parts": ["plan/create-plan"]
+    },
+    "plan-team": {
+      "allowed_tools": [],
+      "base": ["base/ponytail","base/standard-english"],
+      "guidance": [],
+      "parts": ["plan/create-plan","team/handoff"]
+    },
+    "simplify": {
+      "allowed_tools": ["git","fd","rg","ast-grep","mise"],
+      "base": ["base/ponytail","base/standard-english"],
+      "guidance": ["ast-grep","mise"],
+      "parts": ["build/simplify-implementation"]
+    },
+    "troubleshoot": {
+      "allowed_tools": ["git","fd","rg","mise","jq"],
+      "base": ["base/standard-english"],
+      "guidance": ["mise"],
+      "parts": ["deploy/troubleshoot-incident"]
+    },
+    "verify-change": {
+      "allowed_tools": ["git","fd","rg","mise","jq"],
+      "base": ["base/standard-english"],
+      "guidance": ["mise"],
+      "parts": ["build/verify","verification/unit","verification/integration"]
+    },
+    "verify-performance": {
+      "allowed_tools": ["git","mise","jq"],
+      "base": ["base/standard-english"],
+      "guidance": ["mise"],
+      "parts": ["build/verify","verification/performance"]
+    },
+    "verify-protocol": {
+      "allowed_tools": ["git","rg","mise","tla"],
+      "base": ["base/standard-english"],
+      "guidance": ["mise","tla"],
+      "parts": ["build/verify","verification/formal","verification/tla"]
+    }
+  }
+}

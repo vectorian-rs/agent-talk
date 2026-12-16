@@ -9,6 +9,7 @@ No [MVP scenario](mvp-spec.md#acceptance-scenarios) passes end to end. Partial m
 |---|---|---|
 | R1.S1 | Missing | The [CLI](../lib/agent_talk/cli.ex) calls the runner and waits. The [server](../lib/agent_talk/application.ex) starts only storage and HTTP. |
 | R1.S2 | Partial | [HTTP checks](../lib/agent_talk/web.ex) reject stale pins. The API accepts empty pins and unauthenticated starts and finishes. It lacks request deduplication. |
+| R1.S3 | Missing | No authenticated planned-task submission, input resolution or approval enforcement. |
 | R2.S1 | Partial | [CLI tests](../test/cli_test.exs) cover status and interrupts. The [runner](../lib/agent_talk/runner.ex) waits indefinitely. No server cancellation or recovery exists. |
 | R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover accounting and framing. The client inherits stderr. [Dependencies](../mix.exs) include no OpenTelemetry exporter. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |

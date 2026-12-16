@@ -5,9 +5,10 @@ defmodule AgentTalk.PromptsTest do
   test "manual selection uses only explicit parts" do
     catalog = Prompts.load("prompts")
 
-    for stage <- ~w(plan build simplify verify deploy troubleshoot) do
+    for stage <-
+          ~w(plan/create-plan build/implement build/simplify-implementation build/verify deploy/release deploy/troubleshoot-incident) do
       {:ok, basic} = Prompts.compose(catalog, [stage])
-      assert basic.parts == ["stages/" <> stage]
+      assert basic.parts == [stage]
       {:ok, styled} = Prompts.compose(catalog, [stage, "base/standard-english"])
       assert styled.parts == ["base/standard-english" | basic.parts]
       assert basic.digest == Prompts.hash(basic.prompt)
@@ -24,7 +25,7 @@ defmodule AgentTalk.PromptsTest do
 
   test "Astro and tooling compose independently and preserve selection order" do
     catalog = Prompts.load("prompts")
-    {:ok, basic} = Prompts.compose(catalog, ["verify"])
+    {:ok, basic} = Prompts.compose(catalog, ["build/verify"])
 
     for extras <- [
           ~w(stacks/astro),
@@ -42,7 +43,7 @@ defmodule AgentTalk.PromptsTest do
           ~w(tooling/fd tooling/rg tooling/rtk tooling/hashline),
           ~w(roles/frontend stacks/astro tooling/mise tooling/bun)
         ] do
-      {:ok, result} = Prompts.compose(catalog, ["verify" | extras])
+      {:ok, result} = Prompts.compose(catalog, ["build/verify" | extras])
       assert result.parts == basic.parts ++ extras
 
       assert result.prompt ==
@@ -53,7 +54,7 @@ defmodule AgentTalk.PromptsTest do
 
   test "verification methods load only when selected and combine with TLA+" do
     catalog = Prompts.load("prompts")
-    {:ok, basic} = Prompts.compose(catalog, ["verify"])
+    {:ok, basic} = Prompts.compose(catalog, ["build/verify"])
 
     for methods <- [
           ~w(unit),
@@ -68,7 +69,7 @@ defmodule AgentTalk.PromptsTest do
           ~w(formal tla)
         ] do
       parts = Enum.map(methods, &("verification/" <> &1))
-      {:ok, result} = Prompts.compose(catalog, ["verify" | parts])
+      {:ok, result} = Prompts.compose(catalog, ["build/verify" | parts])
       assert result.parts == basic.parts ++ parts
 
       for key <- parts do
@@ -81,7 +82,7 @@ defmodule AgentTalk.PromptsTest do
   test "TLA+ applies to modeling and verification without selecting a Rust stack" do
     catalog = Prompts.load("prompts")
 
-    for stage <- ~w(build verify) do
+    for stage <- ~w(build/implement build/verify) do
       {:ok, plain} = Prompts.compose(catalog, [stage])
       {:ok, model} = Prompts.compose(catalog, [stage, "verification/tla", "tooling/mise"])
       assert model.parts == plain.parts ++ ["verification/tla", "tooling/mise"]
@@ -93,20 +94,41 @@ defmodule AgentTalk.PromptsTest do
   test "TLA+ author and verifier compose independently and replay" do
     catalog = Prompts.load("prompts")
 
-    for {profile, stage, method, other} <- [
-          {"@create-tla", "build", "verification/create-tla", "verification/verify-tla"},
-          {"@verify-tla", "verify", "verification/verify-tla", "verification/create-tla"}
+    for {profile, activity, method, other} <- [
+          {"@create-tla", "build/create-formal-verification", "verification/create-tla",
+           "verification/verify-tla"},
+          {"@verify-tla", "build/verify", "verification/verify-tla", "verification/create-tla"}
         ] do
       assert {:ok, pack} = Prompts.compose(catalog, [profile])
 
-      assert pack.parts == ["base/standard-english", "stages/" <> stage, method, "tooling/mise"]
+      assert pack.stage == "build"
+      assert pack.parts == ["base/standard-english", activity, method, "tooling/mise"]
       assert pack.prompt =~ catalog.files[method].body
       refute pack.prompt =~ catalog.files[other].body
       refute "verification/tla" in pack.parts
 
-      assert {:ok, manual} = Prompts.compose(catalog, [stage, method])
-      assert manual.parts == ["stages/" <> stage, method]
+      assert {:ok, manual} = Prompts.compose(catalog, [activity, method])
+      assert manual.parts == [activity, method]
       assert Prompts.replay!("prompts", Prompts.manifest(pack)).prompt == pack.prompt
+    end
+  end
+
+  test "reject mixed TLA+ roles and mismatched activities after expanding profiles" do
+    catalog = Prompts.load("prompts")
+
+    for parts <- [
+          ~w(@create-tla verification/verify-tla),
+          ~w(@verify-tla verification/create-tla),
+          ~w(@verify-tla verification/tla),
+          ~w(@create-tla verification/tla),
+          ~w(@verify-protocol verification/verify-tla),
+          ~w(@build verification/create-tla),
+          ~w(build/verify verification/create-tla),
+          ~w(build/create-formal-verification verification/verify-tla),
+          ~w(build/verify verification/tla stacks/rust verification/verify-tla),
+          ~w(deploy/release verification/create-tla)
+        ] do
+      assert :error = Prompts.compose(catalog, parts)
     end
   end
 
@@ -154,6 +176,30 @@ defmodule AgentTalk.PromptsTest do
     assert_raise ArgumentError, ~r/invalid prompt/, fn -> Prompts.load(dir) end
   end
 
+  test "replay the stage-based TLA+ verifier with its original manifest" do
+    manifest = %{
+      "config" => "086b051db85b-config.json",
+      "config_digest" => "086b051db85bd7034640612b1a850e4b90853b22c95242c74ea2e2e1e807a404",
+      "renderer" => "markdown-v1",
+      "profile" => "verify-tla",
+      "stage" => "verify",
+      "allowed_tools" => ~w(git rg mise java tla),
+      "components" => ~w(base/df486f2ddaf8-standard-english.md stages/38ffc10239db-verify.md
+                        verification/b3820067341c-verify-tla.md tooling/b4f687e4971d-mise.md),
+      "digest" => "0bffe09b63497021d7739638c263e0eaa8bd2c4818d063a28ff3153377859e85"
+    }
+
+    assert Prompts.replay!("prompts", manifest).prompt =~
+             "# Independently verify a TLA+ specification"
+  end
+
+  test "replay a manual activity from the previous pinned catalog" do
+    digest = "ad2aebb85ee4b12c91ea22bf7ea79b2abfba4dad55b902b8481e8d24278291e4"
+    {:ok, prior} = Prompts.compose(Prompts.load("prompts", digest), ~w(verify stacks/elixir))
+    assert Prompts.replay!("prompts", Prompts.manifest(prior)).prompt == prior.prompt
+    assert :error = Prompts.compose(Prompts.load("prompts"), ~w(verify stacks/elixir))
+  end
+
   test "replay a pre-explicit-base attempt from its recorded paths without Git" do
     manifest = %{
       "config" => "4155704749c9-config.json",
@@ -184,8 +230,8 @@ defmodule AgentTalk.PromptsTest do
     for selection <- [
           ~w(@build roles/backend stacks/rust),
           ~w(@verify-change stacks/elixir),
-          ~w(plan base/standard-english team/handoff),
-          ~w(verify)
+          ~w(plan/create-plan base/standard-english team/handoff),
+          ~w(build/verify)
         ] do
       {:ok, pack} = Prompts.compose(catalog, selection)
       manifest = Prompts.manifest(pack)
@@ -226,7 +272,7 @@ defmodule AgentTalk.PromptsTest do
     old = Prompts.load(dir)
     {:ok, prior} = Prompts.compose(old, ~w(@plan))
     body = "# New plan\n" <> String.duplicate("x", 100_000)
-    File.write!(Path.join(dir, "stages/plan.md"), body)
+    File.write!(Path.join(dir, "plan/create-plan.md"), body)
 
     digests =
       1..8
@@ -236,20 +282,20 @@ defmodule AgentTalk.PromptsTest do
 
     assert [digest] = digests
     current = Prompts.load(dir, digest)
-    assert current.files["stages/plan"].body == body
+    assert current.files["plan/create-plan"].body == body
     {:ok, revised} = Prompts.compose(current, ~w(@plan))
     refute revised.digest == prior.digest
     assert Prompts.replay!(dir, Prompts.manifest(revised)).prompt == revised.prompt
     assert Prompts.replay!(dir, Prompts.manifest(prior)).prompt == prior.prompt
 
-    {:ok, unchanged} = Prompts.compose(old, ~w(verify))
-    {:ok, same} = Prompts.compose(current, ~w(verify))
+    {:ok, unchanged} = Prompts.compose(old, ~w(build/verify))
+    {:ok, same} = Prompts.compose(current, ~w(build/verify))
     assert same.digest == unchanged.digest
     refute same.config_digest == unchanged.config_digest
     assert Prompts.load(dir) == old
     assert Path.wildcard(Path.join(dir, "**/*.tmp"), match_dot: true) == []
 
-    for path <- [current.config, current.files["stages/plan"].path] do
+    for path <- [current.config, current.files["plan/create-plan"].path] do
       target = Path.join(dir, path)
       bytes = File.read!(target)
       File.write!(target, "conflict")
@@ -258,7 +304,7 @@ defmodule AgentTalk.PromptsTest do
       File.write!(target, bytes)
     end
 
-    File.rm!(Path.join(dir, old.files["stages/plan"].path))
+    File.rm!(Path.join(dir, old.files["plan/create-plan"].path))
     assert_raise File.Error, fn -> Prompts.replay!(dir, Prompts.manifest(prior)) end
     assert Prompts.replay!(dir, Prompts.manifest(revised)).prompt == revised.prompt
   end
@@ -268,7 +314,7 @@ defmodule AgentTalk.PromptsTest do
     File.cp_r!("prompts", dir)
     catalog = Prompts.load(dir)
     bytes = File.read!(Path.join(dir, catalog.config))
-    path = catalog.files["stages/plan"].path
+    path = catalog.files["plan/create-plan"].path
     draft = String.replace(bytes, JSON.encode!(path), ~s("#{path}": "conflict", "#{path}"))
     before = Path.wildcard(Path.join(dir, "*-config.json"))
 
@@ -282,7 +328,7 @@ defmodule AgentTalk.PromptsTest do
   @tag :tmp_dir
   test "catalog files must not be symlinks", %{tmp_dir: dir} do
     File.cp_r!("prompts", dir)
-    path = Prompts.load(dir).files["stages/plan"].path
+    path = Prompts.load(dir).files["plan/create-plan"].path
     File.rm!(Path.join(dir, path))
     File.ln_s!(Path.expand("prompts/" <> path), Path.join(dir, path))
     assert_raise ArgumentError, ~r/invalid file/, fn -> Prompts.load(dir) end
@@ -294,10 +340,10 @@ defmodule AgentTalk.PromptsTest do
     for parts <- [
           [],
           ["other"],
-          ["verify", "../local"],
-          ["plan", "stages/build"],
-          ["build", "roles/backend", "roles/backend"],
-          ["plan", 1]
+          ["build/verify", "../local"],
+          ["plan/create-plan", "build/implement"],
+          ["build/implement", "roles/backend", "roles/backend"],
+          ["plan/create-plan", 1]
         ] do
       assert :error = Prompts.compose(catalog, parts)
     end

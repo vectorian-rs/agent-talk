@@ -6,7 +6,7 @@ defmodule AgentTalk.CLITest do
   @cli Path.expand("bin/agent-talk")
   @id String.duplicate("1", 32)
   @track ~w(track p a t --)
-  @run ~w(run p a t plan --)
+  @run ~w(run p a t plan/create-plan --)
 
   setup context do
     caller = self()
@@ -80,7 +80,7 @@ defmodule AgentTalk.CLITest do
     assert {0, out, _} = invoke(ctx, @run ++ ["cat"], task)
     assert out == "# Plan\n\n# Task\n\n" <> task
     assert_received {"/start", request}
-    assert request == %{"labels" => ~w(p a t), "parts" => ["plan"], "pin" => ""}
+    assert request == %{"labels" => ~w(p a t), "parts" => ["plan/create-plan"], "pin" => ""}
     assert_received {"/finish", result}
     assert result == %{"id" => @id, "code" => 0}
   end

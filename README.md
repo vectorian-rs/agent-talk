@@ -7,6 +7,17 @@ It records execution results separately from your assessment of the work.
 
 [Architecture and requirements](docs/mvp-spec.md) · [Five implementation prompts](docs/implementation-plan.md) · [Verification](docs/mvp-verification.md)
 
+## Preview one task from a plan
+
+Use [Plan, Build and Deploy](docs/tasks.md) to classify work. Set the project stacks and tools once.
+After setup, preview a frontend task in the Agent Talk checkout without a hub or model:
+
+~~~sh
+mix plan.preview examples/project.json examples/plan.json B1
+~~~
+
+The preview selects one activity, Astro, TypeScript and mise. It runs no task.
+
 ## How the MVP will work
 
 1. Register a project directory and allowed commands on one local server.
