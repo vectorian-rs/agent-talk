@@ -21,7 +21,7 @@ mix plan.preview examples/project.json examples/plan.json B1
 ~~~
 
 [Project settings](../examples/project.json) map targets to ordered stacks and list available tool guidance.
-Set these once per project. Keep actual settings and [plans](../examples/plan.json) in the owning project.
+Set these once per project. The [example plan](../examples/plan.json) is a local preview fixture, not a progress file.
 The project supplies the architecture, commands, permissions and deployment policy. The planner selects existing targets.
 
 The preview validates the whole plan and prints only B1 with its [prompt](prompts.md), files and digests.
@@ -53,7 +53,8 @@ Dependencies specify inputs, not scheduling. Never infer them from prose, list p
 
 The [planned-task API](mvp-spec.md#planned-task-api) will own execution. Only local preview works today.
 The planned CLI infers the project from [`agent-talk.toml` at the Git worktree root](mvp-spec.md#project-discovery).
-For example, `agent-talk preview form-fix B1` selects task B1 in plan `form-fix` from any subdirectory. The file identifies the project, not its permissions.
+The file identifies the project only. Agent Talk keeps one active plan per project and its progress in SQLite.
+Use `agent-talk status` to read progress through the API and `agent-talk preview B1` to inspect B1 from the active plan. No state file is needed.
 
 Keep two human checks:
 
