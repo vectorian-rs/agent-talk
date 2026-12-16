@@ -4,15 +4,18 @@ defmodule AgentTalk.CLITest do
 
   @moduletag :tmp_dir
   @cli Path.expand("bin/agent-talk")
+  @pin AgentTalk.Prompts.hash("# Plan\n")
   @id String.duplicate("1", 32)
   @track ~w(track p a t --)
   @run ~w(run p a t plan/create-plan --)
 
   setup context do
+    {path, config} = AgentTalk.TestConfig.create(context.tmp_dir)
     caller = self()
     status = Map.get(context, :status, %{})
 
     hub = fn conn, _ ->
+      assert get_req_header(conn, "authorization") == ["Bearer " <> config["token"]]
       {:ok, body, conn} = read_body(conn)
       send(caller, {conn.request_path, JSON.decode!(body)})
       code = Map.get(status, conn.request_path, 200)
@@ -27,7 +30,14 @@ defmodule AgentTalk.CLITest do
       start_supervised!({Bandit, plug: hub, ip: {127, 0, 0, 1}, port: 0, startup_log: false})
 
     {:ok, {_, port}} = ThousandIsland.listener_info(server)
-    %{env: %{"AGENT_TALK_PORT" => to_string(port), "AGENT_TALK_PIN" => ""}}
+
+    %{
+      env: %{
+        "AGENT_TALK_PORT" => to_string(port),
+        "AGENT_TALK_PIN" => @pin,
+        "AGENT_TALK_CONFIG" => path
+      }
+    }
   end
 
   defp invoke(ctx, args, input \\ "", env \\ %{}) do
@@ -80,7 +90,7 @@ defmodule AgentTalk.CLITest do
     assert {0, out, _} = invoke(ctx, @run ++ ["cat"], task)
     assert out == "# Plan\n\n# Task\n\n" <> task
     assert_received {"/start", request}
-    assert request == %{"labels" => ~w(p a t), "parts" => ["plan/create-plan"], "pin" => ""}
+    assert request == %{"labels" => ~w(p a t), "parts" => ["plan/create-plan"], "pin" => @pin}
     assert_received {"/finish", result}
     assert result == %{"id" => @id, "code" => 0}
   end

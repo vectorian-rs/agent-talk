@@ -3,7 +3,7 @@
 Agent Talk compares local task attempts across projects, agents and prompt versions.
 It records execution results separately from your assessment of the work.
 
-**MVP status: incomplete.** The current CLI runs commands. The target server owns execution, instrumentation and evidence.
+**MVP status: step 1.** The hub authenticates API requests and checks registered projects, execution profiles and prompt pins. The CLI still runs commands. Server execution, active plans and API progress reads are not available yet.
 
 [Architecture and requirements](docs/mvp-spec.md) · [Five implementation prompts](docs/implementation-plan.md) · [Verification](docs/mvp-verification.md)
 
@@ -39,8 +39,46 @@ Agent Talk tracks individual attempts; it does not dispatch these phases automat
 ## Start the hub
 
 These instructions use the **current CLI**. It starts commands in your directory and waits for them to exit.
-Use a trusted Unix workstation and regular user account. The current loopback API has no authentication.
+Use a trusted Unix workstation and regular user account. The hub and CLI share one private configuration outside Git.
 Install Elixir 1.19+, OTP 28.4+, Make and a C compiler. Install a C++ compiler if erlexec cannot download its monitor.
+
+### Register two example projects
+
+Run this once in a shell without tracing. It creates two empty project directories and refuses to overwrite an existing config. Use physical absolute paths, not symlinks.
+
+~~~sh
+(
+  set -eC
+  umask 077
+  root="$HOME/.config/agent-talk"
+  mkdir -p "$root" "$HOME/at-demo/p1" "$HOME/at-demo/p2"
+  chmod 700 "$root"
+  cat > "$root/config.json" <<EOF
+{
+  "token": "$(openssl rand -hex 32)",
+  "projects": {
+    "p1": {
+      "directory": "$HOME/at-demo/p1",
+      "targets": {"api": ["elixir"]}, "tools": ["rg"],
+      "profiles": {"a1": {"executable": "/bin/cat", "args": [], "timeout_ms": 5000}}
+    },
+    "p2": {
+      "directory": "$HOME/at-demo/p2",
+      "targets": {"api": ["rust"]}, "tools": [],
+      "profiles": {"a2": {"executable": "/bin/sh", "args": ["-c", "exit 1"], "env": [], "timeout_ms": 5000}}
+    }
+  }
+}
+EOF
+)
+~~~
+
+Keep the directory private (0700) and the file owner-only (0600). To use another location, set `AGENT_TALK_CONFIG` to the same absolute **path** in both terminals. Never put the token in an environment variable or an argument. Restart the hub after editing the config or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
+
+Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none); `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
+**For now, registration gates recording only.** The hub validates these settings at startup but does not launch commands, enforce their arguments, restrict the child environment, enforce timeouts or retain answers. Run only trusted local commands; they can read your files.
+
+### Run the hub and CLI
 
 In the Agent Talk checkout, start the hub:
 
@@ -54,12 +92,12 @@ In a second terminal, set the absolute client path from the same checkout. Use i
 
 ~~~sh
 AT="$PWD/bin/agent-talk"
-"$AT" track p1 a1 t1 -- true
-"$AT" track p2 a2 t2 -- false
+"$AT" track p1 a1 t1 -- /bin/cat </dev/null
+"$AT" track p2 a2 t2 -- /bin/sh -c 'exit 1'
 ~~~
 
 Check both attempts on the dashboard. The second command exits with status 1. Neither command needs Pi or a model.
-The CLI prints each attempt ID on stderr. Use opaque project, agent and task labels.
+The CLI prints each attempt ID on stderr. Use a registered project and execution profile, then an opaque task label.
 Use 1–40 ASCII letters, digits, underscores or hyphens per label. Reuse the task label for a manual retry.
 
 ## Try a prompt without a model
@@ -91,7 +129,7 @@ Use `failed` for a demonstrated failure. Leave missing evidence unassessed. Each
 - Use trusted foreground commands. They inherit your permissions. Prompt instructions cannot enforce tool restrictions.
 - Keep the compiled checkout in place. Check for surviving processes after interruption, especially during startup.
 - A failed start blocks execution. A failed completion warns once. Check effects before retrying.
-- All local users can read history. Keep secrets out of labels. Check each harness's network and retention settings.
+- Local users can see dashboard summaries, not task labels or API details. Keep secrets out of labels. Check each harness's network and retention settings.
 - SQLite stores labels, timing, exit, assessment, prompt manifest and optional Pi summary in `data/attempts.sqlite3`.
 - The current CLI keeps task text, arguments and answers outside the hub. It sends no OpenTelemetry data to Honeycomb.
 

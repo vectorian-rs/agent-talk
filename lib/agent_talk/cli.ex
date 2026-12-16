@@ -1,6 +1,6 @@
 defmodule AgentTalk.CLI do
   @moduledoc "Local client. Only labels, prompt selections and results cross the loopback interface."
-  alias AgentTalk.{Prompts, Runner}
+  alias AgentTalk.{Config, Prompts, Runner}
 
   def main(args) do
     port = System.get_env("AGENT_TALK_PORT", "4737")
@@ -9,7 +9,15 @@ defmodule AgentTalk.CLI do
       do: usage()
 
     {:ok, _} = Application.ensure_all_started(:inets)
-    dispatch(args, "http://127.0.0.1:#{port}/")
+
+    case Config.credential() do
+      {:ok, token} ->
+        System.delete_env("AGENT_TALK_CONFIG")
+        dispatch(args, {"http://127.0.0.1:#{port}/", token})
+
+      :error ->
+        throw({:stop, 1, "Missing or invalid private Agent Talk configuration"})
+    end
   catch
     {:stop, code, message} ->
       IO.puts(:stderr, message)
@@ -32,7 +40,7 @@ defmodule AgentTalk.CLI do
     0
   end
 
-  defp execute([mode, project, agent, task | args], url, pi) do
+  defp execute([mode, project, profile, task | args], url, pi) do
     {parts, rest} = Enum.split_while(args, &(&1 != "--"))
 
     command =
@@ -43,12 +51,19 @@ defmodule AgentTalk.CLI do
 
     {pin, input} =
       case {mode, parts} do
-        {"track", []} -> {"", :inherit}
-        {"run", [_ | _]} -> {System.get_env("AGENT_TALK_PIN", ""), read_task()}
-        _ -> usage()
+        {"track", []} ->
+          {"", :inherit}
+
+        {"run", [_ | _]} ->
+          pin = System.get_env("AGENT_TALK_PIN", "")
+          if pin == "", do: throw({:stop, 64, "Set AGENT_TALK_PIN to the reviewed prompt digest"})
+          {pin, read_task()}
+
+        _ ->
+          usage()
       end
 
-    request = %{labels: [project, agent, task], parts: parts, pin: pin}
+    request = %{labels: [project, profile, task], parts: parts, pin: pin}
     response = post(url, "start", request)
     id = response["id"]
     prompt = response["prompt"]
@@ -88,8 +103,9 @@ defmodule AgentTalk.CLI do
       code
   end
 
-  defp post(url, path, data) do
-    request = {String.to_charlist(url <> path), [], ~c"application/json", JSON.encode!(data)}
+  defp post({url, token}, path, data) do
+    headers = [{~c"authorization", ~c"Bearer #{token}"}]
+    request = {String.to_charlist(url <> path), headers, ~c"application/json", JSON.encode!(data)}
     opts = [timeout: 5000, autoredirect: false, autoretry: 0]
 
     with {:ok, {{_, 200, _}, _, body}} <-
@@ -107,11 +123,11 @@ defmodule AgentTalk.CLI do
     throw(
       {:stop, 64,
        """
-       agent-talk [--pi-json] track PROJECT AGENT TASK -- COMMAND [ARG...]
+       agent-talk [--pi-json] track PROJECT PROFILE TASK -- COMMAND [ARG...]
        agent-talk show ATTEMPT
        agent-talk assess ATTEMPT verified|failed
        agent-talk compose ACTIVITY|@PROFILE [PART...]
-       agent-talk [--pi-json] run PROJECT AGENT TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
+       agent-talk [--pi-json] run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
        """}
     )
   end

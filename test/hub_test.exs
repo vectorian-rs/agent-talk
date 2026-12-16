@@ -2,21 +2,79 @@ defmodule AgentTalk.HubTest do
   use ExUnit.Case
   alias AgentTalk.{Prompts, Store, Web}
 
-  setup do
+  @moduletag :tmp_dir
+
+  setup %{tmp_dir: dir} do
+    {file, raw} = AgentTalk.TestConfig.create(dir)
     start_supervised!({Store, ":memory:"})
     catalog = Prompts.load("prompts")
+    config = AgentTalk.Config.load!(catalog, file)
 
     server =
       start_supervised!(
-        {Bandit, plug: {Web, catalog}, ip: {127, 0, 0, 1}, port: 0, startup_log: false}
+        {Bandit, plug: {Web, config}, ip: {127, 0, 0, 1}, port: 0, startup_log: false}
       )
 
     {:ok, {_, port}} = ThousandIsland.listener_info(server)
 
     %{
-      env: [{"AGENT_TALK_PORT", Integer.to_string(port)}, {"AGENT_TALK_PIN", nil}],
+      env: [
+        {"AGENT_TALK_PORT", Integer.to_string(port)},
+        {"AGENT_TALK_PIN", nil},
+        {"AGENT_TALK_CONFIG", file}
+      ],
+      config: config,
+      token: raw["token"],
+      port: port,
       catalog: catalog
     }
+  end
+
+  test "a start without credentials is refused before recording anything", %{port: port} do
+    url = ~c"http://127.0.0.1:#{port}/start"
+    body = JSON.encode!(%{labels: ~w(p1 a1 t1), parts: [], pin: ""})
+
+    assert {:ok, {{_, 401, _}, _, _}} =
+             :httpc.request(:post, {url, [], ~c"application/json", body}, [], [])
+
+    assert {[], []} == Store.snapshot()
+  end
+
+  test "all API routes authenticate before decoding; invalid submissions have no side effects",
+       ctx do
+    auth = [{~c"authorization", ~c"Bearer #{ctx.token}"}]
+
+    for route <- ~w(compose start finish show assess) do
+      for headers <- [[], [{~c"authorization", ~c"Bearer wrong"}]] do
+        assert post(ctx, route, headers, "{") == 401
+      end
+    end
+
+    valid = %{labels: ~w(p1 a1 t1), parts: [], pin: ""}
+    body = JSON.encode!(valid)
+    assert post(ctx, "start", [{~c"origin", ~c"https://example.test"} | auth], body) == 403
+
+    for bad <- [
+          "{",
+          body <> body,
+          body <> String.duplicate(" ", 4096),
+          String.replace(body, ~s("pin":), ~s("pin":"other","pin":))
+        ] do
+      assert post(ctx, "start", auth, bad) == 400
+    end
+
+    for key <- ~w(executable args env directory command task_body) do
+      assert post(ctx, "start", auth, JSON.encode!(Map.put(valid, key, "override"))) == 400
+    end
+
+    assert {[], []} == Store.snapshot()
+  end
+
+  defp post(ctx, route, headers, body) do
+    request = {~c"http://127.0.0.1:#{ctx.port}/#{route}", headers, ~c"application/json", body}
+    {:ok, {{_, code, _}, _, response}} = :httpc.request(:post, request, [], body_format: :binary)
+    refute response =~ ctx.token
+    code
   end
 
   test "the hub recomposes a local plan preview from public selectors alone", %{
@@ -38,7 +96,7 @@ defmodule AgentTalk.HubTest do
     assert {[], []} == Store.snapshot()
   end
 
-  test "one hub serves two projects and preserves command status", %{env: env, catalog: catalog} do
+  test "one hub serves two projects and preserves command status", %{env: env, config: config} do
     assert {"", 7} =
              System.cmd(Path.expand("bin/agent-talk"), ~w(track p1 a1 t1 -- sh -c) ++ ["exit 7"],
                env: env
@@ -71,7 +129,7 @@ defmodule AgentTalk.HubTest do
              groups
 
     assert length(recent) == 2
-    page = Plug.Test.conn(:get, "http://127.0.0.1/") |> Web.call(catalog)
+    page = Plug.Test.conn(:get, "http://127.0.0.1/") |> Web.call(config)
     assert page.status == 200
     assert page.resp_body =~ "p1"
     assert page.resp_body =~ "p2"
@@ -79,7 +137,6 @@ defmodule AgentTalk.HubTest do
     refute page.resp_body =~ "exit 7"
   end
 
-  @tag :tmp_dir
   test "a profile runs exactly the reviewed composition", %{env: env, tmp_dir: dir} do
     {preview, 0} =
       System.cmd(Path.expand("bin/agent-talk"), ~w(compose @build roles/frontend stacks/astro),
@@ -96,7 +153,7 @@ defmodule AgentTalk.HubTest do
         "bash",
         [
           "-c",
-          ~S(printf task | "$1" run p a t @build roles/frontend stacks/astro -- cat),
+          ~S(printf task | "$1" run p1 a1 t @build roles/frontend stacks/astro -- cat),
           "test",
           cli
         ],
@@ -105,26 +162,73 @@ defmodule AgentTalk.HubTest do
       )
 
     assert out == prompt <> "\n# Task\n\ntask\n"
-    assert {_, [["p", "a", "t", "build", ^pin | _]]} = Store.snapshot()
+    assert {_, [["p1", "a1", "t", "build", ^pin | _]]} = Store.snapshot()
   end
 
-  @tag :tmp_dir
-  test "a stale pin blocks execution before the command starts", %{env: env, tmp_dir: dir} do
+  test "missing or stale pins block execution before the command starts", ctx do
     script = ~S(printf 'example' | bin/agent-talk run p1 a1 t1 plan/create-plan -- touch "$1")
-    marker = Path.join(dir, "started")
+    marker = Path.join(ctx.tmp_dir, "started")
 
-    {_, status} =
-      System.cmd("bash", ["-c", script, "test", marker],
-        stderr_to_stdout: true,
-        env: List.keystore(env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", "stale"})
-      )
+    for pin <- [nil, String.duplicate("0", 64)] do
+      {output, status} =
+        System.cmd("bash", ["-c", script, "test", marker],
+          stderr_to_stdout: true,
+          env: List.keystore(ctx.env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", pin})
+        )
 
-    refute status == 0
-    refute File.exists?(marker)
-    assert {[], []} == Store.snapshot()
+      refute status == 0
+      refute output =~ ctx.token
+      refute File.exists?(marker)
+      assert {[], []} == Store.snapshot()
+    end
   end
 
-  @tag :tmp_dir
+  test "invalid credentials, unknown projects and cross-project profiles never launch", ctx do
+    {_, path} = List.keyfind(ctx.env, "AGENT_TALK_CONFIG", 0)
+    original = File.read!(path)
+    wrong = String.duplicate("b", 64)
+    marker = Path.join(ctx.tmp_dir, "started")
+
+    for {project, profile, credential} <- [
+          {"unknown", "a1", ctx.token},
+          {"p1", "a2", ctx.token},
+          {"p1", "a1", wrong},
+          {"p1", "a1", nil}
+        ] do
+      if credential do
+        File.write!(path, String.replace(original, ctx.token, credential))
+      else
+        File.rm!(path)
+      end
+
+      args = ["track", project, profile, "t", "--", "touch", marker]
+
+      {output, code} =
+        System.cmd(Path.expand("bin/agent-talk"), args, env: ctx.env, stderr_to_stdout: true)
+
+      refute code == 0
+      refute output =~ ctx.token or output =~ wrong
+      refute File.exists?(marker)
+      assert Store.snapshot() == {[], []}
+    end
+  end
+
+  test "credentials stay out of child environment, dashboard and history", ctx do
+    args =
+      ~w(track p1 a1 private_label -- sh -c) ++
+        [~S(if env | grep -Eq 'deadbeef|AGENT_TALK_CONFIG'; then exit 1; fi)]
+
+    {log, 0} =
+      System.cmd(Path.expand("bin/agent-talk"), args, env: ctx.env, stderr_to_stdout: true)
+
+    assert ["attempt", id] = String.split(log)
+    page = Web.call(Plug.Test.conn(:get, "http://127.0.0.1/"), ctx.config)
+    refute page.resp_body =~ "private_label"
+    refute page.resp_body =~ ctx.tmp_dir
+    refute page.resp_body =~ ctx.token
+    refute inspect({Store.snapshot(), Store.details(id)}, limit: :infinity) =~ ctx.token
+  end
+
   test "a restart preserves recorded results", %{tmp_dir: dir} do
     path = Path.join(dir, "history.sqlite3")
     stop_supervised!(Store)
@@ -137,12 +241,16 @@ defmodule AgentTalk.HubTest do
     assert before == Store.snapshot()
   end
 
-  @tag :tmp_dir
   test "Pi JSONL passes only the answer to stdout and links counters to the pinned manifest", %{
     env: env,
     tmp_dir: dir
   } do
     cli = Path.expand("bin/agent-talk")
+    {preview, 0} = System.cmd(cli, ~w(compose @plan), env: env)
+
+    env =
+      List.keystore(env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", JSON.decode!(preview)["digest"]})
+
     events = Path.join(dir, "example.jsonl")
 
     msg = %{
@@ -165,7 +273,7 @@ defmodule AgentTalk.HubTest do
     File.write!(events, Enum.map_join(stream, &(JSON.encode!(&1) <> "\n")))
 
     script =
-      ~S(printf 'private task' | "$1" --pi-json run p a t @plan -- sh -c 'cat >/dev/null; cat "$1"; exit 7' fixture "$2" 2>log)
+      ~S(printf 'private task' | "$1" --pi-json run p1 a1 t @plan -- sh -c 'cat >/dev/null; cat "$1"; exit 7' fixture "$2" 2>log)
 
     assert {"answer", 7} =
              System.cmd("bash", ["-c", script, "trial", cli, events], env: env, cd: dir)
@@ -208,10 +316,13 @@ defmodule AgentTalk.HubTest do
     assert List.last(row) == "failed"
   end
 
-  test "invalid requests and stale pins do not start a task", %{catalog: catalog} do
+  test "invalid requests and stale pins do not start a task", %{config: config, token: token} do
     req = %{"labels" => ~w(p1 a1 t1), "parts" => ["build/implement"], "pin" => ""}
 
     for invalid <- [
+          req,
+          Map.delete(req, "pin"),
+          %{req | "parts" => [], "pin" => "unexpected"},
           %{req | "labels" => ["/path", "a", "t"]},
           %{req | "pin" => "old"},
           Map.put(req, "task_body", "text"),
@@ -220,12 +331,13 @@ defmodule AgentTalk.HubTest do
       conn =
         Plug.Test.conn(:post, "http://127.0.0.1/start", JSON.encode!(invalid))
         |> Plug.Conn.put_req_header("content-type", "application/json")
+        |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
 
-      assert Web.call(conn, catalog).status == 400
+      assert Web.call(conn, config).status == 400
     end
 
     assert Plug.Test.conn(:get, "http://invalid.test/")
-           |> Web.call(catalog)
+           |> Web.call(config)
            |> Map.fetch!(:status) == 403
 
     assert {[], []} == Store.snapshot()

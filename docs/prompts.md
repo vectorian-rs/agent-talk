@@ -61,7 +61,7 @@ These examples use the current CLI. The [MVP](mvp-spec.md) moves command selecti
 
 Install one reviewed Agent Talk revision on the workstation. Run one hub and point all clients at that checkout.
 Keep project files, checks and release policy in the owning project. For the server MVP, read [plan progress](mvp-spec.md#planned-task-api) through the API.
-Record the selection and optional approved digest there.
+For the current CLI, use a [registered project and execution profile](../README.md#register-two-example-projects). A reviewed digest is required for every `run`.
 
 Preview the exact selection before accepting a new digest:
 
