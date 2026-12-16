@@ -40,6 +40,7 @@ Bind to `127.0.0.1:4737`. Reject foreign hosts and browser origins on API reques
 Keep the API credential outside Git, command arguments, child environments and telemetry. Expose only non-sensitive summaries on the dashboard.
 
 Register each project once on the server. Map its opaque ID to a trusted directory and permitted execution profiles.
+For [planned tasks](tasks.md#runtask-contract), register project targets, stacks and tools once. Resolve one task per explicit request.
 An execution profile fixes the executable, arguments, permitted environment, harness settings, timeout and retention policy.
 A [prompt profile](prompts.md#profiles) selects instructions. Enforce tool permissions in the harness or runtime.
 Reject executable paths, arguments, environment overrides, working directories and unknown fields from clients. Bound request size before decoding.

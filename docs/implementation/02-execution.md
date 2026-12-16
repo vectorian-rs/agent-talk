@@ -13,6 +13,8 @@ The CLI submits work and exits after HTTP 202. The server owns the process and r
   Keep the CLI limited to API requests, stdin and response formatting. Remove its process monitor and reader dependencies.
 - Resolve the project and execution profile on the server. Validate the pin and bound task bytes before admission.
   Atomically persist the request ID, private request fingerprint, attempt ID, manifest and initial state before launch.
+- For planned work, follow the [RunTask contract](../tasks.md#runtask-contract). Reuse `AgentTalk.Plan.preview!/4` against approved inputs.
+  Test one isolated task. Refuse changed settings, missing evidence and absent approvals. Never dispatch another task.
 - Return the original ID for an identical request, even while busy. Reject changed content under that ID.
   Admit one active attempt. Reject unrelated excess work. Never relaunch after a lost response or restart.
 - Start a temporary supervised worker independent of the HTTP caller. Use the registered directory, executable, arguments and permitted environment.

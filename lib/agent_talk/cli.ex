@@ -110,8 +110,8 @@ defmodule AgentTalk.CLI do
        agent-talk [--pi-json] track PROJECT AGENT TASK -- COMMAND [ARG...]
        agent-talk show ATTEMPT
        agent-talk assess ATTEMPT verified|failed
-       agent-talk compose STAGE [PART...]
-       agent-talk [--pi-json] run PROJECT AGENT TASK STAGE [PART...] -- COMMAND [ARG...] < task.md
+       agent-talk compose ACTIVITY|@PROFILE [PART...]
+       agent-talk [--pi-json] run PROJECT AGENT TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
        """}
     )
   end

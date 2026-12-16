@@ -1,7 +1,7 @@
 # Evaluate a planning prompt with GEPA
 
 This proposal uses synthetic cases. The owner selects the model, approves each export and sets the call budget.
-The trial changes one prompt: `stages/plan`. Command tracking works independently.
+The trial changes one prompt: `plan/create-plan`. Command tracking works independently.
 
 ## 1. Recover the prompt
 
@@ -12,7 +12,7 @@ Read the [attempt manifest](instrumentation.md#input-identity). Each component p
   "components": [
     "base/8843e07b0273-ponytail.md",
     "base/df486f2ddaf8-standard-english.md",
-    "stages/5d91d5c4b7f1-plan.md"
+    "plan/b7cd6e8e19ad-create-plan.md"
   ]
 }
 ~~~
@@ -37,7 +37,7 @@ Run the [optimizer](https://github.com/gepa-ai/gepa/blob/a1c0d0339aaac1b547448c3
 
 | GEPA interface | Required data or action |
 |---|---|
-| `seed_candidate` | Set `stages/plan` to the verified Markdown text of that component. |
+| `seed_candidate` | Set `plan/create-plan` to the verified Markdown text of that component. |
 | `trainset`, `valset` | Separate case families before the trial. Record each case ID, task, fixture revision, expected result and rubric version. |
 | `evaluate` | Start each case with a clean fixture. Load the candidate from its verified manifest. |
 | `EvaluationBatch` | Return one approved output and numeric score per case in input order. Include one trajectory per case on request. |

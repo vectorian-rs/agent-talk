@@ -1,0 +1,10 @@
+{
+  "targets": {
+    "api": ["elixir"],
+    "web": ["astro", "typescript"],
+    "infra": ["terraform"],
+    "dev": [],
+    "prod": []
+  },
+  "tools": ["mise", "rg", "fd"]
+}
