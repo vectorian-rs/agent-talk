@@ -5,7 +5,7 @@ Start with [one activity from a plan](tasks.md). Use a profile for a reusable st
 ## Profiles
 
 Choose a profile. Add relevant roles, stacks and methods. The profile lists allowed tools. Enforce permissions in the harness or runtime.
-The [pinned catalog](../prompts/55fb8f4e4a62-config.json) selects one version of each Markdown file and defines the profiles.
+The [pinned catalog](../prompts/4ca9ec1f3083-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust

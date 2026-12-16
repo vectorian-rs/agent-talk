@@ -13,8 +13,8 @@ The CLI submits work and exits after HTTP 202. The server owns the process and r
   Keep the CLI limited to API requests, stdin and response formatting. Remove its process monitor and reader dependencies.
 - Resolve the project and execution profile on the server. Validate the pin and bound task bytes before admission.
   Atomically persist the request ID, private request fingerprint, attempt ID, manifest and initial state before launch.
-- For planned work, follow the [RunTask contract](../tasks.md#runtask-contract). Reuse `AgentTalk.Plan.preview!/4` against approved inputs.
-  Test one isolated task. Refuse changed settings, missing evidence and absent approvals. Never dispatch another task.
+- Implement the [planned-task API](../mvp-spec.md#planned-task-api) and [RunTask contract](../tasks.md#runtask-contract). Reuse `AgentTalk.Plan.preview!/4`.
+  Test explicit B1 → B2 handoff, stale bindings, missing authority and target changes with an unchanged prompt pin. Never dispatch another task.
 - Return the original ID for an identical request, even while busy. Reject changed content under that ID.
   Admit one active attempt. Reject unrelated excess work. Never relaunch after a lost response or restart.
 - Start a temporary supervised worker independent of the HTTP caller. Use the registered directory, executable, arguments and permitted environment.
@@ -27,4 +27,4 @@ The CLI submits work and exits after HTTP 202. The server owns the process and r
 Block a synthetic child until the submitting CLI exits. Check one launch in the registered directory and retrieve exit 7 separately.
 Race duplicate and conflicting requests. Disconnect after admission. Check capacity, stale pins, exact stdin and refusal of client completion.
 Replace obsolete CLI launch tests with equivalent server tests. Measure submission latency separately from child execution.
-Complete R1.S2. Record partial R1.S1 and R2.S1 coverage. Leave full Pi lifecycle and output retrieval to steps 3 and 5.
+Complete R1.S2 and R1.S3. Record partial R1.S1 and R2.S1 coverage. Leave full Pi lifecycle and output retrieval to steps 3 and 5.

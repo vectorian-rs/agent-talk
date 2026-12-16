@@ -27,13 +27,38 @@ defmodule AgentTalk.PlanTest do
 
     assert %{
              "stage" => "build",
+             "depends_on" => ["B1"],
              "parts" => ["build/code-review", "stacks/astro", "stacks/typescript"]
            } = JSON.decode!(out)
 
     refute out =~ "sanitized"
+    refute out =~ "Three spaces show an error"
 
     assert_raise ArgumentError, ~r/duplicate key/, fn ->
       Prompts.decode_unique!(~s([{"id":"B1","id":"B2"}]))
+    end
+  end
+
+  test "dependencies name earlier tasks in declaration order without loading their contents",
+       ctx do
+    [first, review, logs] = ctx.tasks
+    assert preview(ctx, ctx.tasks).depends_on == []
+    deps = ["B2", "B1"]
+    dependent = Map.put(logs, "depends_on", deps)
+    selected = preview(ctx, [first, review, dependent], "D1")
+    assert selected.depends_on == deps
+    assert selected.prompt == preview(ctx, ctx.tasks, "D1").prompt
+    refute selected.task =~ "Ada"
+    refute Map.has_key?(Prompts.manifest(selected), "depends_on")
+  end
+
+  test "reject invalid dependencies even on an unselected task", ctx do
+    [first, review, logs] = ctx.tasks
+
+    for deps <- [nil, "B1", [1], ["missing"], ["B1", "B1"], ["B2"], ["D1"]] do
+      assert_raise ArgumentError, ~r/dependencies at task 2/, fn ->
+        preview(ctx, [first, Map.put(review, "depends_on", deps), logs])
+      end
     end
   end
 

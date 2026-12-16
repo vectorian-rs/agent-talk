@@ -11,6 +11,7 @@
   {
     "id": "B2",
     "activity": "build/code-review",
+    "depends_on": ["B1"],
     "target": "web",
     "input": "Review the B1 diff against demo-v1. Limit review to name validation and tests.",
     "result": "Report defects or missing evidence for blank and valid names.",

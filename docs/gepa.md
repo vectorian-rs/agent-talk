@@ -12,7 +12,7 @@ Read the [attempt manifest](instrumentation.md#input-identity). Each component p
   "components": [
     "base/8843e07b0273-ponytail.md",
     "base/df486f2ddaf8-standard-english.md",
-    "plan/b7cd6e8e19ad-create-plan.md"
+    "plan/5dd6a45c4460-create-plan.md"
   ]
 }
 ~~~

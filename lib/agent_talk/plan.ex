@@ -2,7 +2,7 @@ defmodule AgentTalk.Plan do
   @moduledoc "Validate a project plan and preview one isolated task. No execution or approval."
   alias AgentTalk.Prompts
 
-  @fields ~w(id activity target input result check tools methods)
+  @fields ~w(id activity target input result check tools methods depends_on)
 
   def preview!(catalog, project, tasks, id) do
     validate_project!(catalog, project)
@@ -15,12 +15,18 @@ defmodule AgentTalk.Plan do
         unless is_map(task) and label?(task["id"]) and not Map.has_key?(seen, task["id"]),
           do: raise(ArgumentError, "missing, invalid or repeated ID at task #{index}")
 
-        Map.put(seen, task["id"], {task, selection!(catalog, project, task, index)})
+        deps = Map.get(task, "depends_on", [])
+
+        unless is_list(deps) and Enum.uniq(deps) == deps and
+                 Enum.all?(deps, &Map.has_key?(seen, &1)),
+               do: raise(ArgumentError, "invalid dependencies at task #{index}")
+
+        Map.put(seen, task["id"], {task, deps, selection!(catalog, project, task, index)})
       end)
 
-    {task, selection} = indexed[id] || raise ArgumentError, "unknown task ID"
+    {task, deps, selection} = indexed[id] || raise ArgumentError, "unknown task ID"
     {:ok, pack} = Prompts.compose(catalog, selection)
-    Map.put(pack, :task, render(task))
+    Map.merge(pack, %{task: render(task), depends_on: deps})
   end
 
   def validate_project!(catalog, %{"targets" => targets, "tools" => tools} = project)

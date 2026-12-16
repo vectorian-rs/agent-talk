@@ -35,5 +35,5 @@ Expected main revision: <full commit SHA>.
 ## Completion
 
 The owner starts each next session after reviewing and merging the previous change. Use a fresh session for any retry.
-Require all [six scenarios](mvp-spec.md#acceptance-scenarios) and [release gates](mvp-verification.md#release-gates) before releasing the MVP.
+Require all [seven scenarios](mvp-spec.md#acceptance-scenarios) and [release gates](mvp-verification.md#release-gates) before releasing the MVP.
 Keep live trials separate. Obtain explicit provider, model and budget approval first.
