@@ -5,7 +5,7 @@ It records execution results separately from your assessment of the work.
 
 **MVP status: incomplete.** The current CLI runs commands. The target server owns execution, instrumentation and evidence.
 
-[Architecture and requirements](docs/mvp-spec.md) · [Code review and implementation plan](docs/mvp-verification.md) · [Open PR](https://github.com/vectorian-rs/agent-talk/pull/27)
+[Architecture and requirements](docs/mvp-spec.md) · [Five implementation prompts](docs/implementation-plan.md) · [Verification](docs/mvp-verification.md)
 
 ## How the MVP will work
 
@@ -80,7 +80,7 @@ Use `failed` for a demonstrated failure. Leave missing evidence unassessed. Each
 
 | Goal | Guide |
 |---|---|
-| Build and verify the server MVP | [Specification](docs/mvp-spec.md) and [implementation review](docs/mvp-verification.md) |
+| Build and verify the server MVP | [Implementation plan](docs/implementation-plan.md) and [release gates](docs/mvp-verification.md#release-gates) |
 | Select, publish or replay prompt files | [Shared prompts](docs/prompts.md) |
 | Run Pi with an approved model and budget | [Manual trial](docs/manual-trial.md) |
 | Understand event accounting and private fingerprints | [Instrumentation](docs/instrumentation.md) |

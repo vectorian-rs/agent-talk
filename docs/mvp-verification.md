@@ -1,6 +1,6 @@
 # MVP implementation review
 
-**Blocked.** The [reviewed revision](https://github.com/vectorian-rs/agent-talk/commit/ccf1947e53b3416186a4f18cebd691d5fef43439) implements client execution.
+**Server MVP incomplete.** The [reviewed revision](https://github.com/vectorian-rs/agent-talk/commit/ccf1947e53b3416186a4f18cebd691d5fef43439) implements client execution.
 No [MVP scenario](mvp-spec.md#acceptance-scenarios) passes end to end. Partial means an existing test covers only part of the scenario.
 
 ## Findings
@@ -40,15 +40,8 @@ Additional checks used [Plug.Test](../test/hub_test.exs) and an isolated in-memo
 
 ## Implementation order
 
-| Order | Change | Evidence required before proceeding |
-|---|---|---|
-| 1 | Register projects and execution profiles. Authenticate the API. Check pins, request IDs and capacity. | R1.S2: prove refused requests leave history and launch counts unchanged. |
-| 2 | Start temporary supervised workers. Replace CLI execution and remove client completion. | R2.S1: release a blocked command after CLI exit. Test group cleanup, restart and conflicting submissions. |
-| 3 | Move the reader to workers. Capture stderr separately. Add bounded OpenTelemetry export. | R2.S2: inspect a local OTLP collector and inject storage, stream and exporter failures. |
-| 4 | Persist approved evidence. Add retrieval, evaluation and dashboard coverage. | R1.S1, R3.S1 and R3.S2: retrieve the answer and replay retained fixtures offline. Verify privacy, deletion, score and dataset split. |
-
-Use synthetic commands and Pi fixtures first. Enable private retention only after access and expiry checks pass.
-Replace client execution tests with server boundary tests. Keep prompt, accounting and privacy regression coverage.
+Use the [five implementation prompts](implementation-plan.md) after the baseline merges. Check each change against its assigned scenarios.
+The following gates apply to the server MVP. Keep any unverified gate open across sessions.
 
 ## Release gates
 
@@ -62,4 +55,4 @@ Replace client execution tests with server boundary tests. Keep prompt, accounti
 - Compare generated prompt selections and SHA-256 digests with independent fixtures.
 - Check private markers in logs, HTML, SQLite, artifacts and captured OTLP payloads against the retention policy.
 - Get approval for one live Pi trial, its provider, model and budget. Verify the result independently.
-- Record the final revision, scenario tests, measurements and unresolved failures. Review the public diff and obtain owner approval before merge.
+- Record the final revision, scenario tests, measurements and unresolved failures. Review each public diff. Obtain owner approval before each merge.

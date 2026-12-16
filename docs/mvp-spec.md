@@ -1,6 +1,7 @@
 # Agent Talk MVP specification
 
-**Target for [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27).** See the [implementation review](mvp-verification.md) for current behavior.
+This specification defines the server MVP. [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27) supplies the client baseline and [implementation plan](implementation-plan.md).
+See the [implementation review](mvp-verification.md) for current behavior.
 
 One operator submits one task from any project, closes the CLI and checks the result later.
 The server launches each accepted task at most once. The operator can compare attempts and recover approved evaluation evidence without Honeycomb.
@@ -135,5 +136,5 @@ Exclude incomplete cases from export. Keep validation and test cases out of refl
 
 ## Scope and release
 
-Follow the [implementation order and verification gates](mvp-verification.md#implementation-order). Require all six scenarios and owner review before merge.
+Follow the [implementation plan](implementation-plan.md). Require all six scenarios, [release gates](mvp-verification.md#release-gates) and owner review before releasing the server MVP.
 Defer automated GEPA, Parquet, LiveView, additional harness adapters and distributed scheduling. Never automate approval, deployment or candidate promotion.
