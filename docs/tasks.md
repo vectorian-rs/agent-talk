@@ -51,7 +51,11 @@ Dependencies specify inputs, not scheduling. Never infer them from prose, list p
 
 ## RunTask contract
 
-The [planned-task API](mvp-spec.md#planned-task-api) will own execution. Only local preview works today. Keep two human checks:
+The [planned-task API](mvp-spec.md#planned-task-api) will own execution. Only local preview works today.
+The planned CLI infers the project from [`agent-talk.toml` at the Git worktree root](mvp-spec.md#project-discovery).
+For example, `agent-talk preview form-fix B1` selects task B1 in plan `form-fix` from any subdirectory. The file identifies the project, not its permissions.
+
+Keep two human checks:
 
 1. Before Build, the owner approves the specification, plan, project settings and prompt versions at exact revisions.
 2. Before merge, the owner approves the exact candidate revision after reviewing the evidence. Record release authority by artifact and target.
