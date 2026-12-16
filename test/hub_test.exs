@@ -134,6 +134,9 @@ defmodule AgentTalk.HubTest do
 
     stream = [
       %{type: "session", cwd: "private"},
+      %{type: "agent_start"},
+      %{type: "turn_start"},
+      %{type: "message_end", message: msg},
       %{type: "message_end", message: msg},
       %{type: "agent_settled"}
     ]
@@ -153,7 +156,7 @@ defmodule AgentTalk.HubTest do
 
     assert %{
              "exit" => 7,
-             "pi" => %{"input" => 42, "complete" => true},
+             "pi" => %{"input" => 42, "messages" => 1, "complete" => true},
              "model_input" => "unknown",
              "manifest" =>
                %{"profile" => "plan", "config" => name, "components" => [_, _, stage]} = manifest

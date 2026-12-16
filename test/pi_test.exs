@@ -46,6 +46,29 @@ defmodule AgentTalk.PiTest do
     refute Pi.valid?(Map.put(metrics, "model", "/private/path"))
   end
 
+  test "count one assistant completion once and retain identical answers on later turns" do
+    msg = %{role: "assistant", usage: %{input: 3, cost: %{total: 0.1}}}
+    done = %{type: "message_end", message: msg}
+    turn = %{type: "turn_start"}
+    {metrics, _} = replay([done, done, turn, done, done])
+    assert %{"complete" => true, "input" => 6, "messages" => 2, "cost" => 0.2} = metrics
+  end
+
+  test "a settled empty retry keeps earlier usage but has no answer" do
+    msg = %{role: "assistant", content: [%{type: "text", text: "old"}], usage: %{input: 3}}
+    done = %{type: "message_end", message: msg}
+    retry = %{type: "agent_start"}
+    assert {m, ""} = replay([done, retry])
+    assert %{"complete" => false, "messages" => 1, "input" => 3} = m
+    assert {%{"complete" => true, "messages" => 2}, "old"} = replay([done, retry, done])
+  end
+
+  defp replay(events) do
+    ([%{type: "agent_start"} | events] ++ [%{type: "agent_settled"}])
+    |> Enum.map(&(JSON.encode!(&1) <> "\n"))
+    |> Pi.read()
+  end
+
   test "skip oversized and malformed records, recover and flag truncated streams" do
     big = Stream.duplicate(:binary.copy("x", 16384), 6400)
 

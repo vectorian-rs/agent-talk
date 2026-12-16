@@ -2,7 +2,7 @@
 
 Use JSONL on stdout for agent metrics. Plain command tracking requires no event stream.
 Add `--pi-json` before `track` or `run` for Pi. Use Pi's `--mode json` and keep stderr separate.
-The Bun client sends Pi stdout to one local Elixir reader. The reader processes 16 KiB chunks.
+The Elixir CLI reads Pi stdout directly in chunks of up to 16 KiB.
 It skips records larger than 1 MiB through the next LF. At EOF it returns one summary and the last assistant text.
 The client prints the text locally.
 The hub receives that summary with the exit status. Missing completion leaves no Pi summary. Check effects before retrying.
@@ -14,11 +14,13 @@ Plain tracking has no prompt manifest beyond its stage and digest marker. Older 
 The reader sums main assistant usage at message end. It ignores tool-internal usage, deltas and repeated turn summaries.
 The harness supplies the cost estimate. Missing costs remain null. Use only non-sensitive provider and model identifiers.
 The reader counts tool starts and reported failures. The summary excludes command names and arguments.
-A settled stream with assistant messages and no discarded records sets `complete`. Check task success and token coverage separately.
+The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded.
+Check task success and token coverage separately.
 Use one reader at a time. The client has no global concurrency limit. The owner controls retries.
 
-Known limits: the reader counts duplicate assistant `message_end` events twice.
-It can report a settled retry as complete when only an earlier attempt produced an answer.
+The reader keeps one fingerprint of the last assistant message. It ignores identical repeated completions within that turn.
+An agent, turn or assistant message start clears the fingerprint and the answer. Earlier usage remains in the totals.
+Identical replies in distinct turns count separately. The reader cannot identify replayed turns without stable event IDs.
 
 ## Reader measurement
 

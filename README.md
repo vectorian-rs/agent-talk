@@ -1,18 +1,19 @@
 # Agent Talk
 
 Agent Talk records local commands in SQLite. One dashboard shows attempts across projects.
-The TypeScript client runs on Bun. The Elixir hub serves the dashboard and resolves Markdown prompts.
+One Elixir project contains the CLI, HTTP API and dashboard.
+The CLI runs commands in the caller's directory. The hub resolves Markdown prompts and stores results.
 
 ## Start the hub
 
-Use Elixir 1.18 or later, OTP 27 or later and Bun 1.4.5 on a trusted workstation.
-Install a C compiler and build tools if Exqlite cannot download its native library.
+Use a trusted Unix workstation with Elixir 1.19 or later and OTP 28.4 or later.
+Install a C compiler and Make for Exile. Install a C++ compiler if erlexec cannot download its native monitor.
+Use a regular user account. Keep the compiled checkout in place.
 The examples use `jq` to select JSON fields.
 
 ~~~sh
 mix deps.get
 mix test --warnings-as-errors
-bun test
 mix run --no-halt
 ~~~
 
@@ -34,6 +35,12 @@ Use 1–40 ASCII letters, digits, underscores or hyphens for each label. Reuse t
 Use `track PROJECT AGENT TASK -- COMMAND [ARG...]` to measure a command.
 The client starts the executable directly. It preserves the working directory, arguments, streams and exit status.
 The command inherits local permissions. Choose a trusted executable. Keep task text on stdin.
+
+Each invocation starts an Elixir VM. Plain tracking inherits the terminal streams.
+Exile supplies pipes for `run` and `--pi-json`. The CLI writes stdin while it reads stdout.
+The erlexec monitor stops the registered command group if the CLI exits. Registration follows launch.
+Check for surviving processes after interruption, especially during startup. Detached processes can leave the group.
+Use foreground commands. Check the result before you retry.
 
 ## Compose a prompt
 

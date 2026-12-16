@@ -1,6 +1,6 @@
 # Run one prompt by hand
 
-Use synthetic data. The TypeScript client requires Bun. The terminal examples use Bash and jq.
+Use synthetic data. Check the [Elixir prerequisites](../README.md#start-the-hub). The terminal examples use Bash and jq.
 Only step 3 calls a model provider. Obtain approval for the provider, model and budget before that step.
 
 ## 1. Start the hub

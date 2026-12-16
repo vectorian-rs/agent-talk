@@ -5,13 +5,6 @@ defmodule AgentTalk.Pi do
   @counts ~w(messages tools errors discarded)
   @identity ~w(provider model)
 
-  def run do
-    :ok = :io.setopts(:standard_io, encoding: :latin1)
-    {metrics, answer} = read(IO.binstream(:stdio, 16_384))
-    if not metrics["complete"], do: IO.puts(:stderr, "Incomplete Pi instrumentation")
-    IO.binwrite(JSON.encode!(%{metrics: metrics, answer: answer}))
-  end
-
   def read(chunks) do
     totals =
       Map.new(@tokens ++ @counts, &{&1, 0})
@@ -19,7 +12,8 @@ defmodule AgentTalk.Pi do
 
     {tail, {metrics, answer}} = Enum.reduce(chunks, {"", {totals, ""}}, &consume/2)
     {metrics, answer} = if tail == "", do: {metrics, answer}, else: discard({metrics, answer})
-    complete = metrics["complete"] and metrics["discarded"] == 0 and metrics["messages"] > 0
+    {last, metrics} = Map.pop(metrics, :last)
+    complete = metrics["complete"] and metrics["discarded"] == 0 and not is_nil(last)
 
     metrics =
       if metrics["messages"] == 0,
@@ -53,13 +47,32 @@ defmodule AgentTalk.Pi do
   defp increment(m, key), do: Map.update!(m, key, &(&1 + 1))
 
   defp event(%{"type" => "agent_settled"}, {m, a}), do: {Map.put(m, "complete", true), a}
-  defp event(%{"type" => "agent_start"}, {m, _}), do: {Map.put(m, "complete", false), ""}
+
+  defp event(%{"type" => type}, state) when type in ["agent_start", "turn_start"],
+    do: start_turn(state)
+
+  defp event(%{"type" => "message_start", "message" => %{"role" => "assistant"}}, state),
+    do: start_turn(state)
+
   defp event(%{"type" => "tool_execution_start"}, {m, a}), do: {increment(m, "tools"), a}
 
   defp event(%{"type" => "tool_execution_end", "isError" => true}, {m, a}),
     do: {increment(m, "errors"), a}
 
-  defp event(%{"type" => "message_end", "message" => %{"role" => "assistant"} = msg}, {m, _}) do
+  defp event(
+         %{"type" => "message_end", "message" => %{"role" => "assistant"} = msg},
+         {m, _} = state
+       ) do
+    # Keep one fingerprint per turn. Identical replies on later turns count separately.
+    key = :crypto.hash(:sha256, :erlang.term_to_binary(msg, [:deterministic]))
+    if m[:last] == key, do: state, else: assistant(msg, Map.put(m, :last, key))
+  end
+
+  defp event(_, state), do: state
+
+  defp start_turn({m, _}), do: {Map.delete(%{m | "complete" => false}, :last), ""}
+
+  defp assistant(msg, m) do
     usage =
       case msg["usage"] do
         u when is_map(u) -> u
@@ -87,10 +100,8 @@ defmodule AgentTalk.Pi do
           ""
       end
 
-    {increment(m, "messages"), answer}
+    {increment(%{m | "complete" => false}, "messages"), answer}
   end
-
-  defp event(_, state), do: state
 
   defp add(total, value, integer)
        when is_number(total) and is_number(value) and value >= 0 and value <= 1.0e15 and
