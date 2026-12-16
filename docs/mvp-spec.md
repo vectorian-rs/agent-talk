@@ -52,8 +52,8 @@ Reject executable paths, arguments, environment overrides, working directories a
 | `compose` | `POST /compose` | Prompt selection → ordered files, policy, rendered prompt and SHA-256 digest. Create no attempt. |
 | `track` | `POST /start` | Project, task ID, execution profile and request ID → attempt ID. Require no prompt, Pi or provider. |
 | `run` | `POST /start` | Same identifiers, prompt selection, reviewed digest and nonblank UTF-8 task → attempt ID. |
-| `preview` | `POST /tasks/preview` | Registered project, plan and task IDs → one resolved task and review pins. Create no attempt. |
-| `run-task` | `POST /tasks/run` | Same IDs, reviewed pins and request ID → attempt ID. Never dispatch other tasks. |
+| `preview` | `POST /tasks/preview` | Inferred project and checkout, plan and task IDs → one resolved task and review pins. Create no attempt. |
+| `run-task` | `POST /tasks/run` | Same selection, reviewed pins and request ID → attempt ID. Never dispatch other tasks. |
 | `show` | `GET /attempts/{id}` | Attempt ID → state, execution details, assessment and available output or its absence reason. |
 | `cancel` | `POST /cancel` | Attempt ID → cancellation status. Stop only that attempt's process group. |
 | `assess` | `POST /assess` | Finished attempt ID, decision, evidence reference and optional evaluation record → one immutable assessment. |
@@ -73,8 +73,22 @@ The server records usage and exit status. With answer retention enabled, `show` 
 These are future authenticated server operations, not the local `mix plan.preview` command.
 Register immutable plan versions and permitted execution profiles per project. Keep approvals and input bindings in owner-controlled records outside agent write access.
 
-1. `agent-talk preview PROJECT PLAN TASK` sends only `project_id`, `plan_id` and `task_id`. Resolve the [selected task](tasks.md#runtask-contract) and its explicit dependencies on the server. Return the selected task, target, resolved input references, prompt and manifest, execution profile, effective permissions and the two pins below. Preview neither grants authority nor starts work.
-2. `agent-talk run-task PROJECT PLAN TASK --prompt-pin DIGEST --task-pin PIN --request-id ID` sends those same IDs plus `prompt_pin`, `task_pin` and `request_id`. Reject client-supplied task text, selections, paths, input bindings and approvals. Apply the same deduplication, capacity, stdin and HTTP 202 rules as `run`. Return the original attempt ID on identical retries without re-executing.
+#### Project discovery
+
+Run either command anywhere inside the project's Git worktree. There is no project argument.
+On each invocation, locate the current worktree root (`git rev-parse --show-toplevel`) and read only its `agent-talk.toml`:
+
+~~~toml
+project_id = "p1"
+~~~
+
+Require one opaque registered ID. Reject a missing, symlinked or malformed file and unknown fields. Never search outside the worktree or fall back to another project.
+The CLI sends `project_id` and `root_digest` (SHA-256 of the canonical absolute root path bytes, without a trailing newline). The server compares the digest with the registered directory for that ID before returning a preview or admitting a run. This catches a copied file or a different checkout; it does not authorize execution. Use only the server's registered directory, credentials and execution policy.
+
+#### Requests
+
+1. `agent-talk preview PLAN TASK` sends the inferred project fields plus `plan_id` and `task_id`. Resolve the [selected task](tasks.md#runtask-contract) and its explicit dependencies on the server. Return the selected task, target, resolved input references, prompt and manifest, execution profile, effective permissions and the two pins below. Preview neither grants authority nor starts work.
+2. `agent-talk run-task PLAN TASK --prompt-pin DIGEST --task-pin PIN --request-id ID` sends the same selection plus `prompt_pin`, `task_pin` and `request_id`. Reject client-supplied task text, selections, paths, input bindings and approvals. Apply the same deduplication, capacity, stdin and HTTP 202 rules as `run`. Return the original attempt ID on identical retries without re-executing.
 3. For a new request, resolve again, compare both pins and verify authority before admission. On mismatch, missing evidence or absent authority, create no attempt and launch nothing. Launch only the checked snapshot, with the selected task and resolved references, never the rest of the plan. Restrict planned-only execution profiles to this route; standalone `run` and `track` cannot bypass approval.
 
 | Identity | What it binds |
@@ -149,7 +163,7 @@ Exclude incomplete cases from export. Keep validation and test cases out of refl
 |---|---|---|
 | R1.S1 | Preview, submit a pinned Pi fixture and close the CLI while the child waits. | Preview creates no attempt. Another CLI reads the same ID and final answer after release under approved retention. |
 | R1.S2 | Try invalid credentials, unknown profiles, command overrides, stale pins, duplicates and concurrent submissions. | Refusals launch nothing. Identical request IDs return one attempt. Conflicting requests and excess work fail. |
-| R1.S3 | Preview and run B1 from a reviewed plan. Request B2 separately with B1 as input. Change settings, pins, target or bound attempt; omit evidence or approval. | Launch only B1 until B2 is explicitly requested with valid bindings. Reject every invalid submission without creating an attempt, including a target change with the same prompt pin. |
+| R1.S3 | Preview B1 from the repo root and run it from a subdirectory. Try a missing or mismatched `agent-talk.toml`. Request B2 separately with B1 as input. Change settings, pins, target or bound attempt; omit evidence or approval. | Resolve the same registered project from both directories. Launch only B1 until B2 is explicitly requested with valid bindings. Reject every invalid submission without creating an attempt, including a target change with the same prompt pin. |
 | R2.S1 | Run a plain command without Pi. Cancel another, trigger a timeout and restart during execution. | Preserve exit 7. Stop each affected group. Record each terminal state once. Launch no replacements. |
 | R2.S2 | Stream split, duplicate, malformed and oversized Pi records alongside stderr. Slow storage and disconnect Honeycomb. | Bound memory, drain both streams, preserve exit, flag loss and verify exported fields against a local collector. |
 | R3.S1 | Run two projects, restart, replay one manifest and race two assessments. | Preserve history, match exact bytes, reject altered files and accept one decision. Show correct totals and newest 100. |

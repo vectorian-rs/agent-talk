@@ -10,7 +10,7 @@ The CLI submits work and exits after HTTP 202. The server owns the process and r
 ## Change
 
 - Implement the [proposed interface](../mvp-spec.md#proposed-interface) for submission and lookup. Remove client execution, arbitrary command arguments and public completion.
-  Keep the CLI limited to API requests, stdin and response formatting. Remove its process monitor and reader dependencies.
+  Keep the CLI limited to [project discovery](../mvp-spec.md#project-discovery), API requests, stdin and response formatting. Remove its process monitor and reader dependencies.
 - Resolve the project and execution profile on the server. Validate the pin and bound task bytes before admission.
   Atomically persist the request ID, private request fingerprint, attempt ID, manifest and initial state before launch.
 - Implement the [planned-task API](../mvp-spec.md#planned-task-api) and [RunTask contract](../tasks.md#runtask-contract). Reuse `AgentTalk.Plan.preview!/4`.
@@ -25,6 +25,7 @@ The CLI submits work and exits after HTTP 202. The server owns the process and r
 ## Verify
 
 Block a synthetic child until the submitting CLI exits. Check one launch in the registered directory and retrieve exit 7 separately.
+Exercise `preview` and `run-task` without a project argument from the root and a subdirectory. Reject missing or invalid root files, copied IDs in another checkout and attempts to inherit a parent repository's configuration. Verify no launch or attempt on refusal.
 Race duplicate and conflicting requests. Disconnect after admission. Check capacity, stale pins, exact stdin and refusal of client completion.
 Replace obsolete CLI launch tests with equivalent server tests. Measure submission latency separately from child execution.
 Complete R1.S2 and R1.S3. Record partial R1.S1 and R2.S1 coverage. Leave full Pi lifecycle and output retrieval to steps 3 and 5.
