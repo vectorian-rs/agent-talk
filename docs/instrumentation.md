@@ -1,0 +1,86 @@
+# JSONL instrumentation
+
+The current CLI owns this reader. The [MVP specification](mvp-spec.md) assigns it to a supervised server worker.
+
+Use JSONL on stdout for agent metrics. Plain command tracking requires no event stream.
+Add `--pi-json` before `track` or `run` for Pi. Use Pi's `--mode json` and keep stderr separate.
+The Elixir CLI reads Pi stdout directly in chunks of up to 16 KiB.
+It skips records larger than 1 MiB through the next LF. At EOF it returns one summary and the last assistant text.
+The client prints the text locally.
+The hub receives that summary with the exit status. Missing completion leaves no Pi summary. Check effects before retrying.
+
+Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
+A composed attempt records the configuration filename, full SHA-256, renderer ID, ordered prompt paths and composition digest.
+It also records the stage, profile and tool list.
+Plain tracking has no prompt manifest beyond its stage and digest marker. Older attempts without details have no replay evidence.
+The reader sums main assistant usage at message end. It ignores tool-internal usage, deltas and repeated turn summaries.
+The harness supplies the cost estimate. Missing costs remain null. Use only non-sensitive provider and model identifiers.
+The reader counts tool starts and reported failures. The summary excludes command names and arguments.
+The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded.
+Check task success and token coverage separately.
+Use one reader at a time. The client has no global concurrency limit. The owner controls retries.
+
+The reader keeps one fingerprint of the last assistant message. It ignores identical repeated completions within that turn.
+An agent, turn or assistant message start clears the fingerprint and the answer. Earlier usage remains in the totals.
+Identical replies in distinct turns count separately. The reader cannot identify replayed turns without stable event IDs.
+
+## Reader measurement
+
+A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate Elixir VMs with two schedulers.
+Sampling every 2 MiB gave peak sampled VM totals of 56,506,892 bytes for 100 MiB and 56,413,780 bytes for 10 GiB.
+These results cover only the reducer. Measure the pipe, concurrent readers and storage delays before setting production limits.
+
+## Target requirements and remaining checks
+
+1. Read harness events locally. For Pi, use `pi -p --mode json`. Keep stderr separate.
+   Use the same reviewed prompt, task, model and permissions as the [manual trial](manual-trial.md).
+   Treat the session header as metadata. Count usage once per completed assistant message. Exclude deltas and repeated turn summaries.
+   Record attempt ID, harness, provider, model, selected settings, prompt digest, timing, tool counts and error categories.
+   Separate input, output, cache reads and cache writes. Record reported cost and currency only when known. Use null for missing values.
+   Keep stream completeness, child exit and human assessment independent. Apply the project retention policy to the answer.
+   Send only allowlisted metrics to Honeycomb. Exclude task text, reasoning, credentials, arguments, paths, tool payloads and answer text.
+   Raw streams can contain private content. Discard each raw record after processing.
+2. Bound Elixir memory independently of stream length. Start with 16 KiB reads and a 1 MiB record limit before decoding.
+   Read on demand from a local pipe. Split bytes on LF, remove optional CR and decode only complete JSON objects.
+   Enforce the limit across chunks. Discard oversized records through the next LF without retaining their remaining bytes.
+   Keep full streams out of memory. Avoid `System.cmd/3`, unbounded line reads, event lists and per-event queues.
+   Extract bounded scalar fields immediately. Copy retained strings out of large binaries. Keep fixed counters per active attempt.
+   Limit simultaneous readers. Use synchronous writes or bounded batches with backpressure. Bound write time and retry counts.
+   On storage failure, keep draining stdout, flag incomplete metrics and preserve the child exit status. Never rerun the command.
+3. Prove the bounds before enabling collection. Use synthetic JSONL, a slow sink and an isolated Elixir VM.
+   Record peak VM memory, binary memory, reader and writer mailbox lengths, throughput and discarded records.
+   Set the concurrency cap and memory budget before testing. Reject growth proportional to total bytes or elapsed time.
+
+## Input identity
+
+The [manifest](prompts.md#replay-a-composition) identifies the public composition. The `markdown-v1` renderer joins files with one LF.
+It appends the policy for a selected profile. Assign a new renderer ID to each change in byte format.
+`show` reports `model_input: "unknown"`. The harness controls the final request.
+
+The following proposal adds private fingerprints:
+
+- Record public prompt paths in order, for example `base/8843e07b0273-ponytail.md`. Verify each against its full SHA-256 in the pinned catalog.
+- Include each effective `AGENTS.md` in load order, including nested instructions. Hash the bytes when the harness loads them.
+  Record whether context loading was disabled, observed or unknown. Never infer inclusion from a file's presence.
+- Keep the existing composition digest for pinning. Separately fingerprint exact stdin bytes, including task delimiters, newlines and task text.
+  Use project-keyed HMAC-SHA-256 for private inputs, including project instructions, task text and combined private payloads. Keep keys local.
+- If the harness exposes the final model request, fingerprint each request at dispatch, including system instructions, messages and tool definitions.
+  Associate each fingerprint with its turn and retry. Record the harness version and model. Exclude credentials and transport headers.
+  Otherwise mark model input unknown.
+- Store only fingerprints by default. Keep approved artifacts separately under the [MVP retention rules](mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa).
+
+Check that reordering prompts changes the composition digest but preserves individual hashes. Change only the task and check only downstream fingerprints change.
+Change a loaded instruction and check its fingerprint changes. Disable discovery and confirm no automatic instruction appears in the manifest.
+
+See [GEPA traceability](gepa.md) for local content resolution, evaluation and feedback. A fingerprint alone cannot recover prompt text.
+
+## Acceptance checks
+
+| Scenario | Required result |
+|---|---|
+| Framing | Split UTF-8 and CRLF across reads. Parse multiple records per chunk. Preserve Unicode separators inside strings. |
+| Accounting | Replay two turns with deltas, tool calls and repeated summaries. Match exact totals. Leave absent cost unknown. |
+| Invalid input | Feed malformed JSON, unknown events and a partial final record. Ignore unrelated event types. Count malformed records and flag data loss without logging payloads. |
+| Oversize | Send 100 MiB without LF, then LF and a valid record. Retain at most the configured record buffer and resume parsing. |
+| Sustained load | Compare 100 MiB and 10 GiB streams at the concurrency cap. Throttle writes. Confirm bounded memory and queues. |
+| Failure and privacy | Disconnect storage and exit nonzero. Preserve status, warn once and check logs, SQLite and HTML for synthetic secrets. |
