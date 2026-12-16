@@ -43,6 +43,8 @@ Pin the reviewed composition digest for execution. The same profile name can ref
 
 ## Use one checkout across projects
 
+These examples use the current CLI. The [MVP](mvp-spec.md) moves command selection and execution to the server.
+
 Install one reviewed Agent Talk revision on the workstation. Run one hub and point all clients at that checkout.
 Keep project files, tasks, grants, checks and release policy in the owning project.
 Record the selection and optional approved digest there.

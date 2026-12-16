@@ -28,8 +28,8 @@ Keep the effective `AGENTS.md` instructions fixed. Supply them explicitly if pro
 Otherwise, record the instructions that the harness loads. Exclude cases with unknown required inputs.
 
 Obtain permission before saving private inputs. Use project keys and HMAC-SHA-256 for private identifiers.
-Restrict access to snapshots. Keep private references, cases, outputs and feedback in the project.
-Send only approved identifiers and metrics to the hub.
+Follow the [MVP retention rules](mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) for approved local cases, outputs and feedback.
+Exclude private content from telemetry.
 
 ## 2. Configure the evaluator
 
@@ -68,4 +68,4 @@ Feedback: “The form accepts three spaces. Add a check for whitespace-only name
 - Publish identical files concurrently. Check the resulting file. Reject paths outside the catalog and conflicting digests.
 - Reproduce the baseline bytes. Change one component. Check its parent reference and all fixed fingerprints.
 - Interleave retries and failures. Check case IDs, scores, feedback and missing evidence.
-- Check that reflection excludes validation and test cases. Search exports and hub storage for synthetic private markers.
+- Check that reflection excludes validation and test cases. Check exports and local storage against the approved retention policy.

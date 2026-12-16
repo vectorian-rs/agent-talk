@@ -1,24 +1,37 @@
 # Agent Talk
 
-Agent Talk records local commands in SQLite. One dashboard shows attempts across projects.
-One Elixir project contains the CLI, HTTP API and dashboard.
-The CLI runs commands in the caller's directory. The hub resolves Markdown prompts and stores results.
+Agent Talk compares local task attempts across projects, agents and prompt versions.
+It records execution results separately from your assessment of the work.
+
+**MVP status: incomplete.** The current CLI runs commands. The target server owns execution, instrumentation and evidence.
+
+[Architecture and requirements](docs/mvp-spec.md) · [Code review and implementation plan](docs/mvp-verification.md) · [Open PR](https://github.com/vectorian-rs/agent-talk/pull/27)
+
+## How the MVP will work
+
+1. Register a project directory and allowed commands on one local server.
+2. Submit a command by profile. For Pi, preview the prompt and submit its digest with the task.
+3. Close the CLI after it prints the attempt ID. The server runs the task independently.
+4. Inspect the result by ID. Check the evidence and record your assessment.
+
+The dashboard compares attempts. SQLite keeps local history and approved evidence for future prompt evaluation.
+Honeycomb receives operational telemetry through OpenTelemetry. Private inputs and outputs stay outside telemetry.
 
 ## Start the hub
 
-Use a trusted Unix workstation with Elixir 1.19 or later and OTP 28.4 or later.
-Install a C compiler and Make for Exile. Install a C++ compiler if erlexec cannot download its native monitor.
-Use a regular user account. Keep the compiled checkout in place.
-The examples use `jq` to select JSON fields.
+These instructions use the **current CLI**. It starts commands in your directory and waits for them to exit.
+Use a trusted Unix workstation and regular user account. The current loopback API has no authentication.
+Install Elixir 1.19+, OTP 28.4+, Make and a C compiler. Install a C++ compiler if erlexec cannot download its monitor.
+
+In the Agent Talk checkout, start the hub:
 
 ~~~sh
 mix deps.get
-mix test --warnings-as-errors
 mix run --no-halt
 ~~~
 
-Open [127.0.0.1:4737](http://127.0.0.1:4737/). Keep the hub running.
-Open a second terminal in the same checkout. Set the client path once per terminal.
+Open [the dashboard](http://127.0.0.1:4737/). Keep the hub running.
+In a second terminal, set the absolute client path from the same checkout. Use it from any project directory.
 
 ~~~sh
 AT="$PWD/bin/agent-talk"
@@ -26,94 +39,49 @@ AT="$PWD/bin/agent-talk"
 "$AT" track p2 a2 t2 -- false
 ~~~
 
-The second command exits with status 1. Check both attempts on the dashboard.
-Use the same client from any project directory. Each attempt gets a separate ID on stderr.
-Use 1–40 ASCII letters, digits, underscores or hyphens for each label. Reuse the task label for retries.
+Check both attempts on the dashboard. The second command exits with status 1. Neither command needs Pi or a model.
+The CLI prints each attempt ID on stderr. Use opaque project, agent and task labels.
+Use 1–40 ASCII letters, digits, underscores or hyphens per label. Reuse the task label for a manual retry.
 
-## Run a command
+## Try a prompt without a model
 
-Use `track PROJECT AGENT TASK -- COMMAND [ARG...]` to measure a command.
-The client starts the executable directly. It preserves the working directory, arguments, streams and exit status.
-The command inherits local permissions. Choose a trusted executable. Keep task text on stdin.
-
-Each invocation starts an Elixir VM. Plain tracking inherits the terminal streams.
-Exile supplies pipes for `run` and `--pi-json`. The CLI writes stdin while it reads stdout.
-The erlexec monitor stops the registered command group if the CLI exits. Registration follows launch.
-Check for surviving processes after interruption, especially during startup. Detached processes can leave the group.
-Use foreground commands. Check the result before you retry.
-
-## Compose a prompt
-
-Choose a [profile](docs/prompts.md#profiles). Check the component order, tool policy, prompt and digest.
+Preview the prompt and inspect its files, tool policy and digest. This example requires jq.
 
 ~~~sh
-"$AT" compose @build roles/backend stacks/rust | jq '{config, config_digest, renderer, allowed_tools, components, digest, prompt}'
+preview=$("$AT" compose @plan) && printf '%s\n' "$preview" | jq '{components, allowed_tools, prompt, digest}'
 ~~~
 
-Save the reviewed digest as `REVIEWED_DIGEST`. Run this local check with a nonempty text file:
+After review, pin the same digest. Use `cat` to see the exact input that a command receives.
 
 ~~~sh
-AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the reviewed digest}" "$AT" run p1 a1 t1 @build roles/backend stacks/rust -- cat < task.md
+pin=$(printf '%s\n' "$preview" | jq -er .digest)
+printf '%s\n' 'Plan a check for blank names.' | AGENT_TALK_PIN="${pin:?}" "$AT" run p1 a1 t3 @plan -- cat
 ~~~
 
-The client checks the prompt digest. It sends the prompt and task to `cat` through stdin.
-Replace `cat` with a trusted program that reads stdin. The hub receives only the selection, labels and pin at startup.
-Enforce tool permissions in the harness or runtime. Profiles supply instructions only.
-
-For manual selection, specify the stage first. Add each required part in order.
+Set `ATTEMPT_ID` to the ID from stderr. Check the prompt and task before recording a decision.
 
 ~~~sh
-"$AT" compose plan tooling/fd tooling/rg
-"$AT" compose build roles/backend stacks/rust
-"$AT" compose simplify tooling/ast-grep
-"$AT" compose verify roles/frontend stacks/astro tooling/mise tooling/bun
-"$AT" compose verify verification/formal verification/tla tooling/mise
-~~~
-
-| Stage | Result |
-|---|---|
-| Plan | One testable outcome, owner, constraints and acceptance checks |
-| Build | A working change through its caller |
-| Simplify | A simpler implementation with the same behavior, or a decision to keep the code |
-| Verify | Evidence and gaps for each criterion, including refusals |
-| Deploy | A readiness report unless the project authorizes a release |
-| Troubleshoot | A reproduction, cause and proposed regression check |
-
-Choose [verification methods](docs/prompts.md#verification-methods) by risk. Run every check that the project requires.
-The owner selects each task, retry, handoff and deployment.
-
-## Measure results
-
-For Pi, follow the [manual trial](docs/manual-trial.md). Use [JSONL](docs/instrumentation.md) for event metrics.
-The client returns the last assistant text locally. Use the attempt ID from stderr to inspect the result.
-
-~~~sh
-"$AT" show "$ATTEMPT_ID" | jq '{manifest, pi, exit, outcome}'
-~~~
-
-[Replay the public prompt](docs/prompts.md#replay-a-composition) without repeating the command. The actual model input remains unknown.
-Check the evidence in the owning project. Record one assessment after completion:
-
-~~~sh
+"$AT" show "${ATTEMPT_ID:?set the attempt ID}"
 "$AT" assess "$ATTEMPT_ID" verified
 ~~~
 
-Use `failed` for a demonstrated failure. Leave the outcome unset if evidence is missing.
-The dashboard records exit status and assessment separately. The project controls approval.
+Use `failed` for a demonstrated failure. Leave missing evidence unassessed. Each completed attempt accepts one decision.
 
-The dashboard groups attempts by project, agent, stage and prompt digest. Elapsed time includes the client round trip.
-Mean time includes failures and excludes unfinished attempts. Interrupted attempts can lack a completion record.
-Compare the same tasks at the same revision and permissions. Check assessment coverage and retry counts.
-The [GEPA proposal](docs/gepa.md) describes a separate trial for one planning prompt.
+## Current limits
 
-## Local data and permissions
+- Use trusted foreground commands. They inherit your permissions. Prompt instructions cannot enforce tool restrictions.
+- Keep the compiled checkout in place. Check for surviving processes after interruption, especially during startup.
+- A failed start blocks execution. A failed completion warns once. Check effects before retrying.
+- All local users can read history. Keep secrets out of labels. Check each harness's network and retention settings.
+- SQLite stores labels, timing, exit, assessment, prompt manifest and optional Pi summary in `data/attempts.sqlite3`.
+- The current CLI keeps task text, arguments and answers outside the hub. It sends no OpenTelemetry data to Honeycomb.
 
-- Keep the hub on loopback. All local users share access. The hub has no authentication or tenant isolation.
-- Use opaque labels. Exclude project names, paths and secrets.
-- SQLite stores attempt metadata, the public manifest and optional Pi metrics.
-- Keep task text, command arguments, output, source files and credentials on the client.
-- Check the selected command's network access and retention policy before sending private data.
-- A failed start blocks execution. A failed completion produces a warning. Check effects before retrying.
-- Stop the hub before deleting `data/attempts.sqlite3` to clear history. Keep local data out of Git.
+## Guides
 
-See [shared prompts](docs/prompts.md) for version pins, sources and publication rules.
+| Goal | Guide |
+|---|---|
+| Build and verify the server MVP | [Specification](docs/mvp-spec.md) and [implementation review](docs/mvp-verification.md) |
+| Select, publish or replay prompt files | [Shared prompts](docs/prompts.md) |
+| Run Pi with an approved model and budget | [Manual trial](docs/manual-trial.md) |
+| Understand event accounting and private fingerprints | [Instrumentation](docs/instrumentation.md) |
+| Prepare a future evaluation dataset | [GEPA proposal](docs/gepa.md) |

@@ -1,5 +1,7 @@
 # Run one prompt by hand
 
+This trial uses the current CLI. It cannot verify [server execution](mvp-spec.md).
+
 Use synthetic data. Check the [Elixir prerequisites](../README.md#start-the-hub). The terminal examples use Bash and jq.
 Only step 3 calls a model provider. Obtain approval for the provider, model and budget before that step.
 

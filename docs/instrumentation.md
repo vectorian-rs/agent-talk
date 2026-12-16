@@ -1,5 +1,7 @@
 # JSONL instrumentation
 
+The current CLI owns this reader. The [MVP specification](mvp-spec.md) assigns it to a supervised server worker.
+
 Use JSONL on stdout for agent metrics. Plain command tracking requires no event stream.
 Add `--pi-json` before `track` or `run` for Pi. Use Pi's `--mode json` and keep stderr separate.
 The Elixir CLI reads Pi stdout directly in chunks of up to 16 KiB.
@@ -35,8 +37,8 @@ These results cover only the reducer. Measure the pipe, concurrent readers and s
    Treat the session header as metadata. Count usage once per completed assistant message. Exclude deltas and repeated turn summaries.
    Record attempt ID, harness, provider, model, selected settings, prompt digest, timing, tool counts and error categories.
    Separate input, output, cache reads and cache writes. Record reported cost and currency only when known. Use null for missing values.
-   Keep stream completeness, child exit and human assessment independent. Return the answer only to the local caller.
-   Send only allowlisted metrics. Exclude task text, reasoning, credentials, arguments, paths, tool payloads and answer text.
+   Keep stream completeness, child exit and human assessment independent. Apply the project retention policy to the answer.
+   Send only allowlisted metrics to Honeycomb. Exclude task text, reasoning, credentials, arguments, paths, tool payloads and answer text.
    Raw streams can contain private content. Discard each raw record after processing.
 2. Bound Elixir memory independently of stream length. Start with 16 KiB reads and a 1 MiB record limit before decoding.
    Read on demand from a local pipe. Split bytes on LF, remove optional CR and decode only complete JSON objects.
@@ -65,7 +67,7 @@ The following proposal adds private fingerprints:
 - If the harness exposes the final model request, fingerprint each request at dispatch, including system instructions, messages and tool definitions.
   Associate each fingerprint with its turn and retry. Record the harness version and model. Exclude credentials and transport headers.
   Otherwise mark model input unknown.
-- Store identifiers and fingerprints only. Stream hashes without retaining payloads. Use the fingerprint to check candidate bytes.
+- Store only fingerprints by default. Keep approved artifacts separately under the [MVP retention rules](mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa).
 
 Check that reordering prompts changes the composition digest but preserves individual hashes. Change only the task and check only downstream fingerprints change.
 Change a loaded instruction and check its fingerprint changes. Disable discovery and confirm no automatic instruction appears in the manifest.
