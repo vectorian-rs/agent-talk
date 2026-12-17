@@ -12,7 +12,9 @@ When you return to a project, three questions matter:
 - How do we know it works?
 - What still needs attention?
 
-You should not have to read old conversations to find the answers. We are building Agent Talk to keep the plan, decisions and test results together for each project.
+You should not have to read old conversations to find the answers. We are building Agent Talk to connect each requirement to the work, the instructions and the reviewer’s decision.
+
+That history lets us ask another question: **Which instructions should we improve before the next project?**
 
 ## An example: sign in by email
 
@@ -43,7 +45,7 @@ The distinction between opening a link and confirming sign-in gives us two tasks
 
 Choose one task and start a new conversation. Give the agent the project rules, the task and its checks.
 
-Keep reusable instructions separate from the task. For example, “test both allowed and denied access” applies to many features. “Confirm the same link in two browsers” applies to this one.
+We call the reusable instructions a **prompt**. For example, “test both allowed and denied access” applies to many features. Keep the specific check, “confirm the same link in two browsers,” in the task.
 
 Review the change and the test results. Ask an independent reviewer to check the behavior against the specification. You decide whether to accept the change.
 
@@ -51,13 +53,25 @@ Review the change and the test results. Ask an independent reviewer to check the
 
 Approve a specific version for release. After deployment, repeat the checks on the running application. For this example, send a link to a test account that uses an email scanner. Verify that the user can still sign in exactly once.
 
-## How we improve the process
+## How Agent Talk connects prompts to results
 
-We want to measure time, cost and failures at each step, from planning through deployment.
+Fixing the sign-in plan solves one problem. Improving the planning prompt could prevent the same mistake on other projects.
 
-Suppose one agent makes a change quickly but needs two corrections. Another takes longer and passes the same checks on the first attempt. Which approach costs less?
+1. **Choose a prompt.** Review the reusable instructions for planning a feature.
+2. **Run one task.** Agent Talk sends the prompt and your task to a local agent. For example: “Plan how to test a sign-in link that works only once.” Each run is a separate **attempt**.
+3. **Keep a durable log.** Agent Talk records the prompt version, duration and command status. If the plan misses the scanner, record a failed review even if the command succeeded.
 
-Compare the total cost of reaching a verified result. Include review and corrections. To test a different AI model, keep the task, instructions, tools and checks the same. Apply the same method to other changes.
+Next week, you can look up the attempt, recover the exact prompt and see the decision. Keep the plan and review notes with the project. The log does not contain the command output.
+
+### From measurements to better instructions
+
+Recording measurements during each attempt is **instrumentation**. **Observability** means we can use those records to understand what happened. Did a faster planning step lead to more corrections during review? We want to measure time, cost and failures from planning through deployment.
+
+Our [proposed trial](docs/gepa.md) uses **GEPA**, a tool that suggests prompt changes based on examples and feedback.
+
+1. **Propose a change.** Give GEPA approved examples and feedback: “The plan assumes a person opens the link first.” A new instruction might say: “Identify which people or automated services can trigger each action.”
+2. **Test both prompts.** Use the same tasks, model, tools and checks. Include cases GEPA has not seen, such as a one-use invitation to join a team.
+3. **Choose what to reuse.** Compare verified results and total cost, including failed attempts, reviews and corrections. Check what got worse. The project owner decides whether to use the new prompt next time.
 
 ## What you can do today
 
@@ -65,10 +79,10 @@ We are building Agent Talk in Elixir, based on our experience with coding agents
 
 - Define tasks and preview the instructions an agent would receive.
 - Reuse the same instructions across projects.
-- Track how long a command takes. Record the reviewer’s decision separately.
+- Run a local command with a reviewed prompt. Look up the attempt and record a reviewer’s decision.
 - Inspect usage and estimated cost when the Pi coding agent reports them.
 
-Agent Talk does not yet run tasks directly from a plan. You choose when to start work, accept a change or deploy a release.
+Agent Talk does not yet run tasks directly from a plan or optimize prompts with GEPA. You choose when to start work, change a prompt, accept a change or deploy a release.
 
 **[Follow the complete email sign-in example](WORKFLOW.md)** to see the specification, all seven tasks and the checks for a development release.
 
