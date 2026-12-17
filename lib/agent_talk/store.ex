@@ -103,7 +103,7 @@ defmodule AgentTalk.Store do
       query(
         db,
         """
-        SELECT project, agent, task, stage, digest, datetime(started_ms/1000,'unixepoch'), elapsed_ms, exit_code, outcome
+        SELECT project, agent, stage, digest, datetime(started_ms/1000,'unixepoch'), elapsed_ms, exit_code, outcome
         FROM attempts ORDER BY rowid DESC LIMIT 100
         """,
         []

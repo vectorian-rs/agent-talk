@@ -178,7 +178,7 @@ defmodule AgentTalk.HubTest do
       )
 
     assert out == prompt <> "\n# Task\n\ntask\n"
-    assert {_, [["p1", "a1", "t", "build", ^pin | _]]} = Store.snapshot()
+    assert {_, [["p1", "a1", "build", ^pin | _]]} = Store.snapshot()
   end
 
   test "missing or stale pins block execution before the command starts", ctx do
@@ -253,6 +253,7 @@ defmodule AgentTalk.HubTest do
 
     assert ["attempt", id] = String.split(log)
     page = Web.call(Plug.Test.conn(:get, "http://127.0.0.1/"), ctx.config)
+    refute inspect(Store.snapshot(), limit: :infinity) =~ "private_label"
     refute page.resp_body =~ "private_label"
     refute page.resp_body =~ ctx.tmp_dir
     refute page.resp_body =~ ctx.token
@@ -331,7 +332,7 @@ defmodule AgentTalk.HubTest do
 
   test "an interrupted attempt stays unknown; completion is single use" do
     id = Store.record(~w(p1 a1 t1), "track", "-")
-    assert {_, [[_, _, _, _, _, _, nil, nil, nil]]} = Store.snapshot()
+    assert {_, [[_, _, _, _, _, nil, nil, nil]]} = Store.snapshot()
     refute Store.assess(id, "verified")
     assert Store.finish(id, 1)
     refute Store.finish(id, 0)

@@ -14,7 +14,7 @@ defmodule AgentTalk.View do
     <h2>By project, execution profile and prompt</h2>
     #{table(~w(Project Profile Stage Digest Attempts Finished Zero Mean-ms Assessed Verified), groups)}
     <h2>Latest 100 attempts</h2><p>Missing results include interrupted attempts.</p>
-    #{table(~w(Project Profile Stage Digest Started-UTC Elapsed-ms Exit Outcome), Enum.map(recent, &List.delete_at(&1, 2)))}
+    #{table(~w(Project Profile Stage Digest Started-UTC Elapsed-ms Exit Outcome), recent)}
     </main></html>
     """
   end
