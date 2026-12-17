@@ -1,0 +1,28 @@
+[
+  {
+    "id": "B1",
+    "activity": "build/implement-frontend",
+    "target": "web",
+    "input": "Revision demo-v1. Limit edits to the name field and its tests. The form accepts spaces.",
+    "result": "Reject blank names before submission. Preserve valid names.",
+    "check": "Run the form tests. Three spaces show an error. Ada submits once.",
+    "tools": ["mise"]
+  },
+  {
+    "id": "B2",
+    "activity": "build/code-review",
+    "depends_on": ["B1"],
+    "target": "web",
+    "input": "Review the B1 diff against demo-v1. Limit review to name validation and tests.",
+    "result": "Report defects or missing evidence for blank and valid names.",
+    "check": "Cite the test or missing assertion for three spaces and for Ada. Change no files."
+  },
+  {
+    "id": "D1",
+    "activity": "deploy/check-logs",
+    "target": "dev",
+    "input": "Read the sanitized form service report for the first ten minutes after the approved development release.",
+    "result": "Report the number of failed name submissions and any gaps in coverage.",
+    "check": "Match the count against the report total. Identify the deployed revision. Exclude all names."
+  }
+]

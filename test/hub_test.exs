@@ -19,6 +19,25 @@ defmodule AgentTalk.HubTest do
     }
   end
 
+  test "the hub recomposes a local plan preview from public selectors alone", %{
+    env: env,
+    catalog: catalog
+  } do
+    project = JSON.decode!(File.read!("examples/project.json"))
+    tasks = JSON.decode!(File.read!("examples/plan.json"))
+    preview = AgentTalk.Plan.preview!(catalog, project, tasks, "B1")
+
+    {response, 0} =
+      System.cmd(Path.expand("bin/agent-talk"), ["compose" | preview.parts], env: env)
+
+    composed = JSON.decode!(response)
+    assert composed["prompt"] == preview.prompt
+    assert composed["digest"] == preview.digest
+    assert composed["stage"] == "build"
+    refute response =~ "Three spaces"
+    assert {[], []} == Store.snapshot()
+  end
+
   test "one hub serves two projects and preserves command status", %{env: env, catalog: catalog} do
     assert {"", 7} =
              System.cmd(Path.expand("bin/agent-talk"), ~w(track p1 a1 t1 -- sh -c) ++ ["exit 7"],
@@ -26,14 +45,16 @@ defmodule AgentTalk.HubTest do
              )
 
     {preview, 0} =
-      System.cmd(Path.expand("bin/agent-talk"), ~w(compose verify roles/backend stacks/rust),
+      System.cmd(
+        Path.expand("bin/agent-talk"),
+        ~w(compose build/verify roles/backend stacks/rust),
         env: env
       )
 
     %{"digest" => pin, "prompt" => prompt} = JSON.decode!(preview)
 
     cmd =
-      "printf 'private example' | bin/agent-talk run p2 a2 t2 verify roles/backend stacks/rust -- cat"
+      "printf 'private example' | bin/agent-talk run p2 a2 t2 build/verify roles/backend stacks/rust -- cat"
 
     {out, 0} =
       System.cmd("bash", ["-c", cmd],
@@ -44,7 +65,7 @@ defmodule AgentTalk.HubTest do
     {groups, recent} = Store.snapshot()
 
     assert [
-             ["p2", "a2", "verify", ^pin, 1, 1, 1, _, 0, 0],
+             ["p2", "a2", "build", ^pin, 1, 1, 1, _, 0, 0],
              ["p1", "a1", "track", "-", 1, 1, 0, _, 0, 0]
            ] =
              groups
@@ -89,7 +110,7 @@ defmodule AgentTalk.HubTest do
 
   @tag :tmp_dir
   test "a stale pin blocks execution before the command starts", %{env: env, tmp_dir: dir} do
-    script = ~S(printf 'example' | bin/agent-talk run p1 a1 t1 plan -- touch "$1")
+    script = ~S(printf 'example' | bin/agent-talk run p1 a1 t1 plan/create-plan -- touch "$1")
     marker = Path.join(dir, "started")
 
     {_, status} =
@@ -165,7 +186,7 @@ defmodule AgentTalk.HubTest do
     assert manifest["config_digest"] == Application.fetch_env!(:agent_talk, :catalog_digest)
     assert name == Prompts.config_name(manifest["config_digest"])
     assert manifest["renderer"] == "markdown-v1"
-    assert Prompts.replay!("prompts", manifest).prompt =~ "# Plan"
+    assert Prompts.replay!("prompts", manifest).prompt =~ "# Create a plan"
     assert String.ends_with?(stage, "-plan.md")
     refute Store.finish(id, 0)
   end
@@ -188,7 +209,7 @@ defmodule AgentTalk.HubTest do
   end
 
   test "invalid requests and stale pins do not start a task", %{catalog: catalog} do
-    req = %{"labels" => ~w(p1 a1 t1), "parts" => ["build"], "pin" => ""}
+    req = %{"labels" => ~w(p1 a1 t1), "parts" => ["build/implement"], "pin" => ""}
 
     for invalid <- [
           %{req | "labels" => ["/path", "a", "t"]},

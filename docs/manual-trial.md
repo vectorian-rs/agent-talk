@@ -25,7 +25,7 @@ printf '%s\n' 'A form accepts whitespace-only names. Plan the smallest change to
 "$AT" compose @plan > preview.json && jq -r '.components[], .prompt, .digest' preview.json
 ~~~
 
-Check Ponytail, standard English, plan and the empty external tool policy, in that order. No attempt exists yet.
+Check Ponytail, standard English, Create a plan and the empty external tool policy, in that order. No attempt exists yet.
 After review, pin the saved preview. Use a local command to see exactly what the harness will receive on stdin.
 
 ~~~bash
@@ -64,7 +64,7 @@ Check the Pi row separately from the preview row. Confirm stage, digest, complet
 Check the answer against these criteria:
 
 - Reject whitespace-only names. Preserve valid names. Give one example and expected result for each.
-- Name the owner, smallest change and stopping condition. Limit the plan to the supplied facts.
+- Name the input, smallest change and stopping condition. Limit the plan to the supplied facts.
 - Use at most six lines. Leave the project files unchanged.
 
 Assess only the Pi attempt. Choose verified if all criteria pass or failed for a demonstrated failure.

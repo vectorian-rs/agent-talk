@@ -24,5 +24,5 @@ An authorized operator can recover a scored example offline from one attempt ID.
 
 Finish R1.S1 with a blocked Pi fixture and a second CLI. Test two projects, restart, exact replay and altered files.
 Race assessments. Test approved, denied and expired artifacts. Verify passing, failing and incomplete cases with Honeycomb offline.
-Check R3.S1 and R3.S2. Recheck all [six scenarios](../mvp-spec.md#acceptance-scenarios). Report outstanding gates without declaring release readiness.
+Check R3.S1 and R3.S2. Recheck all [seven scenarios](../mvp-spec.md#acceptance-scenarios). Report outstanding gates without declaring release readiness.
 Defer automated GEPA, Parquet, LiveView and any live provider trial.

@@ -12,6 +12,8 @@ The API authenticates every operation. The server resolves a project and permitt
 - Load one owner-only configuration outside Git. Document a synthetic two-project example and credential setup.
 - Validate project IDs, canonical directories, absolute executables, fixed arguments, environment allowlists, timeouts and retention defaults.
   Reject unknown keys, duplicate IDs, missing paths and invalid limits. Fail closed before serving requests.
+- Register [target stacks and tool guidance](../tasks.md) with each project. Reuse `AgentTalk.Plan.validate_project!/2`.
+  Keep guidance separate from permission checks. Test different target settings across projects.
 - Authenticate the CLI using a local credential. Keep it out of arguments, child environments, logs and errors.
   Keep loopback, host, origin, request size and shape checks. Expose only summary data on the dashboard.
 - Require registered project and profile IDs on starts. Validate composed pins against the exact rendered bytes.
