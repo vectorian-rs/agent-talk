@@ -7,7 +7,7 @@ Only step 3 calls a model provider. Obtain approval for the provider, model and 
 
 ## 1. Start the hub
 
-In terminal A, [configure the hub](../README.md#register-two-example-projects). Keep `p1`'s `a1` profile for the preview. Add a separate `pi` profile to the same project so the dashboard does not average preview times with model runs.
+In terminal A, [configure the hub](hub.md#register-two-example-projects). Keep `p1`'s `a1` profile for the preview. Add a separate `pi` profile to the same project so the dashboard does not average preview times with model runs.
 
 Use the absolute path from `command -v pi` instead of the example path. The `profiles` object for `p1` should look like this:
 

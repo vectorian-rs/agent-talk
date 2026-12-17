@@ -2,7 +2,7 @@
 
 ## Plan, Build, Deploy
 
-Choose [one activity](tasks.md) or a profile that combines instructions for a common task. Preview the prompt before running it. The phases below are not mandatory steps.
+See the [auth workflow](../WORKFLOW.md) for a complete example. Choose [one activity](tasks.md) or a prompt profile for a common task. Preview the instructions before use.
 
 | Phase | What to do | Prompt selection on this checkout |
 |---|---|---|
@@ -10,11 +10,11 @@ Choose [one activity](tasks.md) or a profile that combines instructions for a co
 | Build | Implement the change, create verification artifacts, and verify the result against the contract. Record evidence and unresolved findings for the exact revision. | `@build`, `@simplify`, `@verify-change`, `@verify-performance`, or the TLA+ pair below |
 | Deploy | Check release readiness against the verified revision, target, approval and recovery plan. Confirm the live revision and a user-visible outcome if authorized to release. | `@deploy`; use `@troubleshoot` to investigate failures |
 
-For ordinary testing, group the selected methods into one **create-tests** task and one **verify-tests** task rather than making a separate task or prompt for each method. Use `@build` with the relevant [verification methods](#verification-methods) to create the tests, then `@verify-change` (or a more relevant existing profile) to independently check them and the implementation. These are task labels, not new prompt selectors.
+Keep focused tests with the change. If a test suite is a separate result, use one task to create it and another to verify it. Choose [methods](#verification-methods) by risk, not one task per method.
 
 ## Profiles
 
-Choose a profile. Add relevant roles, stacks and methods. The profile lists allowed tools. Enforce permissions in the harness or runtime.
+A prompt profile such as `@plan` groups instructions. An [execution profile](hub.md#register-two-example-projects) identifies a registered command configuration. The prompt's tool list is guidance. Enforce permissions in the runtime.
 The [pinned catalog](../prompts/c1173e52a5b4-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
@@ -62,7 +62,7 @@ These examples use the current CLI. The [MVP](mvp-spec.md) moves command selecti
 
 Use one hub for all registered projects.
 Keep project files, checks and release policy in the owning project. For the server MVP, read [plan progress](mvp-spec.md#planned-task-api) through the API.
-For the current CLI, use a [registered project and execution profile](../README.md#register-two-example-projects). A reviewed digest is required for every `run`.
+For the current CLI, use a [registered project and execution profile](hub.md#register-two-example-projects). A reviewed digest is required for every `run`.
 
 Preview the instructions for a Rust backend task. `--text` shows the parts in order, the complete prompt and its digest. It does not create an attempt.
 

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "AUTH-5",
+  "target": "app",
+  "depends_on": ["AUTH-4"],
+  "harness": "pi",
+  "model": "coding",
+  "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement-backend"],
+  "task_description": {
+    "objective": "Revoke the current session when the user signs out.",
+    "acceptance": [
+      "After sign-out, the original session cookie no longer grants access to /account.",
+      "A separate session remains valid."
+    ],
+    "check": "Sign out of one of two test sessions. Check both original sessions against /account. Report the outcomes without recording cookies."
+  }
+}

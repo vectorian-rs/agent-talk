@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "AUTH-4",
+  "target": "app",
+  "depends_on": ["AUTH-1", "AUTH-3"],
+  "harness": "pi",
+  "model": "coding",
+  "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement-backend"],
+  "task_description": {
+    "objective": "Use the auth package to confirm sign-in once and open /account.",
+    "acceptance": [
+      "Explicit confirmation creates one session and opens the correct account.",
+      "A second confirmation with the same link creates no session."
+    ],
+    "check": "Open one link in two browsers. Confirm in each. Check the protected page in both browsers and report the session count."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "AUTH-2",
+  "target": "app",
+  "depends_on": [],
+  "harness": "pi",
+  "model": "coding",
+  "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement-backend"],
+  "task_description": {
+    "objective": "Connect the sign-in form to the auth package’s link request service.",
+    "acceptance": [
+      "A known test user receives a sign-in link in the test inbox.",
+      "An unknown address receives no link. Both requests return the same public status and message."
+    ],
+    "check": "Submit both addresses through the form. Compare responses and delivery counts without recording links."
+  }
+}

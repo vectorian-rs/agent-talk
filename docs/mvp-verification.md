@@ -29,12 +29,12 @@ mix hex.audit
 ### Step 1 checks
 
 Formatting, compilation with warnings as errors, 57 tests (seed 27) and Hex audit passed. The pre-change interruption test timed out once, then passed in isolation and in the full step 1 suite.
-An isolated startup without configuration failed before SQLite opened. With the [two-project example](../README.md#register-two-example-projects), the real CLI recorded exits 0 and 1 and a pinned run with byte-identical input, then retrieved and assessed the run. The temporary credential was absent from the hub log, dashboard, preview, command log and SQLite file. No model or telemetry service was used.
+An isolated startup without configuration failed before SQLite opened. With the [two-project example](hub.md#register-two-example-projects), the real CLI recorded exits 0 and 1 and a pinned run with byte-identical input, then retrieved and assessed the run. The temporary credential was absent from the hub log, dashboard, preview, command log and SQLite file. No model or telemetry service was used.
 
 ### Historical [client baseline](https://github.com/vectorian-rs/agent-talk/commit/ccf1947e53b3416186a4f18cebd691d5fef43439)
 
 Before authentication, formatting and compilation passed. ExUnit passed 35 tests. Hex reported no retired packages or security advisories.
-The [README examples](../README.md#start-the-hub) produced three expected SQLite records in a clean checkout. The pinned input matched byte for byte.
+The [hub examples](hub.md#start-the-hub) produced three expected SQLite records in a clean checkout. The pinned input matched byte for byte.
 These checks use synthetic data. They exercise the existing CLI contract. No provider or Honeycomb service participated.
 
 Additional checks used [Plug.Test](../test/hub_test.exs) and an isolated in-memory store:
