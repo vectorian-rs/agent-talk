@@ -22,23 +22,7 @@ During interactive planning, review the spec, [project settings](../examples/che
 | [ROOT-2](../examples/checkout/ROOT-2.json) | Resolve only matching registrations. | — |
 | [ROOT-3](../examples/checkout/ROOT-3.json) | Report whether the client and server agree. | ROOT-1 and ROOT-2 |
 
-Use the [task v1 JSON Schema](../priv/schemas/task-v1.schema.json). All top-level fields are required. No extra fields, duplicate JSON keys or blank prose.
-
-| Field | Meaning |
-|---|---|
-| `version`, `id`, `target` | `1`, unique task label and one project target. |
-| `depends_on` | Distinct earlier IDs in input order. `[]` means no earlier output is required. |
-| `harness`, `model`, `tools` | Requested aliases and harness capabilities. `[]` requests no tools. No credentials, executables or shell arguments. |
-| `prompts` | One activity first, then explicit catalog references. Select stacks from the target and tool guidance from the project. No implicit additions. `tooling/git` grants no permissions. |
-| `task_description` | The work to perform. See below. |
-
-Keep the description short. Write each entry as a single line of prose.
-
-- **`objective`**: state the one change or artifact.
-- **`acceptance`**: list observable conditions. For example, “When another checkout copies the ID, the server refuses the request without revealing the registered path.”
-- **`check`**: describe an independent check and the evidence to return. This is prose, never a command to execute automatically.
-- **`context`** (optional): list relevant repository-relative file paths. Use trees, signatures and slices to find them during planning. Don't paste whole files into the task.
-- **`constraints`** (optional): list project-specific limits, exclusions or reasons to stop.
+Follow the [task v1 JSON Schema](../priv/schemas/task-v1.schema.json). See [AUTH-4 field by field](tasks.md#read-a-task-file) for required fields, optional context and constraints. The task describes work, not an executable command. Prompt guidance and requested tools grant no permissions.
 
 Validate every task, including unselected ones, before preview. Reject unknown targets, incompatible or unavailable prompts, repeated IDs and missing, forward or self dependencies. The old [array format](tasks.md#older-array-format) derives guidance differently; never interpret its `tools` as harness permissions.
 

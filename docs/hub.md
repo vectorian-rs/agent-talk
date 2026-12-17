@@ -1,5 +1,33 @@
 # Track local commands
 
+See [commands by workflow step](../WORKFLOW.md#commands-by-step). To inspect a JSON task without starting an attempt, use [local task preview](tasks.md#preview-one-task-now).
+
+## Command reference
+
+In the examples, [`"$AT"`](#run-the-hub-and-cli) points to `bin/agent-talk`. Brackets mark optional arguments. The `|` separates alternatives.
+
+~~~text
+agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]
+agent-talk [--pi-json] track PROJECT PROFILE TASK -- COMMAND [ARG...]
+agent-talk [--pi-json] run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
+agent-talk show ATTEMPT
+agent-talk assess ATTEMPT verified|failed
+~~~
+
+| Command | Input and result |
+|---|---|
+| `compose` | Preview one [activity or prompt profile](prompts.md#profiles) plus optional parts. Get JSON by default or readable text with `--text`. No attempt starts. |
+| `track` | Run the command after `--` in your current directory. Pass standard input through unchanged. |
+| `run` | Set [`AGENT_TALK_PIN`](#try-a-prompt-without-a-model) to the reviewed prompt digest. Read nonblank UTF-8 text from a file or pipe. Send the prompt, a Task heading and the text to the command after `--`. |
+| `show` | Get one attempt as JSON. It includes timing, exit status, assessment and optional prompt and Pi details. It excludes command output. |
+| `assess` | Record a final decision for a completed attempt. Success produces no output. Use `show` to confirm it. |
+
+**Which ID?** In `track web checks AUTH-4 -- …`, `web` is the registered project and `checks` is its execution profile. `AUTH-4` is a label, not a file lookup. For `show` and `assess`, use the 32-character attempt ID from stderr. Each run has a new ID.
+
+**Which input?** Use `track` for a test command or a complete, reviewed input. Use `run` for task text alone. Neither reads a task definition by ID. Passing a full task preview to `run` repeats the prompt.
+
+Both commands return the local command’s exit status. For [Pi usage metrics](manual-trial.md#3-run-pi-once), put `--pi-json` before `track` or `run`. Use Pi’s `--mode json`. The CLI prints the answer and sends the usage summary to the hub.
+
 ## Start the hub
 
 One hub tracks attempts across projects. Register each project once. Use its ID and execution profile to record work.
@@ -46,27 +74,42 @@ Check both attempts on the dashboard. The second command exits with status 1. Ne
 The CLI prints each attempt ID on stderr. The three labels identify the project, execution profile and task.
 Use 1–40 ASCII letters, digits, underscores or hyphens per label. Reuse the task label for a manual retry.
 
+## Try a task preview without a model
+
+To see exactly what a command receives, use the example `p1` project. Run this from the Agent Talk checkout:
+
+~~~sh
+(
+  input=$(mktemp) || exit 1
+  trap 'rm -f "$input"' EXIT
+  mix task.preview examples/auth/project.json AUTH-1 examples/auth/AUTH-1.json > "$input" &&
+    "$AT" track p1 a1 AUTH-1 -- /bin/cat < "$input"
+)
+~~~
+
+Check that the prompt appears once and AUTH-1 comes last. If preview fails, the command after `&&` does not start. The hub records the `cat` attempt, not the task definition.
+
 ## Try a prompt without a model
 
 `@plan` selects reusable instructions. `a1` identifies a registered execution profile. Neither grants permissions.
 
-Preview the instructions, allowed tools and digest for a planning task:
+Preview the instructions, tool policy and digest for a planning task:
 
 ~~~sh
 "$AT" compose --text @plan
 ~~~
 
-Review the prompt. Paste the value after `Digest:` below. The `run` command sends the prompt and task to `cat`, which prints them. See [a complete text and JSON example](prompts.md#use-one-checkout-across-projects).
+Review the prompt. Paste the value after `Digest:` below. `AGENT_TALK_PIN` must match the prompt for the same selection. It does not cover the task text. Here `cat` prints the input instead of calling an agent. See [a complete text and JSON example](prompts.md#use-one-checkout-across-projects).
 
 ~~~sh
 printf 'Reviewed digest: '
 read -r pin
-printf '%s\n' 'Plan a check for blank names.' | AGENT_TALK_PIN="${pin:?}" "$AT" run p1 a1 t3 @plan -- cat
+printf '%s\n' 'Plan a check that a sign-in link works only once.' | AGENT_TALK_PIN="${pin:?}" "$AT" run p1 a1 t3 @plan -- cat
 ~~~
 
 ## Review an attempt
 
-Copy the attempt ID from stderr. Check `exit`, `elapsed_ms` and `outcome`. A missing completion leaves exit and duration null.
+Copy the attempt ID from stderr. `exit` and `elapsed_ms` are `null` until the hub records completion. `outcome` stays `null` until assessment.
 
 ~~~sh
 printf 'Attempt ID: '
@@ -74,7 +117,7 @@ read -r id
 "$AT" show "${id:?}"
 ~~~
 
-Compare the result with the task. Record `verified` only if the evidence meets all acceptance criteria.
+Compare the actual output with the acceptance criteria. For example, `cat` can show that the prompt appears once. It cannot prove that sign-in works. Record `verified` only for the result you checked.
 
 ~~~sh
 "$AT" assess "$id" verified

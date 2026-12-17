@@ -14,7 +14,7 @@ mix task.preview examples/auth/project.json AUTH-1 examples/auth/AUTH-1.json
 
 Read the reusable instructions first. The task comes last. Compare **Acceptance** (what must happen) with **Check** (how to prove it).
 
-**Next: [Follow the workflow from specification to development deployment](WORKFLOW.md).**
+**Next:** [Follow the workflow](WORKFLOW.md) · [Find a command](WORKFLOW.md#commands-by-step) · [Read a task file](docs/tasks.md#read-a-task-file)
 
 ## What Agent Talk does
 

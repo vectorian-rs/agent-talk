@@ -16,31 +16,88 @@ A running service can also be the input. For example, start an incident investig
 Return a diagnosis. Plan a repair separately if the service needs a code change. Skip unrelated activities.
 Use one release prompt for development and production. Put the environment in the target.
 
-## Preview one task now
-
-Use [v1 tasks](contracts.md#2-task) for new plans. Save one JSON object per task. Supply the project settings, selected task ID and task files in the order you reviewed.
-
-~~~sh
-d=examples/checkout
-mix task.preview "$d/project.json" ROOT-3 "$d/ROOT-1.json" "$d/ROOT-2.json" "$d/ROOT-3.json"
-~~~
-
-This validates all three files and prints only ROOT-3's instructions. Add `--json` immediately after `task.preview` for the combined `input`, prompt manifest, dependencies and requested configuration. The digest covers the public prompt, not the task. Keep the output private.
-
-Each input file is limited to 64 KiB. Preview checks context path syntax, not the source tree, server policy or evidence. It opens no hub and starts no session.
-
 ## Write a plan
 
-1. Give the planner the specification, [schema](../priv/schemas/task-v1.schema.json), [project settings](../examples/auth/project.json) and available prompts.
-2. Define one observable result per task. State what must happen in `acceptance`. Describe how to test it in `check`.
-3. List required earlier task IDs in `depends_on`. Use `[]` for none. A dependency identifies an input. It does not schedule work.
-4. Review the tasks in isolation. Check that they cover each success and refusal case. Split tasks that need separate results or approvals.
+Give the planner the specification, [task schema](../priv/schemas/task-v1.schema.json), [project settings](../examples/auth/project.json) and available [prompts](prompts.md). Ask for one JSON object per task. Keep focused tests with the change. Split the work when the result, evidence or required permission changes.
 
-Use explicit selectors such as `build/implement-backend` in `prompts`. Add stack guidance only when needed. The `tools` field requests capabilities. It does not grant them.
+## Read a task file
+
+A mail scanner can open a sign-in link before the user does. [AUTH-3](../examples/auth/AUTH-3.json) handles opening the link. [AUTH-4](../examples/auth/AUTH-4.json) handles confirmation. You can test each behavior separately.
+
+~~~json
+{
+  "version": 1,
+  "id": "AUTH-4",
+  "target": "app",
+  "depends_on": ["AUTH-1", "AUTH-3"],
+  "harness": "pi",
+  "model": "coding",
+  "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement-backend"],
+  "task_description": {
+    "objective": "Use the auth package to confirm sign-in once and open /account.",
+    "acceptance": [
+      "Explicit confirmation creates one session and opens the correct account.",
+      "A second confirmation with the same link creates no session."
+    ],
+    "check": "Open one link in two browsers. Confirm in each. Check the protected page in both browsers and report the session count."
+  }
+}
+~~~
+
+The [v1 schema](../priv/schemas/task-v1.schema.json) requires all nine top-level fields. Do not add fields or repeat keys. Labels use 1–40 ASCII letters, digits, underscores or hyphens. List entries must be unique.
+
+| Field | How to choose the value |
+|---|---|
+| `version` | Use the number `1` for this format. It is not a revision counter. |
+| `id` | Give the task a unique label in the plan. Save it as `.agent-talk/tasks/AUTH-4.json`. |
+| `target` | Choose a key from the project’s `targets`. This task changes `app`. The release review concerns `dev`. |
+| `depends_on` | List earlier task IDs whose results you need. AUTH-4 needs the protected page and the link flow. Use `[]` for none. |
+| `harness` | Name the program that hosts the agent, here `pi`. Use a label, not a command. |
+| `model` | Request a model by alias. Here `coding` is for implementation and `review` is for independent checks. |
+| `tools` | Request only the capabilities the task needs. Use `[]` for none. A request grants no permissions. |
+| `prompts` | Start with one activity, not a profile such as `@build`. Then list any [optional parts](prompts.md#composition). Nothing is added by default. |
+| `task_description` | Describe one result and how to check it. The preview puts this section last. |
+
+The two `tools` lists have different purposes. In [project.json](../examples/auth/project.json), `"tools": []` excludes all `tooling/` prompts. It does not restrict the agent’s capabilities. Each target also lists the allowed `stacks/` prompts. For example, `"app": []` means you cannot select `stacks/rust` for `app`.
+
+### Describe the result
+
+Use one nonblank line per entry. Omit optional lists when you do not need them.
+
+| Field | Type | Question to answer |
+|---|---|---|
+| `objective` | Text | What single result do you want? |
+| `acceptance` | Nonempty list of text | What must happen? Include refusal cases such as a second confirmation. |
+| `check` | Text | How can a reviewer prove it? Name the test and the evidence. Agent Talk does not execute this text. |
+| `context` (optional) | Nonempty list of paths | Which files should the agent inspect first? Use repository-relative paths, not file contents. |
+| `constraints` (optional) | Nonempty list of text | What must stay unchanged? When must the agent stop? |
+
+A successful first sign-in proves only the first acceptance condition. To check the second, try the same link in another browser. Confirm that only the first browser has a session.
+
+## Preview one task now
+
+~~~text
+mix task.preview [--json] PROJECT.json ID TASK.json ...
+~~~
+
+Supply the project settings, selected ID and task files in reviewed order. This example includes AUTH-2 because AUTH-3 depends on it. Dependencies do not schedule work or supply earlier results.
+
+~~~sh
+d=examples/auth
+mix task.preview "$d/project.json" AUTH-4 \
+  "$d/AUTH-1.json" "$d/AUTH-2.json" "$d/AUTH-3.json" "$d/AUTH-4.json"
+~~~
+
+- **Text:** read the reusable prompt followed by AUTH-4. No other task description appears.
+- **`--json`:** inspect `input` (the same text), `parts`, `depends_on` and the requested settings. The `digest` covers the reusable prompt only. Keep the output private.
+- **Failure:** omit AUTH-3 and the preview rejects AUTH-4. A missing, repeated, self or forward dependency is invalid. The task number in an error counts files from 1.
+
+Preview checks every supplied task against the schema, project and catalog. Each input file must fit in 64 KiB. Preview checks path syntax, not file existence. It does not start a session, resolve model access or check evidence.
 
 ### Older array format
 
-Only `mix plan.preview` uses the [legacy array](../examples/plan.json). It derives stack guidance from the [target](../examples/project.json). Its `tools` field selects prompt guidance, not capabilities.
+`mix plan.preview PROJECT.json PLAN.json ID` checks the [legacy array](../examples/plan.json) and prints one task as JSON. It derives stack guidance from the [target](../examples/project.json). Its `tools` field selects prompt guidance, not capabilities.
 
 ~~~sh
 mix plan.preview examples/project.json examples/plan.json B1

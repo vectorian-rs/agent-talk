@@ -6,17 +6,27 @@ The example app can check sessions. It needs a sign-in flow and a protected acco
 
 You choose when to continue. A **plan** is an ordered list of **tasks**. Each task has one result you can check in a fresh session. Each run is a separate **attempt**.
 
+## Commands by step
+
+Task files support preview only. Run `mix task.preview` in the Agent Talk checkout without a hub. For `"$AT"` commands, [start the hub and set the CLI path](docs/hub.md#run-the-hub-and-cli).
+
+| Step | Command | What it does |
+|---|---|---|
+| 1. Specify | `"$AT" compose --text plan/create-spec` | Show the instructions for writing a specification. |
+| 2. Plan | `"$AT" compose --text @plan` | Show the planner’s instructions. Give the agent the specification separately. |
+| 3. Review | `"$AT" compose --text plan/verify-plan` | Show the checks for the plan reviewer. |
+| 3–5. Inspect a task | [`mix task.preview`](docs/tasks.md#preview-one-task-now) | Validate all supplied files. Print one task with its prompt. |
+| 4. Run a check | [`"$AT" track`](docs/hub.md#try-a-task-preview-without-a-model) | Run a local command without adding instructions. Save the attempt ID. |
+| Any step with plain task text | [`"$AT" run`](docs/hub.md#try-a-prompt-without-a-model) | Add a reviewed prompt to the text. Send both to a local command. |
+| After `track` or `run` | [`"$AT" show`](docs/hub.md#review-an-attempt) | Inspect one attempt by ID. Check the actual output separately. |
+| After review | [`"$AT" assess`](docs/hub.md#review-an-attempt) | Record one decision for that attempt. This does not approve a release. |
+| 5. Deploy | `"$AT" compose --text deploy/review-release-changes` | Preview the release review prompt. The operator uses the app’s procedure to deploy. |
+
+See [CLI syntax and options](docs/hub.md#command-reference). For older plans only, use [`mix plan.preview`](docs/tasks.md#older-array-format). Catalog maintainers use [`mix prompts.hash`](docs/prompts.md#publish-a-prompt) to publish new instructions.
+
 ## Plan
 
-Use the linked prompts in your planning session. With the [hub and CLI](docs/hub.md#run-the-hub-and-cli), preview them like this:
-
-~~~sh
-"$AT" compose --text plan/create-spec
-"$AT" compose --text @plan
-"$AT" compose --text plan/verify-plan
-~~~
-
-`compose` prints instructions. It does not call an agent or write files.
+Use the prompts from steps 1–3 in your planning session. `compose` does not call an agent or write files.
 
 ### 1. Write the specification
 
@@ -48,7 +58,7 @@ Give the [planner](prompts/plan/03305d06e5f4-create-plan.md) the specification, 
 
 > Return one JSON object per task. Keep focused tests with each change. Name required earlier results in `depends_on`. Stop if an input is missing.
 
-Each row links to one task file. The model and tool names are requests, not permissions.
+Each row links to one task file. [Read AUTH-4 field by field](docs/tasks.md#read-a-task-file) to see how one requirement becomes a task.
 
 | Task | Result | Needs |
 |---|---|---|
@@ -70,6 +80,8 @@ mix task.preview "$d/project.json" AUTH-4 \
   "$d/AUTH-1.json" "$d/AUTH-2.json" "$d/AUTH-3.json" "$d/AUTH-4.json" \
   "$d/AUTH-5.json" "$d/AUTH-6.json" "$d/DEV-1.json"
 ~~~
+
+Look for `# Task AUTH-4 (app)`. The prompt comes first. The preview excludes the other tasks and their results.
 
 Validation checks structure, not coverage. Ask a second agent to [review the plan](prompts/plan/fd8143e3df02-verify-plan.md) without editing it:
 
@@ -97,7 +109,7 @@ For example, [track a check](docs/hub.md#run-the-hub-and-cli) from the app check
 "$AT" track web checks AUTH-1 -- mix test test/account_test.exs
 ~~~
 
-Use the attempt ID to [assess the check](docs/hub.md#review-an-attempt). This records the test run, not the coding session. Task files support preview only. Do not pass a full preview to `run`: it adds the prompt again.
+Here `AUTH-1` labels the test run. It does not load `AUTH-1.json`. Use the attempt ID from stderr to [inspect and assess the check](docs/hub.md#review-an-attempt), not the coding session.
 
 For AUTH-6, give an independent reviewer the candidate and specification. Use synthetic accounts. Record pass, fail or untested for each row. Omit links, cookies and credentials. Ask the owner to approve the exact revision before merge.
 
@@ -105,7 +117,7 @@ For AUTH-6, give an independent reviewer the candidate and specification. Use sy
 
 ### 5. Release the approved app to dev
 
-1. Use DEV-1 to compare the candidate and live revisions. Check the evidence, recovery procedure and conditions for stopping.
+1. Repeat the step 3 preview with `DEV-1` instead of `AUTH-4`. Compare the candidate and live revisions. Check the evidence, recovery procedure and conditions for stopping.
 2. Ask the release owner to approve the exact artifact for `dev`. A merge or a passing review does not grant release authority.
 3. Follow the app’s release procedure as the authorized operator. Without that procedure or approval, stop at the readiness report.
 4. Confirm the live revision. Repeat sign-in, link reuse and sign-out with a test account. Confirm that the old cookie no longer grants access.

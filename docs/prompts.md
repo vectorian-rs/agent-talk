@@ -167,6 +167,9 @@ Use `tooling/git` for local changes, `tooling/gh` for GitHub and `tooling/jq` fo
 Use `tooling/ast-grep` for syntax patterns.
 Instrumentation-only tracking selects no prompt. For other tasks, append optional parts in the requested order.
 The catalog rejects unknown names, duplicate selections and extra activities. Project rules override reusable guidance.
+
+## Publish a prompt
+
 Write one focused instruction per file. Use a short lowercase slug with hyphens, for example `stacks/example.md`.
 Never edit a published file. For a revision, write an unprefixed draft beside the old file, such as `stacks/rust.md`.
 For profile edits, copy the active configuration to a draft outside the catalog. Edit only the draft.
