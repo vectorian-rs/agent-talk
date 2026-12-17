@@ -70,7 +70,7 @@ EOF
 )
 ~~~
 
-Keep the directory private (0700) and the file owner-only (0600). To use another location, set `AGENT_TALK_CONFIG` to the same absolute **path** in both terminals. Never put the token in an environment variable or an argument. Restart the hub after editing the config or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
+Keep the configuration outside Git worktrees. Use a private directory (0700) and the file owner-only (0600). To use another location, set `AGENT_TALK_CONFIG` to the same absolute **path** in both terminals. Never put the token in an environment variable or an argument. Restart the hub after editing the config or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
 
 Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none); `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
 </details>

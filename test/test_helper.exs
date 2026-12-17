@@ -3,8 +3,17 @@ ExUnit.start()
 
 defmodule AgentTalk.TestConfig do
   def create(dir) do
-    private = Path.join(dir, "private")
+    # ExUnit's :tmp_dir is inside the repository. Credentials must live outside it.
+    {tmp, 0} = System.cmd("/bin/pwd", ["-P"], cd: System.tmp_dir!())
+
+    private =
+      Path.join(
+        String.trim_trailing(tmp, "\n"),
+        "agent-talk-" <> Base.hex_encode32(:crypto.strong_rand_bytes(12))
+      )
+
     File.mkdir!(private)
+    ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(private) end)
     File.chmod!(private, 0o700)
     path = Path.join(private, "config.json")
 

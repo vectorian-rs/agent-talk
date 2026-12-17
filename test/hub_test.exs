@@ -229,6 +229,20 @@ defmodule AgentTalk.HubTest do
     end
   end
 
+  test "the CLI refuses a private config inside the checkout", ctx do
+    {_, path} = List.keyfind(ctx.env, "AGENT_TALK_CONFIG", 0)
+    File.mkdir!(Path.join(Path.dirname(path), ".git"))
+
+    {error, 1} =
+      System.cmd(Path.expand("bin/agent-talk"), ~w(compose @plan),
+        env: ctx.env,
+        stderr_to_stdout: true
+      )
+
+    assert error =~ "invalid private Agent Talk configuration"
+    refute error =~ ctx.token
+  end
+
   test "credentials stay out of child environment, dashboard and history", ctx do
     args =
       ~w(track p1 a1 private_label -- sh -c) ++

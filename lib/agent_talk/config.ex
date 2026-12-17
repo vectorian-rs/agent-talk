@@ -26,7 +26,9 @@ defmodule AgentTalk.Config do
     with :absolute <- Path.type(file),
          {uid, 0} <- System.cmd("/usr/bin/id", ["-u"]),
          owner = String.to_integer(String.trim(uid)),
-         true <- private?(Path.dirname(file), owner, :directory),
+         directory = Path.dirname(file),
+         true <- private?(directory, owner, :directory),
+         true <- canonical_dir?(directory, :config),
          true <- private?(file, owner, :regular),
          {:ok, bytes} <- File.read(file),
          {:ok, %{"token" => token, "projects" => _} = config} when map_size(config) == 2 <-
@@ -77,7 +79,7 @@ defmodule AgentTalk.Config do
     directory = project["directory"]
 
     unless absolute?(directory) and Path.expand(directory) == directory and
-             canonical_dir?(directory),
+             canonical_dir?(directory, :project),
            do: raise(ArgumentError, "Expected an existing canonical project directory")
 
     guidance = Map.drop(project, ~w(directory profiles))
@@ -90,10 +92,10 @@ defmodule AgentTalk.Config do
     }
   end
 
-  defp canonical_dir?("/"), do: true
-
-  defp canonical_dir?(path) do
-    match?({:ok, %{type: :directory}}, File.lstat(path)) and canonical_dir?(Path.dirname(path))
+  defp canonical_dir?(path, scope) do
+    match?({:ok, %{type: :directory}}, File.lstat(path)) and
+      (scope == :project or File.lstat(Path.join(path, ".git")) == {:error, :enoent}) and
+      (path == "/" or canonical_dir?(Path.dirname(path), scope))
   end
 
   defp profile!(profile) do

@@ -33,6 +33,23 @@ defmodule AgentTalk.ConfigTest do
     end
   end
 
+  test "reject credentials below a Git directory or linked worktree marker", ctx do
+    root = Path.dirname(ctx.path)
+    nested = Path.join(root, "nested")
+    File.mkdir!(nested)
+    File.chmod!(nested, 0o700)
+    file = Path.join(nested, "config.json")
+    File.rename!(ctx.path, file)
+    assert Config.load!(ctx.catalog, file)
+
+    marker = Path.join(root, ".git")
+    File.mkdir!(marker)
+    reject(%{ctx | path: file})
+    File.rmdir!(marker)
+    File.write!(marker, "gitdir: /example/worktrees/linked\n")
+    reject(%{ctx | path: file})
+  end
+
   test "reject nonprivate files, symlinks, invalid JSON and duplicate IDs", ctx do
     File.chmod!(ctx.path, 0o644)
     reject(ctx)
