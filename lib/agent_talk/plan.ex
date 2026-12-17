@@ -54,8 +54,12 @@ defmodule AgentTalk.Plan do
              tools -- project["tools"] == [],
            do: raise(ArgumentError, "invalid fields or guidance at task #{index}")
 
-    [activity] ++
-      keys("stacks", stacks) ++ keys("verification", methods) ++ keys("tooling", tools)
+    verification = keys("verification", methods)
+
+    unless Prompts.compatible_methods?(activity, verification),
+      do: raise(ArgumentError, "incompatible verification methods at task #{index}")
+
+    [activity] ++ keys("stacks", stacks) ++ verification ++ keys("tooling", tools)
   end
 
   defp keys(folder, names), do: Enum.map(names, &(folder <> "/" <> &1))

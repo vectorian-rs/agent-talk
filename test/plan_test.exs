@@ -88,6 +88,28 @@ defmodule AgentTalk.PlanTest do
              ~w(build/implement-backend stacks/rust verification/property tooling/mise)
   end
 
+  test "TLA+ tasks stay separate and the whole plan must use compatible methods", ctx do
+    [first, second | _] = ctx.tasks
+
+    author =
+      Map.merge(first, %{
+        "activity" => "build/create-formal-verification",
+        "methods" => ["create-tla"]
+      })
+
+    verifier = Map.merge(second, %{"activity" => "build/verify", "methods" => ["verify-tla"]})
+    tasks = [author, verifier]
+    assert "verification/create-tla" in preview(ctx, tasks).parts
+    review = preview(ctx, tasks, "B2")
+    assert "verification/verify-tla" in review.parts
+    refute "verification/create-tla" in review.parts
+
+    for methods <- [~w(create-tla), ~w(create-tla verify-tla), ~w(verify-tla tla)] do
+      invalid = %{verifier | "methods" => methods}
+      assert_raise ArgumentError, ~r/task 2/, fn -> preview(ctx, [author, invalid]) end
+    end
+  end
+
   test "reject ambiguous tasks and invalid settings before returning any preview", ctx do
     task = hd(ctx.tasks)
 
