@@ -1,5 +1,15 @@
 # JSONL instrumentation
 
+## Which changes improve delivery?
+
+We want to compare the cost and time of meeting the same requirements across vendors, versions and dates. A faster model can cost more if it needs extra reviews. A new harness can reduce tool failures without changing the model. A planning prompt can prevent a defect that would otherwise appear after deployment.
+
+To tell these effects apart, link the task and checks to the exact configuration, each attempt and the independent assessment. Change one component at a time when possible. Keep prices separate from usage. A price cut can reduce spend without changing how much work the agent does.
+
+See the [comparison design](research/agent-workflows.md#a-comparison-agent-talk-should-support) for repeated trials, unknown model versions and approval criteria. These are goals. The reader below measures one command, not the full project or human review time.
+
+## What the client records today
+
 The current CLI owns this reader. The [MVP specification](mvp-spec.md) assigns it to a supervised server worker.
 
 Use JSONL on stdout for agent metrics. Plain command tracking requires no event stream.
