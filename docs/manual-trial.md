@@ -70,7 +70,7 @@ The hub saves the model identifier and usage metrics. The answer and arguments s
 
 ## 4. Check the result
 
-Check that the dashboard lists `a1` and `pi` separately for the same digest. Confirm stage, digest, completion, duration and exit status.
+Check that the dashboard lists `a1` and `pi` separately for the same digest. Use `show` below to check the Pi attempt’s duration (`elapsed_ms`) and exit status (`exit`). Both are `null` until the hub records completion.
 Check the answer against these criteria:
 
 - Reject whitespace-only names. Preserve valid names. Give one example and expected result for each.

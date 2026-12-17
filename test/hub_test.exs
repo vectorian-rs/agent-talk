@@ -316,12 +316,14 @@ defmodule AgentTalk.HubTest do
 
     assert %{
              "exit" => 7,
+             "elapsed_ms" => elapsed,
              "pi" => %{"input" => 42, "messages" => 1, "complete" => true},
              "model_input" => "unknown",
              "manifest" =>
                %{"profile" => "plan", "config" => name, "components" => [_, _, stage]} = manifest
            } = JSON.decode!(out)
 
+    assert is_integer(elapsed) and elapsed >= 0
     assert manifest["config_digest"] == Application.fetch_env!(:agent_talk, :catalog_digest)
     assert name == Prompts.config_name(manifest["config_digest"])
     assert manifest["renderer"] == "markdown-v1"
@@ -333,6 +335,7 @@ defmodule AgentTalk.HubTest do
   test "an interrupted attempt stays unknown; completion is single use" do
     id = Store.record(~w(p1 a1 t1), "track", "-")
     assert {_, [[_, _, _, _, _, nil, nil, nil]]} = Store.snapshot()
+    assert %{elapsed_ms: nil} = Store.details(id)
     refute Store.assess(id, "verified")
     assert Store.finish(id, 1)
     refute Store.finish(id, 0)
