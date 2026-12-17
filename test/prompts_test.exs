@@ -91,6 +91,47 @@ defmodule AgentTalk.PromptsTest do
     end
   end
 
+  test "TLA+ author and verifier compose independently and replay" do
+    catalog = Prompts.load("prompts")
+
+    for {profile, activity, method, other} <- [
+          {"@create-tla", "build/create-formal-verification", "verification/create-tla",
+           "verification/verify-tla"},
+          {"@verify-tla", "build/verify", "verification/verify-tla", "verification/create-tla"}
+        ] do
+      assert {:ok, pack} = Prompts.compose(catalog, [profile])
+
+      assert pack.stage == "build"
+      assert pack.parts == ["base/standard-english", activity, method, "tooling/mise"]
+      assert pack.prompt =~ catalog.files[method].body
+      refute pack.prompt =~ catalog.files[other].body
+      refute "verification/tla" in pack.parts
+
+      assert {:ok, manual} = Prompts.compose(catalog, [activity, method])
+      assert manual.parts == [activity, method]
+      assert Prompts.replay!("prompts", Prompts.manifest(pack)).prompt == pack.prompt
+    end
+  end
+
+  test "reject mixed TLA+ roles and mismatched activities after expanding profiles" do
+    catalog = Prompts.load("prompts")
+
+    for parts <- [
+          ~w(@create-tla verification/verify-tla),
+          ~w(@verify-tla verification/create-tla),
+          ~w(@verify-tla verification/tla),
+          ~w(@create-tla verification/tla),
+          ~w(@verify-protocol verification/verify-tla),
+          ~w(@build verification/create-tla),
+          ~w(build/verify verification/create-tla),
+          ~w(build/create-formal-verification verification/verify-tla),
+          ~w(build/verify verification/tla stacks/rust verification/verify-tla),
+          ~w(deploy/release verification/create-tla)
+        ] do
+      assert :error = Prompts.compose(catalog, parts)
+    end
+  end
+
   test "profiles separate selected guidance from stack-specific permissions" do
     catalog = Prompts.load("prompts")
 
@@ -133,6 +174,23 @@ defmodule AgentTalk.PromptsTest do
     path = Path.join(dir, Prompts.load(dir).files["base/ponytail"].path)
     File.write!(path, "changed")
     assert_raise ArgumentError, ~r/invalid prompt/, fn -> Prompts.load(dir) end
+  end
+
+  test "replay the stage-based TLA+ verifier with its original manifest" do
+    manifest = %{
+      "config" => "086b051db85b-config.json",
+      "config_digest" => "086b051db85bd7034640612b1a850e4b90853b22c95242c74ea2e2e1e807a404",
+      "renderer" => "markdown-v1",
+      "profile" => "verify-tla",
+      "stage" => "verify",
+      "allowed_tools" => ~w(git rg mise java tla),
+      "components" => ~w(base/df486f2ddaf8-standard-english.md stages/38ffc10239db-verify.md
+                        verification/b3820067341c-verify-tla.md tooling/b4f687e4971d-mise.md),
+      "digest" => "0bffe09b63497021d7739638c263e0eaa8bd2c4818d063a28ff3153377859e85"
+    }
+
+    assert Prompts.replay!("prompts", manifest).prompt =~
+             "# Independently verify a TLA+ specification"
   end
 
   test "replay a manual activity from the previous pinned catalog" do

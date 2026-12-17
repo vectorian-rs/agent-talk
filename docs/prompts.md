@@ -1,15 +1,25 @@
 # Shared prompts
 
-Start with [one activity from a plan](tasks.md). Use a profile for a reusable standalone selection.
+## Plan, Build, Deploy
+
+Choose [one activity](tasks.md) or a profile that combines instructions for a common task. Preview the prompt before running it. The phases below are not mandatory steps.
+
+| Phase | What to do | Prompt selection on this checkout |
+|---|---|---|
+| Plan | Break a goal into ordered tasks. State what each task needs, what it should produce and how to check it. | `@plan` |
+| Build | Implement the change, create verification artifacts, and verify the result against the contract. Record evidence and unresolved findings for the exact revision. | `@build`, `@simplify`, `@verify-change`, `@verify-performance`, or the TLA+ pair below |
+| Deploy | Check release readiness against the verified revision, target, approval and recovery plan. Confirm the live revision and a user-visible outcome if authorized to release. | `@deploy`; use `@troubleshoot` to investigate failures |
+
+For ordinary testing, group the selected methods into one **create-tests** task and one **verify-tests** task rather than making a separate task or prompt for each method. Use `@build` with the relevant [verification methods](#verification-methods) to create the tests, then `@verify-change` (or a more relevant existing profile) to independently check them and the implementation. These are task labels, not new prompt selectors.
 
 ## Profiles
 
 Choose a profile. Add relevant roles, stacks and methods. The profile lists allowed tools. Enforce permissions in the harness or runtime.
-The [pinned catalog](../prompts/4ca9ec1f3083-config.json) selects one version of each Markdown file and defines the profiles.
+The [pinned catalog](../prompts/75c88d4b98fc-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust
-agent-talk compose @build roles/backend stacks/elixir
+agent-talk compose build/implement-infra stacks/terraform
 agent-talk compose @build roles/frontend stacks/astro
 agent-talk compose @verify-change roles/backend stacks/rust verification/property
 ~~~
@@ -17,12 +27,12 @@ agent-talk compose @verify-change roles/backend stacks/rust verification/propert
 Each profile lists its base prompts. Plan, build and simplify select both. Verification selects only standard English.
 Manual selection adds no base prompts. Use `agent-talk compose build/implement base/ponytail` to select one.
 
-The build profile lists git, fd, rg, mise and jq. Rust adds Cargo. Elixir adds Mix. Astro adds Bun.
+The build profile lists git, fd, rg, mise and jq. Rust adds Cargo. Astro adds Bun.
 Only `guidance` loads tool instructions. The build profile loads mise guidance.
 
 Example: fix a Rust API response. Inspect the Git diff, find modules with fd and trace callers with rg.
 Use the project's mise tasks for Cargo tests. Check a synthetic JSON response with jq. No GitHub access is necessary.
-Preview with `agent-talk compose @build roles/backend stacks/rust | jq '{allowed_tools, components, prompt}'`.
+Use `agent-talk compose --text @build roles/backend stacks/rust` to read the prompt and its tool policy.
 
 An empty list instructs the agent to use no external tools. Guidance must reference an allowed tool. Repeated tools and inline tooling parts invalidate profiles.
 Pi uses `--tools` to select harness tools. Bash can start other executables with its local permissions.
@@ -30,12 +40,15 @@ Use a separate runtime policy to restrict child processes. Obtain explicit permi
 
 | Choose | When |
 |---|---|
-| `@plan` or `@plan-team` | Scope a task alone or prepare an explicit handoff. |
-| `@build roles/backend stacks/elixir` or `@build roles/backend stacks/rust` | Implement a backend change in a project that uses mise. |
+| `@plan` | Create a plan from a specification. |
+| `@plan-team` | Add a [handoff](../prompts/team/03412f077559-handoff.md) to `@plan` for the next owner. It does not launch a team or assign work. |
+| `@build roles/backend stacks/rust` | Implement a backend change in a project that uses mise. |
 | `@build roles/frontend stacks/astro` | Implement an Astro frontend change with mise and Bun. |
 | `@simplify` | Review a working change for unnecessary complexity. |
 | `@verify-change` | Check a rule and its real caller with unit and integration tests. |
-| `@verify-protocol` | Check protocol properties with TLA+ through mise. |
+| `@create-tla` | Create or improve a bounded model, its configurations and reproducible checks. |
+| `@verify-tla` | Independently verify a frozen model against the implementation and contract. |
+| `@verify-protocol` | Run the existing single-session protocol checks through mise. |
 | `@verify-performance` | Measure a workload against an agreed budget. |
 | `@deploy` or `@troubleshoot` | Check release readiness or investigate a failure. Neither grants authority. |
 
@@ -47,20 +60,69 @@ Pin the reviewed composition digest for execution. The same profile name can ref
 
 These examples use the current CLI. The [MVP](mvp-spec.md) moves command selection and execution to the server.
 
-Install one reviewed Agent Talk revision on the workstation. Run one hub and point all clients at that checkout.
+Use one hub for all registered projects.
 Keep project files, checks and release policy in the owning project. For the server MVP, read [plan progress](mvp-spec.md#planned-task-api) through the API.
-Record the selection and optional approved digest there.
+For the current CLI, use a [registered project and execution profile](../README.md#register-two-example-projects). A reviewed digest is required for every `run`.
 
-Preview the exact selection before accepting a new digest:
+Preview the instructions for a Rust backend task. `--text` shows the parts in order, the complete prompt and its digest. It does not create an attempt.
 
 ~~~sh
-"$AT" compose build/implement-backend stacks/elixir | jq '{parts, digest, prompt}'
+"$AT" compose --text build/implement-backend stacks/rust
 ~~~
 
-Record the reviewed digest beside the project's task definition. In a later session, pass that saved value unchanged:
+~~~text
+Parts: build/implement-backend, stacks/rust
+
+# Implement a backend change
+
+Trace one request through its actual caller. Reproduce the gap before editing.
+Change only the assigned behavior. Test the response and stored effects on success and refusal.
+Return the revision, changed contract and check results.
+
+# Rust
+
+Use the project's Cargo targets and feature sets. Keep ownership and error paths explicit.
+Check boundary conversions and resource cleanup. Exercise relevant failure variants without relying on panics.
+
+Digest: 0c97fce715432fe32593bcc480e656fed49e074bbcedbcd9fe910eb077d8fdd7
+~~~
+
+<details>
+<summary>Full JSON response for the same selection</summary>
+
+Omit `--text` for scripts. This returns the same prompt and digest, plus the source files, catalog version and renderer. The JSON below is formatted for readability.
 
 ~~~sh
-AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build/implement-backend stacks/elixir -- cat < task.md
+"$AT" compose build/implement-backend stacks/rust
+~~~
+
+~~~json
+{
+  "config": "75c88d4b98fc-config.json",
+  "prompt": "# Implement a backend change\n\nTrace one request through its actual caller. Reproduce the gap before editing.\nChange only the assigned behavior. Test the response and stored effects on success and refusal.\nReturn the revision, changed contract and check results.\n\n# Rust\n\nUse the project's Cargo targets and feature sets. Keep ownership and error paths explicit.\nCheck boundary conversions and resource cleanup. Exercise relevant failure variants without relying on panics.\n",
+  "parts": [
+    "build/implement-backend",
+    "stacks/rust"
+  ],
+  "digest": "0c97fce715432fe32593bcc480e656fed49e074bbcedbcd9fe910eb077d8fdd7",
+  "stage": "build",
+  "components": [
+    "build/01af86549eb8-implement-backend.md",
+    "stacks/ff0eb9b3f9e9-rust.md"
+  ],
+  "config_digest": "75c88d4b98fc50e1de6ccbc8776df68901d0967b949f558a677e90b91cc231ef",
+  "renderer": "markdown-v1"
+}
+~~~
+
+</details>
+
+Review your own preview, then paste its `Digest` value, not the catalog's `config_digest`. The value above belongs to this example. Use the same selection when running the task:
+
+~~~sh
+printf 'Reviewed digest: '
+read -r REVIEWED_DIGEST
+AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build/implement-backend stacks/rust -- cat < task.md
 ~~~
 
 Use only the saved digest for the pin. The server rejects stale pins.
@@ -93,7 +155,7 @@ Only composed attempts support replay. The manifest excludes the task, harness c
 | `base/` | First, in explicit selection order | Ponytail, standard English |
 | `plan/`, `build/`, `deploy/` | Exactly one activity | [Select by input and output](tasks.md) |
 | `roles/` | Optional | Frontend or backend checks |
-| `stacks/` | Optional | Astro, TypeScript, Terraform, Rust or Elixir conventions |
+| `stacks/` | Optional | Stack conventions, such as Rust, Astro, TypeScript and Terraform |
 | `tooling/` | Optional | mise, Cargo, Mix, Bun, tla, fd, rg, RTK, Hashline, Git, gh, jq and ast-grep |
 | `verification/` | Optional | [Select by risk](#verification-methods) |
 | `team/` | Optional | Owner, evidence and next decision |
@@ -132,13 +194,36 @@ Use `build/implement` to add missing tests. Use `build/verify` to run existing c
 | `verification/simulation` | Can event ordering or faults break recovery? | Replayable schedules and invariant checks |
 | `verification/formal` | What holds under explicit assumptions? | Checked properties, scope and remaining obligations |
 
-Add `verification/tla` for TLA+ model checking.
+Use `@verify-protocol` for a single-session `verification/tla` check. For independent review use the pair below.
 
 ## TLA+ modeling
 
-Select `verification/tla` for behavior that depends on action order. Select the application stack separately.
-Use `build/create-formal-verification` to write the model and configurations. Use `build/verify` to check them independently without editing the design.
-Use the project's pinned checker task first. For a standalone model, the Rust [tla-checker](https://crates.io/crates/tla-checker) CLI uses this form:
+Use this Build workflow for a new or existing feature when action ordering, concurrency, retries or recovery matter. Prefer ordinary tests if a bounded model would not answer a distinct question.
+
+| Profile | Plan activity | Plan `methods` |
+|---|---|---|
+| `@create-tla` | `build/create-formal-verification` | `["create-tla"]` |
+| `@verify-tla` | `build/verify` | `["verify-tla"]` |
+
+Use two tasks. If `M1` creates the model, set `"depends_on": ["M1"]` on the verifier. Bind the frozen candidate and neutral reproduction instructions, not the author's analysis.
+The catalog rejects the wrong activity, both methods together, or either one with the combined `verification/tla` method. Plan selections do not inherit profile tool policies.
+
+1. **Prepare the task.** Pin the implementation revision. Record the scope, original contract and acceptance criteria, allowed artifact paths, approved checker and commands, and evidence locations. For multiple features, keep one record per task so another session can resume.
+2. **Create.** Run [create-tla](../prompts/verification/3b327d19f39d-create-tla.md) in a dedicated checkout. The author maps the implementation to a model, checks the baseline, and produces deliberate faults and reachability witnesses. Keep the run logs and conclusions outside the candidate.
+3. **Freeze.** Capture all approved candidate files, including new files, in Git and record the tree ID (for a candidate commit, use `git rev-parse <candidate-commit>^{tree}`) and a checkout reference. Give the verifier the original task, revision and tree IDs, approved commands, and neutral reproduction instructions. Do not send the author's reasoning, conclusions, or run logs.
+4. **Verify.** Run [verify-tla](../prompts/verification/b3820067341c-verify-tla.md) in a fresh session and a separate checkout. The verifier reads the implementation before the model, reruns the checks, and executes at least one independent challenge. Store the report and scratch artifacts outside the frozen tree.
+5. **Decide.** Continue on `PASS`. For `REVISE`, send actionable findings back to the author, then freeze a new candidate and use a fresh verifier session; default to at most two corrective rounds after the first verification. Report `IMPLEMENTATION_GAP` to the code owner without fixing production code in this workflow. Resolve missing inputs before retrying `BLOCKED`; for `NOT_APPLICABLE`, record the recommended alternative. Preserve the verdict and evidence links in the task record.
+
+Preview each profile separately and run it with its own reviewed digest and task input, as shown above. You can also give the linked Markdown file and required inputs directly to a clean session without Agent Talk.
+
+~~~sh
+"$AT" compose --text @create-tla
+"$AT" compose --text @verify-tla
+~~~
+
+Use the project's pinned checker task first (for example, TLC). If an approved tool is not allowed by the profile, use a reviewed manual selection with an appropriate runtime policy or report `BLOCKED`. The two prompts are stack-independent. Passing runs establish properties only for the explored model and bounds, not arbitrary implementation executions.
+
+For the existing `verification/tla` component, the Rust [tla-checker](https://crates.io/crates/tla-checker) CLI uses this form:
 
 ~~~sh
 tla --version

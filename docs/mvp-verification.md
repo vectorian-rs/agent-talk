@@ -1,14 +1,14 @@
 # MVP implementation review
 
-**Server MVP incomplete.** The [reviewed revision](https://github.com/vectorian-rs/agent-talk/commit/ccf1947e53b3416186a4f18cebd691d5fef43439) implements client execution.
+**Server MVP incomplete.** Step 1 adds API authentication and a project registry. Execution still runs on the client.
 No [MVP scenario](mvp-spec.md#acceptance-scenarios) passes end to end. Partial means an existing test covers only part of the scenario.
 
 ## Findings
 
-| Scenario | Status | Evidence at the reviewed revision |
+| Scenario | Status | Current evidence and remaining gaps |
 |---|---|---|
 | R1.S1 | Missing | The [CLI](../lib/agent_talk/cli.ex) calls the runner and waits. The [server](../lib/agent_talk/application.ex) starts only storage and HTTP. |
-| R1.S2 | Partial | [HTTP checks](../lib/agent_talk/web.ex) reject stale pins. The API accepts empty pins and unauthenticated starts and finishes. It lacks request deduplication. |
+| R1.S2 | Partial | [Configuration tests](../test/config_test.exs) cover invalid registrations and project-specific guidance. [Hub tests](../test/hub_test.exs) exercise the CLI and HTTP listener, including missing/wrong credentials, cross-project profiles, stale or absent pins, malformed requests and overrides. Refusals leave SQLite unchanged and launch nothing. Request deduplication, capacity and server launch remain open. |
 | R1.S3 | Missing | No authenticated planned-task submission, input resolution or approval enforcement. |
 | R2.S1 | Partial | [CLI tests](../test/cli_test.exs) cover status and interrupts. The [runner](../lib/agent_talk/runner.ex) waits indefinitely. No server cancellation or recovery exists. |
 | R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover accounting and framing. The client inherits stderr. [Dependencies](../mix.exs) include no OpenTelemetry exporter. |
@@ -17,7 +17,7 @@ No [MVP scenario](mvp-spec.md#acceptance-scenarios) passes end to end. Partial m
 
 ## Baseline checks
 
-Run in the Agent Talk checkout after `mix deps.get`:
+Run these checks in the Agent Talk checkout:
 
 ~~~sh
 mix format --check-formatted
@@ -26,7 +26,14 @@ mix test --warnings-as-errors --seed 27
 mix hex.audit
 ~~~
 
-Formatting and compilation passed. ExUnit passed 35 tests. Hex reported no retired packages or security advisories.
+### Step 1 checks
+
+Formatting, compilation with warnings as errors, 57 tests (seed 27) and Hex audit passed. The pre-change interruption test timed out once, then passed in isolation and in the full step 1 suite.
+An isolated startup without configuration failed before SQLite opened. With the [two-project example](../README.md#register-two-example-projects), the real CLI recorded exits 0 and 1 and a pinned run with byte-identical input, then retrieved and assessed the run. The temporary credential was absent from the hub log, dashboard, preview, command log and SQLite file. No model or telemetry service was used.
+
+### Historical [client baseline](https://github.com/vectorian-rs/agent-talk/commit/ccf1947e53b3416186a4f18cebd691d5fef43439)
+
+Before authentication, formatting and compilation passed. ExUnit passed 35 tests. Hex reported no retired packages or security advisories.
 The [README examples](../README.md#start-the-hub) produced three expected SQLite records in a clean checkout. The pinned input matched byte for byte.
 These checks use synthetic data. They exercise the existing CLI contract. No provider or Honeycomb service participated.
 

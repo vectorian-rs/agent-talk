@@ -14,6 +14,21 @@ defmodule AgentTalk.Prompts do
 
   def activity?(key), do: is_binary(key) and String.starts_with?(key, @activity_prefixes)
 
+  @tla_methods ~w(verification/tla verification/create-tla verification/verify-tla)
+
+  # Retained stage-based catalogs predate activity constraints. Replay them unchanged.
+  def compatible_methods?("stages/" <> _, _), do: true
+
+  def compatible_methods?(activity, parts) do
+    case Enum.filter(parts, &(&1 in @tla_methods)) do
+      [] -> true
+      ["verification/tla"] -> true
+      ["verification/create-tla"] -> activity == "build/create-formal-verification"
+      ["verification/verify-tla"] -> activity == "build/verify"
+      _ -> false
+    end
+  end
+
   def hash(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
 
   def config_name(digest) do
@@ -227,6 +242,7 @@ defmodule AgentTalk.Prompts do
     keys = base ++ [activity] ++ extras
 
     if Enum.all?(extras, &optional?/1) and Enum.uniq(keys) == keys and
+         compatible_methods?(activity, extras) and
          Enum.all?(keys, &Map.has_key?(catalog.files, &1)) do
       files = Enum.map(keys, &Map.fetch!(catalog.files, &1))
       prompt = Enum.map_join(files, "\n", & &1.body)

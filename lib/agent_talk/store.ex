@@ -45,18 +45,19 @@ defmodule AgentTalk.Store do
     rows =
       query(
         db,
-        "SELECT manifest,metrics,exit_code,outcome FROM details JOIN attempts USING(id) WHERE id=?",
+        "SELECT manifest,metrics,exit_code,elapsed_ms,outcome FROM details JOIN attempts USING(id) WHERE id=?",
         [id]
       )
 
     details =
       case rows do
-        [[manifest, metrics, code, outcome]] ->
+        [[manifest, metrics, code, elapsed_ms, outcome]] ->
           %{
             manifest: JSON.decode!(manifest),
             model_input: "unknown",
             pi: metrics && JSON.decode!(metrics),
             exit: code,
+            elapsed_ms: elapsed_ms,
             outcome: outcome
           }
 
@@ -103,7 +104,7 @@ defmodule AgentTalk.Store do
       query(
         db,
         """
-        SELECT project, agent, task, stage, digest, datetime(started_ms/1000,'unixepoch'), elapsed_ms, exit_code, outcome
+        SELECT project, agent, stage, digest, datetime(started_ms/1000,'unixepoch'), elapsed_ms, exit_code, outcome
         FROM attempts ORDER BY rowid DESC LIMIT 100
         """,
         []

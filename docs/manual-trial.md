@@ -2,15 +2,25 @@
 
 This trial uses the current CLI. It cannot verify [server execution](mvp-spec.md).
 
-Use synthetic data. Check the [Elixir prerequisites](../README.md#start-the-hub). The terminal examples use Bash and jq.
+Use synthetic data to preview a prompt, inspect the input and assess one result.
 Only step 3 calls a model provider. Obtain approval for the provider, model and budget before that step.
 
 ## 1. Start the hub
 
-In terminal A, use the reviewed checkout that contains this guide. Keep the hub running.
+In terminal A, [configure the hub](../README.md#register-two-example-projects). Keep `p1`'s `a1` profile for the preview. Add a separate `pi` profile to the same project so the dashboard does not average preview times with model runs.
+
+Use the absolute path from `command -v pi` instead of the example path. The `profiles` object for `p1` should look like this:
+
+~~~json
+{
+  "a1": {"executable": "/bin/cat", "args": [], "timeout_ms": 5000},
+  "pi": {"executable": "/absolute/path/to/pi", "args": ["-p", "--mode", "json"], "timeout_ms": 120000}
+}
+~~~
+
+Start or restart the hub in the Agent Talk checkout. Keep it running.
 
 ~~~bash
-mix deps.get
 mix run --no-halt
 ~~~
 
@@ -22,15 +32,15 @@ Open [the dashboard](http://127.0.0.1:4737/). Start terminal B in the same check
 AT="$PWD/bin/agent-talk"
 trial=$(mktemp -d) && cd "$trial" || exit 1
 printf '%s\n' 'A form accepts whitespace-only names. Plan the smallest change to reject them and retain valid names. Give one example of each. Use only these facts. Return at most six lines.' > task.md
-"$AT" compose @plan > preview.json && jq -r '.components[], .prompt, .digest' preview.json
+"$AT" compose --text @plan
 ~~~
 
 Check Ponytail, standard English, Create a plan and the empty external tool policy, in that order. No attempt exists yet.
-After review, pin the saved preview. Use a local command to see exactly what the harness will receive on stdin.
+After review, paste the value after `Digest:` below. Use a local command to see exactly what the harness will receive on stdin.
 
 ~~~bash
-pin=$(jq -er .digest preview.json) || exit 1
-AGENT_TALK_PIN="${pin:?}" "$AT" run demo preview form @plan -- cat < task.md
+read -r -p 'Reviewed digest: ' pin
+AGENT_TALK_PIN="${pin:?}" "$AT" run p1 a1 form @plan -- cat < task.md
 ~~~
 
 Check the reviewed prompt, the Task heading and the task text. The hub records this preview as a separate attempt.
@@ -44,7 +54,7 @@ Choose a model from `pi --list-models`. Keep the model fixed across comparisons.
 
 ~~~bash
 read -r -p 'Pi provider/model: ' model
-AGENT_TALK_PIN="${pin:?}" "$AT" --pi-json run demo pi form @plan -- \
+AGENT_TALK_PIN="${pin:?}" "$AT" --pi-json run p1 pi form @plan -- \
   pi -p --mode json --no-session --no-tools --no-extensions --no-mcp \
   --no-skills --no-prompt-templates --no-context-files --no-approve \
   --model "${model:?}" < task.md > answer.txt
@@ -60,7 +70,7 @@ The hub saves the model identifier and usage metrics. The answer and arguments s
 
 ## 4. Check the result
 
-Check the Pi row separately from the preview row. Confirm stage, digest, completion, duration and exit status.
+Check that the dashboard lists `a1` and `pi` separately for the same digest. Use `show` below to check the Pi attempt’s duration (`elapsed_ms`) and exit status (`exit`). Both are `null` until the hub records completion.
 Check the answer against these criteria:
 
 - Reject whitespace-only names. Preserve valid names. Give one example and expected result for each.
@@ -72,7 +82,7 @@ Leave missing evidence unassessed. The decision is final for this attempt.
 
 ~~~bash
 read -r -p 'Pi attempt ID: ' id
-"$AT" show "$id" | jq '{manifest, pi, exit}'
+"$AT" show "$id"
 read -r -p 'Outcome (verified or failed): ' outcome
 "$AT" assess "$id" "$outcome"
 ~~~

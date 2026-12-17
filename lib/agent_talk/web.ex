@@ -1,13 +1,13 @@
 defmodule AgentTalk.Web do
   @behaviour Plug
   import Plug.Conn
-  alias AgentTalk.{Prompts, Store}
+  alias AgentTalk.{Config, Plan, Prompts, Store}
 
   @impl true
-  def init(catalog), do: catalog
+  def init(config), do: config
 
   @impl true
-  def call(conn, catalog) do
+  def call(conn, config) do
     conn =
       conn
       |> put_resp_header("cache-control", "no-store")
@@ -25,10 +25,13 @@ defmodule AgentTalk.Web do
         |> put_resp_content_type("text/html")
         |> send_resp(200, AgentTalk.View.render(Store.snapshot()))
 
+      not authorized?(conn, config) ->
+        send_resp(conn, 401, "Unauthorized")
+
       conn.method == "POST" and get_req_header(conn, "content-type") == ["application/json"] ->
-        with {:ok, body, conn} <- read_body(conn, length: 4096),
-             {:ok, request} <- JSON.decode(body),
-             {:ok, response} <- dispatch(conn.request_path, request, catalog) do
+        with {:ok, body, conn} when byte_size(body) <= 4096 <- read_body(conn, length: 4096),
+             {:ok, request} <- Config.decode_json(body),
+             {:ok, response} <- dispatch(conn.request_path, request, config) do
           conn
           |> put_resp_content_type("application/json")
           |> send_resp(200, JSON.encode!(response))
@@ -41,18 +44,26 @@ defmodule AgentTalk.Web do
     end
   end
 
-  defp dispatch("/compose", parts, catalog) when is_list(parts),
+  defp authorized?(conn, %{token_hash: hash}) do
+    case get_req_header(conn, "authorization") do
+      ["Bearer " <> token] -> :crypto.hash_equals(:crypto.hash(:sha256, token), hash)
+      _ -> false
+    end
+  end
+
+  defp dispatch("/compose", parts, %{catalog: catalog}) when is_list(parts),
     do: Prompts.compose(catalog, parts)
 
   defp dispatch(
          "/start",
-         %{"labels" => [_, _, _] = labels, "parts" => parts, "pin" => pin} = req,
-         catalog
+         %{"labels" => [project, profile, _] = labels, "parts" => parts, "pin" => pin} = req,
+         config
        )
        when map_size(req) == 3 and is_list(parts) do
-    with true <- Enum.all?(labels, &label?/1),
-         {:ok, pack} <- package(catalog, parts),
-         true <- pin in ["", pack.digest] do
+    with true <- Enum.all?(labels, &Plan.label?/1),
+         %{profiles: profiles} <- config.projects[project],
+         true <- Map.has_key?(profiles, profile),
+         {:ok, pack} <- package(config.catalog, parts, pin) do
       manifest = Prompts.manifest(pack)
       id = Store.record(labels, pack.stage, pack.digest, manifest)
       {:ok, Map.put(pack, :id, id)}
@@ -78,7 +89,12 @@ defmodule AgentTalk.Web do
   end
 
   defp dispatch(_, _, _), do: :error
-  defp package(_, []), do: {:ok, %{stage: "track", prompt: "", digest: "-"}}
-  defp package(catalog, parts), do: Prompts.compose(catalog, parts)
-  defp label?(s), do: is_binary(s) and Regex.match?(~r/\A[a-zA-Z0-9_-]{1,40}\z/, s)
+  defp package(_, [], ""), do: {:ok, %{stage: "track", prompt: "", digest: "-"}}
+
+  defp package(catalog, parts, pin) do
+    case Prompts.compose(catalog, parts) do
+      {:ok, %{digest: ^pin} = pack} -> {:ok, pack}
+      _ -> :error
+    end
+  end
 end

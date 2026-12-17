@@ -7,12 +7,12 @@ defmodule AgentTalk.Application do
   end
 
   defp server do
+    config = AgentTalk.Prompts.load("prompts") |> AgentTalk.Config.load!()
     File.mkdir_p!("data")
-    catalog = AgentTalk.Prompts.load("prompts")
 
     [
       {AgentTalk.Store, "data/attempts.sqlite3"},
-      {Bandit, plug: {AgentTalk.Web, catalog}, ip: {127, 0, 0, 1}, port: 4737}
+      {Bandit, plug: {AgentTalk.Web, config}, ip: {127, 0, 0, 1}, port: 4737}
     ]
   end
 end

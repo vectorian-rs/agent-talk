@@ -1,16 +1,20 @@
 # Agent Talk
 
-Agent Talk compares local task attempts across projects, agents and prompt versions.
-It records execution results separately from your assessment of the work.
+Agent Talk lets you preview what an agent will receive, track a command and review its result. Compare attempts across projects and prompt versions on one dashboard.
 
-**MVP status: incomplete.** The current CLI runs commands. The target server owns execution, instrumentation and evidence.
+| I want to… | Use |
+|---|---|
+| See one task and its instructions without running it | [Preview a task](#preview-one-task-from-a-plan) |
+| Record a command’s exit code and duration | [Track a command](#run-the-hub-and-cli) |
+| Review a prompt and run the exact version I approved | [Compose and run](#try-a-prompt-without-a-model) |
+| Inspect a result and record my decision | [Review an attempt](#review-an-attempt) |
 
-[Architecture and requirements](docs/mvp-spec.md) · [Five implementation prompts](docs/implementation-plan.md) · [Verification](docs/mvp-verification.md)
+An exit code of zero means the command succeeded. Only your assessment marks the work verified.
 
 ## Preview one task from a plan
 
 Use [Plan, Build and Deploy](docs/tasks.md) to classify work. Set the project stacks and tools once.
-After setup, preview a frontend task in the Agent Talk checkout without a hub or model:
+Preview the example frontend task without starting a hub or calling a model:
 
 ~~~sh
 mix plan.preview examples/project.json examples/plan.json B1
@@ -18,26 +22,41 @@ mix plan.preview examples/project.json examples/plan.json B1
 
 The preview selects one activity, Astro, TypeScript and mise. It runs no task.
 
-## How the MVP will work
+## Plan, Build, Deploy
 
-1. Register a project directory and allowed commands on one local server.
-2. Submit a command by profile. For Pi, preview the prompt and submit its digest with the task.
-3. Close the CLI after it prints the attempt ID. The server runs the task independently.
-4. Inspect the result by ID. Check the evidence and record your assessment.
+- **Plan:** Define the contract, split the work into tasks, and decide what evidence each task needs.
+- **Build:** Implement the change and verify it before release. Create and review ordinary tests as one pair of tasks; use the [TLA+ prompt pair](docs/prompts.md#tla-modeling) when concurrency, ordering or recovery calls for a bounded model.
+- **Deploy:** Review the verification evidence for the exact revision and target. Release only with explicit approval.
 
-The dashboard compares attempts. SQLite keeps local history and approved evidence for future prompt evaluation.
-Honeycomb receives operational telemetry through OpenTelemetry. Private inputs and outputs stay outside telemetry.
+Agent Talk tracks individual attempts; it does not dispatch these phases automatically. See [the workflow and prompt layout](docs/prompts.md#plan-build-deploy).
 
 ## Start the hub
 
-These instructions use the **current CLI**. It starts commands in your directory and waits for them to exit.
-Use a trusted Unix workstation and regular user account. The current loopback API has no authentication.
-Install Elixir 1.19+, OTP 28.4+, Make and a C compiler. Install a C++ compiler if erlexec cannot download its monitor.
+One hub tracks attempts across projects. Register each project once, then use its ID and execution profile to record work.
+
+### Register two example projects
+
+The first project has three targets: a Rust API, an Astro website and Terraform infrastructure. These settings describe the project. For a standalone prompt, [select the stack explicitly](docs/prompts.md#profiles).
+
+From the Agent Talk checkout, run the [example script](examples/register-projects.sh) once with shell tracing off. It creates two project directories and a private configuration at `~/.config/agent-talk/config.json`. It refuses to overwrite an existing file.
+
+~~~sh
+sh examples/register-projects.sh
+~~~
+
+Keep the configuration outside Git worktrees. Use absolute paths without symlinks, a private directory (0700) and an owner-only file (0600). To use another location, set `AGENT_TALK_CONFIG` to the same absolute **path** in both terminals. Never put the token in an environment variable or an argument.
+
+Restart the hub after editing the configuration or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
+
+Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none); `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
+
+The hub checks the project and profile before recording an attempt. Commands still run locally with your permissions. Profile settings do not yet restrict local commands, arguments, environment or runtime.
+
+### Run the hub and CLI
 
 In the Agent Talk checkout, start the hub:
 
 ~~~sh
-mix deps.get
 mix run --no-halt
 ~~~
 
@@ -46,30 +65,33 @@ In a second terminal, set the absolute client path from the same checkout. Use i
 
 ~~~sh
 AT="$PWD/bin/agent-talk"
-"$AT" track p1 a1 t1 -- true
-"$AT" track p2 a2 t2 -- false
+"$AT" track p1 a1 t1 -- /bin/cat </dev/null
+"$AT" track p2 a2 t2 -- /bin/sh -c 'exit 1'
 ~~~
 
 Check both attempts on the dashboard. The second command exits with status 1. Neither command needs Pi or a model.
-The CLI prints each attempt ID on stderr. Use opaque project, agent and task labels.
+The CLI prints each attempt ID on stderr. Use a registered project and execution profile, then an opaque task label.
 Use 1–40 ASCII letters, digits, underscores or hyphens per label. Reuse the task label for a manual retry.
 
 ## Try a prompt without a model
 
-Preview the prompt and inspect its files, tool policy and digest. This example requires jq.
+Preview the instructions, allowed tools and digest for a planning task:
 
 ~~~sh
-preview=$("$AT" compose @plan) && printf '%s\n' "$preview" | jq '{components, allowed_tools, prompt, digest}'
+"$AT" compose --text @plan
 ~~~
 
-After review, pin the same digest. Use `cat` to see the exact input that a command receives.
+Review the prompt, then paste the value after `Digest:` at the prompt below. The command prints the exact input a model would receive. See [a complete text and JSON example](docs/prompts.md#use-one-checkout-across-projects).
 
 ~~~sh
-pin=$(printf '%s\n' "$preview" | jq -er .digest)
+printf 'Reviewed digest: '
+read -r pin
 printf '%s\n' 'Plan a check for blank names.' | AGENT_TALK_PIN="${pin:?}" "$AT" run p1 a1 t3 @plan -- cat
 ~~~
 
-Set `ATTEMPT_ID` to the ID from stderr. Check the prompt and task before recording a decision.
+## Review an attempt
+
+Set `ATTEMPT_ID` to the ID printed by the CLI. Inspect the result and check the work against the task before recording your decision.
 
 ~~~sh
 "$AT" show "${ATTEMPT_ID:?set the attempt ID}"
@@ -81,9 +103,9 @@ Use `failed` for a demonstrated failure. Leave missing evidence unassessed. Each
 ## Current limits
 
 - Use trusted foreground commands. They inherit your permissions. Prompt instructions cannot enforce tool restrictions.
-- Keep the compiled checkout in place. Check for surviving processes after interruption, especially during startup.
+- After an interruption, check whether the command is still running before you retry.
 - A failed start blocks execution. A failed completion warns once. Check effects before retrying.
-- All local users can read history. Keep secrets out of labels. Check each harness's network and retention settings.
+- Local users can see dashboard summaries, not task labels or API details. Keep secrets out of labels. Check each harness's network and retention settings.
 - SQLite stores labels, timing, exit, assessment, prompt manifest and optional Pi summary in `data/attempts.sqlite3`.
 - The current CLI keeps task text, arguments and answers outside the hub. It sends no OpenTelemetry data to Honeycomb.
 
@@ -91,7 +113,7 @@ Use `failed` for a demonstrated failure. Leave missing evidence unassessed. Each
 
 | Goal | Guide |
 |---|---|
-| Build and verify the server MVP | [Implementation plan](docs/implementation-plan.md) and [release gates](docs/mvp-verification.md#release-gates) |
+| Follow the server roadmap | [Requirements](docs/mvp-spec.md), [implementation plan](docs/implementation-plan.md) and [release gates](docs/mvp-verification.md#release-gates) |
 | Select, publish or replay prompt files | [Shared prompts](docs/prompts.md) |
 | Run Pi with an approved model and budget | [Manual trial](docs/manual-trial.md) |
 | Understand event accounting and private fingerprints | [Instrumentation](docs/instrumentation.md) |

@@ -1,6 +1,6 @@
 {
   "targets": {
-    "api": ["elixir"],
+    "api": ["rust"],
     "web": ["astro", "typescript"],
     "infra": ["terraform"],
     "dev": [],

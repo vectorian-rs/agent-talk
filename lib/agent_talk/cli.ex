@@ -1,38 +1,78 @@
 defmodule AgentTalk.CLI do
   @moduledoc "Local client. Only labels, prompt selections and results cross the loopback interface."
-  alias AgentTalk.{Prompts, Runner}
+  alias AgentTalk.{Config, Plan, Prompts, Runner}
 
   def main(args) do
-    port = System.get_env("AGENT_TALK_PORT", "4737")
-
-    unless Regex.match?(~r/\A[0-9]{1,5}\z/, port) and String.to_integer(port) in 1..65535,
-      do: usage()
-
-    {:ok, _} = Application.ensure_all_started(:inets)
-    dispatch(args, "http://127.0.0.1:#{port}/")
+    dispatch(args)
   catch
     {:stop, code, message} ->
       IO.puts(:stderr, message)
       code
   end
 
-  defp dispatch(["show", id], url), do: print(post(url, "show", %{id: id}))
-  defp dispatch(["compose", _ | _] = args, url), do: print(post(url, "compose", tl(args)))
+  defp hub! do
+    port = System.get_env("AGENT_TALK_PORT", "4737")
 
-  defp dispatch(["assess", id, outcome], url) do
-    post(url, "assess", %{id: id, outcome: outcome})
+    unless Regex.match?(~r/\A[0-9]{1,5}\z/, port) and String.to_integer(port) in 1..65535,
+      do: usage()
+
+    {:ok, _} = Application.ensure_all_started(:inets)
+
+    case Config.credential() do
+      {:ok, token} ->
+        System.delete_env("AGENT_TALK_CONFIG")
+        {"http://127.0.0.1:#{port}/", token}
+
+      :error ->
+        throw({:stop, 1, "Missing or invalid private Agent Talk configuration"})
+    end
+  end
+
+  defp dispatch(["show", id]) do
+    unless attempt_id?(id), do: usage()
+    print(post(hub!(), "show", %{id: id}))
+  end
+
+  defp dispatch(["compose", "--text" | parts]) do
+    pack = compose(parts)
+
+    IO.puts(
+      "Parts: #{Enum.join(pack["parts"], ", ")}\n\n#{pack["prompt"]}\nDigest: #{pack["digest"]}"
+    )
+
     0
   end
 
-  defp dispatch(["--pi-json" | args], url), do: execute(args, url, true)
-  defp dispatch(args, url), do: execute(args, url, false)
+  defp dispatch(["compose" | parts]), do: print(compose(parts))
+
+  defp dispatch(["assess", id, outcome]) do
+    unless attempt_id?(id) and outcome in ~w(verified failed), do: usage()
+    post(hub!(), "assess", %{id: id, outcome: outcome})
+    0
+  end
+
+  defp dispatch(["--pi-json" | args]), do: execute(args, true)
+  defp dispatch(args), do: execute(args, false)
+
+  defp attempt_id?(id), do: is_binary(id) and Regex.match?(~r/\A[a-f0-9]{32}\z/, id)
+
+  defp compose(parts) do
+    validate_parts!(parts)
+    post(hub!(), "compose", parts)
+  end
+
+  defp validate_parts!(parts) do
+    if parts == [] or Enum.any?(parts, &(&1 == "" or String.starts_with?(&1, "-"))), do: usage()
+  end
 
   defp print(value) do
     IO.puts(JSON.encode!(value))
     0
   end
 
-  defp execute([mode, project, agent, task | args], url, pi) do
+  defp execute([mode, project, profile, task | args], pi) do
+    labels = [project, profile, task]
+    unless Enum.all?(labels, &Plan.label?/1), do: usage()
     {parts, rest} = Enum.split_while(args, &(&1 != "--"))
 
     command =
@@ -41,19 +81,29 @@ defmodule AgentTalk.CLI do
         _ -> usage()
       end
 
-    {pin, input} =
+    pin =
       case {mode, parts} do
-        {"track", []} -> {"", :inherit}
-        {"run", [_ | _]} -> {System.get_env("AGENT_TALK_PIN", ""), read_task()}
-        _ -> usage()
+        {"track", []} ->
+          ""
+
+        {"run", _} ->
+          validate_parts!(parts)
+          pin = System.get_env("AGENT_TALK_PIN", "")
+          if pin == "", do: throw({:stop, 64, "Set AGENT_TALK_PIN to the reviewed prompt digest"})
+          pin
+
+        _ ->
+          usage()
       end
 
-    request = %{labels: [project, agent, task], parts: parts, pin: pin}
+    url = hub!()
+    input = if mode == "track", do: :inherit, else: read_task()
+    request = %{labels: labels, parts: parts, pin: pin}
     response = post(url, "start", request)
     id = response["id"]
     prompt = response["prompt"]
 
-    unless is_binary(id) and Regex.match?(~r/\A[a-f0-9]{32}\z/, id) and is_binary(prompt),
+    unless attempt_id?(id) and is_binary(prompt),
       do: throw({:stop, 1, "Invalid start response"})
 
     IO.puts(:stderr, "attempt #{id}")
@@ -64,7 +114,7 @@ defmodule AgentTalk.CLI do
     finish(url, id, code, metrics)
   end
 
-  defp execute(_, _, _), do: usage()
+  defp execute(_, _), do: usage()
 
   defp read_task do
     if :io.getopts()[:stdin] == true, do: usage()
@@ -88,8 +138,9 @@ defmodule AgentTalk.CLI do
       code
   end
 
-  defp post(url, path, data) do
-    request = {String.to_charlist(url <> path), [], ~c"application/json", JSON.encode!(data)}
+  defp post({url, token}, path, data) do
+    headers = [{~c"authorization", ~c"Bearer #{token}"}]
+    request = {String.to_charlist(url <> path), headers, ~c"application/json", JSON.encode!(data)}
     opts = [timeout: 5000, autoredirect: false, autoretry: 0]
 
     with {:ok, {{_, 200, _}, _, body}} <-
@@ -107,11 +158,11 @@ defmodule AgentTalk.CLI do
     throw(
       {:stop, 64,
        """
-       agent-talk [--pi-json] track PROJECT AGENT TASK -- COMMAND [ARG...]
+       agent-talk [--pi-json] track PROJECT PROFILE TASK -- COMMAND [ARG...]
        agent-talk show ATTEMPT
        agent-talk assess ATTEMPT verified|failed
-       agent-talk compose ACTIVITY|@PROFILE [PART...]
-       agent-talk [--pi-json] run PROJECT AGENT TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
+       agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]
+       agent-talk [--pi-json] run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
        """}
     )
   end

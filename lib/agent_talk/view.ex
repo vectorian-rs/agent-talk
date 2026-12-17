@@ -11,10 +11,10 @@ defmodule AgentTalk.View do
     th{background:#173454;color:white}h2{margin-top:2rem}code{color:#245e75}
     </style><main><h1>Agent Talk</h1>
     <p>All projects · refreshes every 10 seconds. Exit 0 does not prove acceptance.</p>
-    <h2>By project, agent and prompt</h2>
-    #{table(~w(Project Agent Stage Digest Attempts Finished Zero Mean-ms Assessed Verified), groups)}
+    <h2>By project, execution profile and prompt</h2>
+    #{table(~w(Project Profile Stage Digest Attempts Finished Zero Mean-ms Assessed Verified), groups)}
     <h2>Latest 100 attempts</h2><p>Missing results include interrupted attempts.</p>
-    #{table(~w(Project Agent Task Stage Digest Started-UTC Elapsed-ms Exit Outcome), recent)}
+    #{table(~w(Project Profile Stage Digest Started-UTC Elapsed-ms Exit Outcome), recent)}
     </main></html>
     """
   end

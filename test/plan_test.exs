@@ -8,6 +8,14 @@ defmodule AgentTalk.PlanTest do
     %{catalog: Prompts.load("prompts"), project: project, tasks: tasks}
   end
 
+  test "shared labels accept one to forty ASCII identifier characters" do
+    assert Plan.label?("0")
+    assert Plan.label?(String.duplicate("Ab_-", 10))
+
+    for value <- [nil, 1, "", "a/b", "a\n", "é", String.duplicate("x", 41)],
+        do: refute(Plan.label?(value))
+  end
+
   test "preview isolates one task and replays its exact guidance", ctx do
     %{prompt: prompt, task: task, parts: selection} =
       preview(ctx, ctx.tasks, "B1")
@@ -76,16 +84,38 @@ defmodule AgentTalk.PlanTest do
   test "project settings resolve stacks once; tasks select only relevant checks", ctx do
     task = %{hd(ctx.tasks) | "activity" => "build/implement-backend", "target" => "api"}
     tasks = [Map.put(task, "methods", ["property"])]
-    elixir = preview(ctx, tasks)
+    rust = preview(ctx, tasks)
+    elixir = preview(put_in(ctx.project["targets"]["api"], ["elixir"]), tasks)
 
     assert elixir.parts ==
              ~w(build/implement-backend stacks/elixir verification/property tooling/mise)
 
-    rust = preview(put_in(ctx.project["targets"]["api"], ["rust"]), tasks)
     refute rust.digest == elixir.digest
 
     assert rust.parts ==
              ~w(build/implement-backend stacks/rust verification/property tooling/mise)
+  end
+
+  test "TLA+ tasks stay separate and the whole plan must use compatible methods", ctx do
+    [first, second | _] = ctx.tasks
+
+    author =
+      Map.merge(first, %{
+        "activity" => "build/create-formal-verification",
+        "methods" => ["create-tla"]
+      })
+
+    verifier = Map.merge(second, %{"activity" => "build/verify", "methods" => ["verify-tla"]})
+    tasks = [author, verifier]
+    assert "verification/create-tla" in preview(ctx, tasks).parts
+    review = preview(ctx, tasks, "B2")
+    assert "verification/verify-tla" in review.parts
+    refute "verification/create-tla" in review.parts
+
+    for methods <- [~w(create-tla), ~w(create-tla verify-tla), ~w(verify-tla tla)] do
+      invalid = %{verifier | "methods" => methods}
+      assert_raise ArgumentError, ~r/task 2/, fn -> preview(ctx, [author, invalid]) end
+    end
   end
 
   test "reject ambiguous tasks and invalid settings before returning any preview", ctx do
