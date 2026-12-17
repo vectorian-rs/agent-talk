@@ -1,8 +1,16 @@
 # Agent Talk
 
-Agent Talk helps you give a coding agent one task and check the result. You decide what to build, which instructions to use and when to continue.
+Agent Talk is a project management system for agentic software development. Its goal is to turn ideas into working software that meets agreed requirements.
 
-For example, “add sign-in” is too broad to check in one step. Start with “deny access to the account page without a valid session.” You can test that rule before you add a sign-in form.
+You define what the software must do. Coding agents plan the work, implement changes and run checks. You review the evidence and decide what to release.
+
+## Project goals
+
+- **Deliver working software.** Trace each requirement through the plan, code and tests. Verify the behavior in the deployed application.
+- **Measure the full development process.** Record which instructions, models and tools each agent used. Measure failures, time and cost from planning through deployment.
+- **Optimize for verified results.** Compare changes to the workflow, prompts, models and tools on the same tasks. Reduce time and cost without weakening the acceptance criteria.
+
+For example, a sign-in link must work exactly once. Verify that the first use signs the user in. Then verify that the same link cannot start another session.
 
 ## Try one task
 
@@ -16,7 +24,7 @@ Read the reusable instructions first. The task comes last. Compare **Acceptance*
 
 **Next:** [Follow the workflow](WORKFLOW.md) · [Find a command](WORKFLOW.md#commands-by-step) · [Read a task file](docs/tasks.md#read-a-task-file)
 
-## What Agent Talk does
+## Available today
 
 | You want to | Use | Result |
 |---|---|---|
