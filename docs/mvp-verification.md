@@ -10,7 +10,7 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 |---|---|---|
 | R1.S1 | Partial | [Hub tests](../test/hub_test.exs) close the CLI before release, check exact pinned stdin and retrieve exit 7. Pi and approved answer retention remain open. |
 | R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check credentials, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
-| R1.S3 | Missing | No authenticated planned-task submission, input resolution or approval enforcement. |
+| R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. Submission and handoff remain open. |
 | R2.S1 | Partial | Hub tests cover server exit and failed launch. Cancellation and interruption checks remain open. |
 | R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover reader accounting. Server collection and export remain open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |

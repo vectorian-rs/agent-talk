@@ -7,6 +7,8 @@ defmodule AgentTalk.Store do
   def submit(key, fingerprint, resolve),
     do: GenServer.call(__MODULE__, {:submit, key, fingerprint, resolve})
 
+  def plan(project), do: GenServer.call(__MODULE__, {:plan, project})
+  def activate(project, review), do: GenServer.call(__MODULE__, {:activate, project, review})
   def running(id), do: GenServer.cast(__MODULE__, {:running, id})
   def details(id), do: GenServer.call(__MODULE__, {:details, id})
   def assess(id, outcome), do: GenServer.call(__MODULE__, {:assess, id, outcome})
@@ -26,6 +28,8 @@ defmodule AgentTalk.Store do
       CREATE TABLE IF NOT EXISTS requests (
         id TEXT PRIMARY KEY, request_id TEXT UNIQUE, fingerprint TEXT, state TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS plans (revision TEXT PRIMARY KEY,project TEXT,definition TEXT);
+      CREATE TABLE IF NOT EXISTS planned (id TEXT PRIMARY KEY,revision TEXT);
       CREATE TEMP VIEW history AS
         SELECT attempts.rowid AS seq, attempts.*,
                coalesce(state,case when exit_code is null then 'interrupted' else 'finished' end) AS state
@@ -37,6 +41,18 @@ defmodule AgentTalk.Store do
   end
 
   @impl true
+  def handle_call({:plan, project}, _, s), do: {:reply, status(s.db, project), s}
+
+  def handle_call({:activate, project, review}, _, %{active: nil, db: db} = s) do
+    unless match?({_, ^review}, latest(db, project)) do
+      query(db, "INSERT INTO plans VALUES (?,?,?)", [new_id(), project, JSON.encode!(review)])
+    end
+
+    {:reply, {:ok, %{plan: status(db, project)}}, s}
+  end
+
+  def handle_call({:activate, _, _}, _, s), do: {:reply, :conflict, s}
+
   def handle_call({:submit, key, fingerprint, resolve}, _, %{db: db} = s) do
     case query(db, "SELECT id,fingerprint FROM requests WHERE request_id=?", [key]) do
       [[id, ^fingerprint]] ->
@@ -118,8 +134,38 @@ defmodule AgentTalk.Store do
     {:reply, {groups, recent}, s}
   end
 
+  defp latest(db, project) do
+    sql = "SELECT revision,definition FROM plans WHERE project=? ORDER BY rowid DESC LIMIT 1"
+
+    case query(db, sql, [project]) do
+      [[revision, definition]] -> {revision, JSON.decode!(definition)}
+      [] -> nil
+    end
+  end
+
+  defp status(db, project) do
+    with {revision, plan} <- latest(db, project) do
+      sql =
+        "SELECT task,id,state,outcome FROM planned JOIN history USING(id) WHERE revision=? ORDER BY seq"
+
+      attempts =
+        query(db, sql, [revision])
+        |> Enum.group_by(&hd/1, fn [_, id, state, outcome] ->
+          %{"id" => id, "state" => state, "outcome" => outcome}
+        end)
+
+      tasks =
+        for task <- plan["tasks"],
+            do: Map.put(task, "attempts", Map.get(attempts, task["id"], []))
+
+      Map.merge(plan, %{"revision" => revision, "tasks" => tasks})
+    end
+  end
+
+  defp new_id, do: Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
+
   defp admit(%{db: db} = s, key, fingerprint, job) do
-    id = Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
+    id = new_id()
     manifest = job.manifest
 
     transaction(db, fn ->

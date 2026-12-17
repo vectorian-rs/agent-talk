@@ -10,6 +10,8 @@ In the examples, [`"$AT"`](#run-the-hub-and-cli) points to `bin/agent-talk`. Bra
 agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]
 agent-talk track PROJECT PROFILE TASK --request-id ID
 agent-talk run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] --pin DIGEST --request-id ID < task.md
+agent-talk activate
+agent-talk status
 agent-talk show ATTEMPT
 agent-talk assess ATTEMPT verified|failed
 ~~~
@@ -64,6 +66,27 @@ id=$("$AT" track p1 a1 t1 --request-id example-1)
 ~~~
 
 After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id example-2`. The second command exits with status 1. Neither needs a model.
+
+## Activate a reviewed plan
+
+Commit `agent-talk.toml` at the Git worktree root with only `project_id = "web"`. Use the ID of the registered checkout. Commit the specification as `.agent-talk/specs/sign-in.md` and reviewed [task files](tasks.md#read-a-task-file) under `.agent-talk/tasks/`. Register the target `app` for the sign-in example.
+
+The owner adds this `plan` field to the **private server registration** for `web`, substituting the full reviewed Git commit. Restart the server to load the settings. This does not activate anything.
+
+~~~json
+"plan": {"commit":"FULL_COMMIT", "spec":"sign-in", "tasks":["AUTH-1","AUTH-2","AUTH-3","AUTH-4"]}
+~~~
+
+From that checkout or a subdirectory:
+
+~~~sh
+"$AT" activate
+"$AT" status
+~~~
+
+`activate` checks only the listed files in the given order, not working copies. Each definition and the specification must be a regular file of at most 64 KiB. List 1–100 tasks. Activation returns the active revision and task order. Repeating the same activation keeps progress. Replacing the plan starts a new revision without deleting history. A rejected activation leaves the current plan intact.
+
+`status` reads the active plan, dependencies and attempts from SQLite through the API. Before activation it returns `{"plan":null}`. Neither command starts work. Do not write progress files in the repository.
 
 ## Try a task preview without a model
 
