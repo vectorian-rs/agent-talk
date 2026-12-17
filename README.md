@@ -37,7 +37,7 @@ The design separates four things:
 - A **task** describes one result and how to check it. It is **atomic** if a reviewer can accept or reject that result independently.
 - A **prompt** gives the agent reusable instructions. A **skill** packages instructions and sometimes tools for a particular activity.
 - A **harness** connects an AI model to the information and tools it needs.
-- An **API** gives clients and agents a common way to request work and inspect results. In the planned system, the server checks permissions before it runs a task.
+- An **API** gives clients and agents a common way to request work and inspect results. The server checks permissions before it runs a task.
 
 You choose which task to start. Each run is an **attempt**. We want a **durable workflow**: after a restart, another agent should be able to see which attempts passed review, which failed and what remains.
 
@@ -110,11 +110,12 @@ The current Elixir application lets you:
 
 - Define tasks, preview instructions and reuse prompts across projects.
 - Activate a reviewed plan and retrieve its task order after a restart.
+- [Run one approved task](docs/hub.md#run-one-planned-task) from a pinned Git snapshot.
 - Submit a registered command to the local server with a reviewed prompt and record an independent assessment.
 - Look up the prompt version, duration, command status and assessment later.
 - Close the client while a command runs and inspect the result from a new terminal.
 
-Keep the plan and review notes with the project. The hub (local server) does not store command output. Pi instrumentation, execution from a saved plan and GEPA optimization are not available yet.
+Keep the plan and review notes with the project. The hub (local server) does not store command output. Pi instrumentation and GEPA optimization are not available yet.
 
 **[Follow the complete email sign-in example](WORKFLOW.md)** to see the specification, all seven tasks and the checks for a development release.
 

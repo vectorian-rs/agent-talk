@@ -80,15 +80,42 @@ defmodule AgentTalk.Config do
              canonical_dir?(directory, :project),
            do: raise(ArgumentError, "Expected an existing canonical project directory")
 
-    guidance = Map.drop(project, ~w(directory profiles plan))
+    guidance = Map.drop(project, ~w(directory profiles plan approvals bindings))
     Plan.validate_project!(catalog, guidance)
 
     %{
       directory: directory,
       guidance: guidance,
+      approvals: optional!(project, "approvals", &approval!/1),
+      bindings:
+        optional!(project, "bindings", fn deps ->
+          Map.new(deps, fn {name, id} ->
+            unless Plan.label?(name), do: raise(ArgumentError, "Invalid binding")
+            {name, hex!(id, 32)}
+          end)
+        end),
       plan: review!(project["plan"]),
       profiles: entries!(project["profiles"], &profile!/1)
     }
+  end
+
+  defp optional!(project, key, validate) do
+    if Map.has_key?(project, key), do: entries!(project[key], validate), else: %{}
+  end
+
+  defp approval!(%{"id" => id, "pin" => pin} = record) when map_size(record) == 2 do
+    unless Plan.label?(id), do: raise(ArgumentError, "Invalid approval")
+    hex!(pin, 64)
+    record
+  end
+
+  defp approval!(_), do: raise(ArgumentError, "Invalid approval")
+
+  defp hex!(v, size) do
+    unless is_binary(v) and byte_size(v) == size and Regex.match?(~r/\A[a-f0-9]+\z/, v),
+      do: raise(ArgumentError, "Invalid reference")
+
+    v
   end
 
   defp review!(nil), do: nil
@@ -116,7 +143,8 @@ defmodule AgentTalk.Config do
     env = Map.get(profile, "env", [])
     retention = Map.get(profile, "retention_days", 0)
 
-    unless Map.keys(profile) -- ~w(executable args env timeout_ms retention_days) == [] and
+    unless Map.keys(profile) -- ~w(executable args env timeout_ms retention_days task) == [] and
+             (not Map.has_key?(profile, "task") or policy?(profile["task"])) and
              absolute?(exe) and File.regular?(exe) and System.find_executable(exe) == exe and
              is_list(args) and Enum.all?(args, &string?/1) and
              is_list(env) and Enum.uniq(env) == env and Enum.all?(env, &env_name?/1) and
@@ -126,6 +154,13 @@ defmodule AgentTalk.Config do
 
     Map.merge(%{"env" => env, "retention_days" => retention}, profile)
   end
+
+  defp policy?(%{"tools" => tools} = p) when map_size(p) == 5 and is_list(tools) do
+    Enum.all?(~w(target harness model version), &Plan.label?(p[&1])) and Enum.uniq(tools) == tools and
+      Enum.all?(tools, &Plan.label?/1)
+  end
+
+  defp policy?(_), do: false
 
   defp absolute?(value), do: string?(value) and Path.type(value) == :absolute
   defp string?(value), do: is_binary(value) and not String.contains?(value, <<0>>)

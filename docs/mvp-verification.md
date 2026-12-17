@@ -10,7 +10,7 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 |---|---|---|
 | R1.S1 | Partial | [Hub tests](../test/hub_test.exs) close the CLI before release, check exact pinned stdin and retrieve exit 7. Pi and approved answer retention remain open. |
 | R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check credentials, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
-| R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. Submission and handoff remain open. |
+| R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. They also check pinned execution, explicit verified handoff, target changes and stale approvals. External artifact review remains manual. |
 | R2.S1 | Partial | Hub tests cover server exit and failed launch. Cancellation and interruption checks remain open. |
 | R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover reader accounting. Server collection and export remain open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |
@@ -42,7 +42,7 @@ Additional checks used [Plug.Test](../test/hub_test.exs) and an isolated in-memo
 
 | Probe | Observed result |
 |---|---|
-| Preview `@plan`. Change the pin or add a task body to `/start`. | Preview created no attempt. Both requests returned 400. The API cannot receive task text yet. |
+| Preview `@plan`. Change the pin or add a task body to `/start`. | Preview created no attempt. Both requests returned 400. That baseline did not accept task text. |
 | Start without credentials using an empty pin. Submit a client completion. | Both returned 200. Early assessment and repeated completion returned 400. |
 | Read the attempt and request cancellation. | `/show` returned exit, manifest, model input status, outcome and Pi summary. `/cancel` returned 400. |
 | Insert 100 more attempts across a second project. Finish half with exit 7. | The [snapshot](../lib/agent_talk/store.ex) returned the newest 100 rows. Both groups retained correct attempt and completion counts. |
