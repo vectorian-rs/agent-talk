@@ -25,6 +25,18 @@ defmodule AgentTalk.CLI do
   end
 
   defp dispatch(["show", id], url), do: print(post(url, "show", %{id: id}))
+
+  defp dispatch(["compose", "--text" | parts], url) do
+    if parts == [], do: usage()
+    pack = post(url, "compose", parts)
+
+    IO.puts(
+      "Parts: #{Enum.join(pack["parts"], ", ")}\n\n#{pack["prompt"]}\nDigest: #{pack["digest"]}"
+    )
+
+    0
+  end
+
   defp dispatch(["compose", _ | _] = args, url), do: print(post(url, "compose", tl(args)))
 
   defp dispatch(["assess", id, outcome], url) do
@@ -126,7 +138,7 @@ defmodule AgentTalk.CLI do
        agent-talk [--pi-json] track PROJECT PROFILE TASK -- COMMAND [ARG...]
        agent-talk show ATTEMPT
        agent-talk assess ATTEMPT verified|failed
-       agent-talk compose ACTIVITY|@PROFILE [PART...]
+       agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]
        agent-talk [--pi-json] run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
        """}
     )

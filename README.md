@@ -103,13 +103,14 @@ Use 1–40 ASCII letters, digits, underscores or hyphens per label. Reuse the ta
 Preview the instructions, allowed tools and digest for a planning task:
 
 ~~~sh
-preview=$("$AT" compose @plan) && printf '%s\n' "$preview" | jq '{components, allowed_tools, prompt, digest}'
+"$AT" compose --text @plan
 ~~~
 
-After review, pin the same digest. Use `cat` to see the exact input that a command receives.
+Review the prompt, then paste the value after `Digest:` at the prompt below. The command prints the exact input a model would receive. See [a complete text and JSON example](docs/prompts.md#use-one-checkout-across-projects).
 
 ~~~sh
-pin=$(printf '%s\n' "$preview" | jq -er .digest)
+printf 'Reviewed digest: '
+read -r pin
 printf '%s\n' 'Plan a check for blank names.' | AGENT_TALK_PIN="${pin:?}" "$AT" run p1 a1 t3 @plan -- cat
 ~~~
 

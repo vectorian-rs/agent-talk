@@ -32,7 +32,7 @@ Only `guidance` loads tool instructions. The build profile loads mise guidance.
 
 Example: fix a Rust API response. Inspect the Git diff, find modules with fd and trace callers with rg.
 Use the project's mise tasks for Cargo tests. Check a synthetic JSON response with jq. No GitHub access is necessary.
-Preview with `agent-talk compose @build roles/backend stacks/rust | jq '{allowed_tools, components, prompt}'`.
+Use `agent-talk compose --text @build roles/backend stacks/rust` to read the prompt and its tool policy.
 
 An empty list instructs the agent to use no external tools. Guidance must reference an allowed tool. Repeated tools and inline tooling parts invalidate profiles.
 Pi uses `--tools` to select harness tools. Bash can start other executables with its local permissions.
@@ -64,15 +64,64 @@ Use one hub for all registered projects.
 Keep project files, checks and release policy in the owning project. For the server MVP, read [plan progress](mvp-spec.md#planned-task-api) through the API.
 For the current CLI, use a [registered project and execution profile](../README.md#register-two-example-projects). A reviewed digest is required for every `run`.
 
-Preview the exact selection before accepting a new digest:
+Preview the instructions for a Rust backend task. `--text` shows the parts in order, the complete prompt and its digest. It does not create an attempt.
 
 ~~~sh
-"$AT" compose build/implement-backend stacks/rust | jq '{parts, digest, prompt}'
+"$AT" compose --text build/implement-backend stacks/rust
 ~~~
 
-Record the reviewed digest beside the project's task definition. In a later session, pass that saved value unchanged:
+~~~text
+Parts: build/implement-backend, stacks/rust
+
+# Implement a backend change
+
+Trace one request through its actual caller. Reproduce the gap before editing.
+Change only the assigned behavior. Test the response and stored effects on success and refusal.
+Return the revision, changed contract and check results.
+
+# Rust
+
+Use the project's Cargo targets and feature sets. Keep ownership and error paths explicit.
+Check boundary conversions and resource cleanup. Exercise relevant failure variants without relying on panics.
+
+Digest: 0c97fce715432fe32593bcc480e656fed49e074bbcedbcd9fe910eb077d8fdd7
+~~~
+
+<details>
+<summary>Full JSON response for the same selection</summary>
+
+Omit `--text` for scripts. This returns the same prompt and digest, plus the source files, catalog version and renderer. The JSON below is formatted for readability.
 
 ~~~sh
+"$AT" compose build/implement-backend stacks/rust
+~~~
+
+~~~json
+{
+  "config": "75c88d4b98fc-config.json",
+  "prompt": "# Implement a backend change\n\nTrace one request through its actual caller. Reproduce the gap before editing.\nChange only the assigned behavior. Test the response and stored effects on success and refusal.\nReturn the revision, changed contract and check results.\n\n# Rust\n\nUse the project's Cargo targets and feature sets. Keep ownership and error paths explicit.\nCheck boundary conversions and resource cleanup. Exercise relevant failure variants without relying on panics.\n",
+  "parts": [
+    "build/implement-backend",
+    "stacks/rust"
+  ],
+  "digest": "0c97fce715432fe32593bcc480e656fed49e074bbcedbcd9fe910eb077d8fdd7",
+  "stage": "build",
+  "components": [
+    "build/01af86549eb8-implement-backend.md",
+    "stacks/ff0eb9b3f9e9-rust.md"
+  ],
+  "config_digest": "75c88d4b98fc50e1de6ccbc8776df68901d0967b949f558a677e90b91cc231ef",
+  "renderer": "markdown-v1"
+}
+~~~
+
+</details>
+
+Review your own preview, then paste its `Digest` value, not the catalog's `config_digest`. The value above belongs to this example. Use the same selection when running the task:
+
+~~~sh
+printf 'Reviewed digest: '
+read -r REVIEWED_DIGEST
 AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build/implement-backend stacks/rust -- cat < task.md
 ~~~
 
@@ -168,8 +217,8 @@ The catalog rejects the wrong activity, both methods together, or either one wit
 Preview each profile separately and run it with its own reviewed digest and task input, as shown above. You can also give the linked Markdown file and required inputs directly to a clean session without Agent Talk.
 
 ~~~sh
-"$AT" compose @create-tla | jq '{components, allowed_tools, prompt, digest}'
-"$AT" compose @verify-tla | jq '{components, allowed_tools, prompt, digest}'
+"$AT" compose --text @create-tla
+"$AT" compose --text @verify-tla
 ~~~
 
 Use the project's pinned checker task first (for example, TLC). If an approved tool is not allowed by the profile, use a reviewed manual selection with an appropriate runtime policy or report `BLOCKED`. The two prompts are stack-independent. Passing runs establish properties only for the explored model and bounds, not arbitrary implementation executions.

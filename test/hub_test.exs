@@ -77,6 +77,22 @@ defmodule AgentTalk.HubTest do
     code
   end
 
+  test "compose --text shows the full reviewed prompt and digest without JSON tooling", %{
+    env: env
+  } do
+    cli = Path.expand("bin/agent-talk")
+
+    for selection <- [~w(build/implement-backend stacks/rust), ~w(@plan)] do
+      {json, 0} = System.cmd(cli, ["compose" | selection], env: env)
+      %{"parts" => parts, "prompt" => prompt, "digest" => digest} = JSON.decode!(json)
+      {text, 0} = System.cmd(cli, ["compose", "--text" | selection], env: env)
+      assert text == "Parts: #{Enum.join(parts, ", ")}\n\n#{prompt}\nDigest: #{digest}\n"
+      assert digest == Prompts.hash(prompt)
+    end
+
+    assert {[], []} == Store.snapshot()
+  end
+
   test "the hub recomposes a local plan preview from public selectors alone", %{
     env: env,
     catalog: catalog
