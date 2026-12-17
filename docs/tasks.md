@@ -31,6 +31,8 @@ The preview checks structure. It cannot verify artifact availability, task indep
 
 ## Write a plan
 
+The [v1 task contract](contracts.md#2-task) defines one file per task. The array format below belongs to `mix plan.preview` only. Its `tools` field selects prompt guidance, not v1 harness capabilities. Never mix the formats.
+
 Give `plan/create-plan` the specification, project settings, available activity names and [example format](../examples/plan.json).
 Return an ordered JSON array. Use one task per observable result. Use these fields:
 

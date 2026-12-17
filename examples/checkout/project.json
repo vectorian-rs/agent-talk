@@ -1,0 +1,4 @@
+{
+  "targets": {"cli": [], "server": [], "project": []},
+  "tools": ["git"]
+}

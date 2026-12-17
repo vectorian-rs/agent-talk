@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "ROOT-3",
+  "target": "project",
+  "depends_on": ["ROOT-1", "ROOT-2"],
+  "harness": "pi",
+  "model": "review",
+  "tools": ["read"],
+  "prompts": ["build/code-review"],
+  "task_description": {
+    "objective": "Review the two bound changes for agreement on checkout identity. Return a compatibility report, not a patch.",
+    "context": ["docs/mvp-spec.md"],
+    "acceptance": [
+      "The report compares the client and server root normalization, byte encoding and digest representation.",
+      "It identifies whether a copied project ID in another checkout is rejected and distinguishes missing evidence from a demonstrated failure."
+    ],
+    "check": "Cite both candidate revisions and the code or test evidence for each finding. Mark untested behavior explicitly."
+  }
+}

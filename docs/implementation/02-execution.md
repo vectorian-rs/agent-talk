@@ -13,7 +13,8 @@ The CLI submits work and exits after HTTP 202. The server owns the process and r
   Keep the CLI limited to [project discovery](../mvp-spec.md#project-discovery), API requests, stdin and response formatting. Remove its process monitor and reader dependencies.
 - Resolve the project and execution profile on the server. Validate the pin and bound task bytes before admission.
   Atomically persist the request ID, private request fingerprint, attempt ID, manifest and initial state before launch.
-- Implement the [planned-task API](../mvp-spec.md#planned-task-api) and [RunTask contract](../tasks.md#runtask-contract). Reuse `AgentTalk.Plan.preview!/4`.
+- Implement the [planned-task API](../mvp-spec.md#planned-task-api) and [RunTask contract](../tasks.md#runtask-contract). Use the [versioned task resolver](../contracts.md#2-task) for v1. Keep `AgentTalk.Plan.preview!/4` for legacy local previews.
+  Validate the reviewed set at activation, check context files against the pinned tree and resolve exact harness, model and tool requests against server policy. Recheck the [execution inputs](../contracts.md#3-execution) at admission.
   Store the active plan and progress in SQLite only. Serve `status` through the authenticated API. Test recovery after restart without a state file and isolation across plan revisions.
   Test explicit B1 → B2 handoff, stale bindings, missing authority and target changes with an unchanged prompt pin. Never dispatch another task.
 - Return the original ID for an identical request, even while busy. Reject changed content under that ID.

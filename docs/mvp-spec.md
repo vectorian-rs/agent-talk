@@ -72,6 +72,7 @@ The server records usage and exit status. With answer retention enabled, `show` 
 ### Planned-task API
 
 These are future authenticated server operations, not the local `mix plan.preview` command.
+Use the [four contracts](contracts.md) for versioned tasks. A Git commit supplies definitions, never progress or authority. The owner activates an explicit ordered set at a reviewed commit; do not infer it from a branch or directory scan.
 SQLite is the sole source of truth for the active plan and progress. Each project has at most one active plan. The server links attempts to an immutable plan revision and task ID so replacing a plan never carries progress over by task label alone.
 Clients and agents read state only through the authenticated API. Never read or write a repository state file. Keep approvals and input bindings outside agent write access.
 

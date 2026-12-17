@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "ROOT-2",
+  "target": "server",
+  "depends_on": [],
+  "harness": "pi",
+  "model": "coding",
+  "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement-backend"],
+  "task_description": {
+    "objective": "Match an authenticated project_id and root_digest pair to the server's registered checkout.",
+    "context": ["docs/mvp-spec.md", "lib/agent_talk/config.ex", "test/config_test.exs"],
+    "constraints": ["Use only the registered directory. Do not add a route or change execution policy."],
+    "acceptance": [
+      "The registered ID and lowercase hex SHA-256 of the canonical absolute root bytes without a newline resolve to that registration.",
+      "An unknown ID or the right ID with another checkout's digest fails without revealing the registered path."
+    ],
+    "check": "Use two temporary registered directories. Report the results for both matching pairs, both swapped pairs and an unknown ID."
+  }
+}

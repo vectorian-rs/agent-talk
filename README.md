@@ -11,6 +11,8 @@ Agent Talk lets you preview what an agent will receive, track a command and revi
 
 An exit code of zero means the command succeeded. Only your assessment marks the work verified.
 
+See [specification, task, execution and result](docs/contracts.md) for the versioned task design and a worked example.
+
 ## Preview one task from a plan
 
 Use [Plan, Build and Deploy](docs/tasks.md) to classify work. Set the project stacks and tools once.
