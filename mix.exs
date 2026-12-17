@@ -11,8 +11,7 @@ defmodule AgentTalk.MixProject do
 
   defp deps do
     [
-      {:erlexec, "~> 2.7.0", runtime: false},
-      {:exile, "~> 0.15.0", runtime: false},
+      {:erlexec, "~> 2.7.0"},
       {:bandit, "~> 1.14"},
       {:plug, "~> 1.20"},
       {:exqlite, "~> 0.44.0"},

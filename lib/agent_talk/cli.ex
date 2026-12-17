@@ -1,6 +1,6 @@
 defmodule AgentTalk.CLI do
-  @moduledoc "Local client. Only labels, prompt selections and results cross the loopback interface."
-  alias AgentTalk.{Config, Plan, Prompts, Runner}
+  @moduledoc "Submit one request. The server owns execution and completion."
+  alias AgentTalk.{Config, Plan}
 
   def main(args) do
     dispatch(args)
@@ -20,7 +20,6 @@ defmodule AgentTalk.CLI do
 
     case Config.credential() do
       {:ok, token} ->
-        System.delete_env("AGENT_TALK_CONFIG")
         {"http://127.0.0.1:#{port}/", token}
 
       :error ->
@@ -30,7 +29,7 @@ defmodule AgentTalk.CLI do
 
   defp dispatch(["show", id]) do
     unless attempt_id?(id), do: usage()
-    print(post(hub!(), "show", %{id: id}))
+    print(request(hub!(), "attempts/" <> id, :get, 200))
   end
 
   defp dispatch(["compose", "--text" | parts]) do
@@ -47,18 +46,46 @@ defmodule AgentTalk.CLI do
 
   defp dispatch(["assess", id, outcome]) do
     unless attempt_id?(id) and outcome in ~w(verified failed), do: usage()
-    post(hub!(), "assess", %{id: id, outcome: outcome})
+    post("assess", %{id: id, outcome: outcome})
     0
   end
 
-  defp dispatch(["--pi-json" | args]), do: execute(args, true)
-  defp dispatch(args), do: execute(args, false)
+  defp dispatch([mode, project, profile, task | args]) when mode in ["track", "run"] do
+    labels = [project, profile, task]
+    {parts, opts} = Enum.split_while(args, &(!String.starts_with?(&1, "-")))
+    unless Enum.all?(labels, &Plan.label?/1), do: usage()
+
+    payload =
+      case {mode, parts, opts} do
+        {"track", [], ["--request-id", key]} ->
+          %{request_id: key}
+
+        {"run", _, ["--pin", pin, "--request-id", key]} ->
+          validate_parts!(parts)
+          %{request_id: key, parts: parts, pin: pin, input: read_task()}
+
+        _ ->
+          usage()
+      end
+
+    unless Plan.label?(payload.request_id), do: usage()
+    submit("start", Map.put(payload, :labels, labels))
+  end
+
+  defp dispatch(_), do: usage()
+
+  defp submit(path, payload) do
+    response = request(hub!(), path, {:post, payload}, 202)
+    unless attempt_id?(response["id"]), do: throw({:stop, 1, "Invalid attempt ID"})
+    IO.puts(response["id"])
+    0
+  end
 
   defp attempt_id?(id), do: is_binary(id) and Regex.match?(~r/\A[a-f0-9]{32}\z/, id)
 
   defp compose(parts) do
     validate_parts!(parts)
-    post(hub!(), "compose", parts)
+    post("compose", parts)
   end
 
   defp validate_parts!(parts) do
@@ -70,81 +97,35 @@ defmodule AgentTalk.CLI do
     0
   end
 
-  defp execute([mode, project, profile, task | args], pi) do
-    labels = [project, profile, task]
-    unless Enum.all?(labels, &Plan.label?/1), do: usage()
-    {parts, rest} = Enum.split_while(args, &(&1 != "--"))
-
-    command =
-      case rest do
-        ["--", name | args] when name != "" -> [name | args]
-        _ -> usage()
-      end
-
-    pin =
-      case {mode, parts} do
-        {"track", []} ->
-          ""
-
-        {"run", _} ->
-          validate_parts!(parts)
-          pin = System.get_env("AGENT_TALK_PIN", "")
-          if pin == "", do: throw({:stop, 64, "Set AGENT_TALK_PIN to the reviewed prompt digest"})
-          pin
-
-        _ ->
-          usage()
-      end
-
-    url = hub!()
-    input = if mode == "track", do: :inherit, else: read_task()
-    request = %{labels: labels, parts: parts, pin: pin}
-    response = post(url, "start", request)
-    id = response["id"]
-    prompt = response["prompt"]
-
-    unless attempt_id?(id) and is_binary(prompt),
-      do: throw({:stop, 1, "Invalid start response"})
-
-    IO.puts(:stderr, "attempt #{id}")
-    if pin != "" and Prompts.hash(prompt) != pin, do: throw({:stop, 65, "Prompt digest mismatch"})
-
-    stdin = if input == :inherit, do: input, else: [prompt, "\n# Task\n\n", input]
-    {code, metrics} = Runner.run(command, stdin, pi)
-    finish(url, id, code, metrics)
-  end
-
-  defp execute(_, _), do: usage()
-
   defp read_task do
     if :io.getopts()[:stdin] == true, do: usage()
     :ok = :io.setopts(encoding: :latin1)
-    text = IO.binread(:stdio, :eof)
-    unless is_binary(text) and String.valid?(text) and String.trim(text) != "", do: usage()
-    if String.ends_with?(text, "\n"), do: text, else: text <> "\n"
+    text = IO.binread(:stdio, 65_537)
+
+    unless is_binary(text) and byte_size(text) <= 65_536 and String.valid?(text) and
+             String.trim(text) != "" do
+      usage()
+    end
+
+    text
   end
 
-  defp finish(url, id, code, metrics) do
-    result = %{id: id, code: code}
-    post(url, "finish", if(metrics, do: Map.put(result, :pi, metrics), else: result))
-    code
-  catch
-    {:stop, _, _} ->
-      IO.puts(
-        :stderr,
-        "Missing completion for #{id} (exit #{code}). Check the result before retrying."
-      )
+  defp post(path, data), do: request(hub!(), path, {:post, data}, 200)
 
-      code
-  end
-
-  defp post({url, token}, path, data) do
+  defp request({url, token}, path, action, status) do
     headers = [{~c"authorization", ~c"Bearer #{token}"}]
-    request = {String.to_charlist(url <> path), headers, ~c"application/json", JSON.encode!(data)}
+    target = String.to_charlist(url <> path)
+
+    {method, request} =
+      case action do
+        :get -> {:get, {target, headers}}
+        {:post, data} -> {:post, {target, headers, ~c"application/json", JSON.encode!(data)}}
+      end
+
     opts = [timeout: 5000, autoredirect: false, autoretry: 0]
 
-    with {:ok, {{_, 200, _}, _, body}} <-
-           :httpc.request(:post, request, opts, body_format: :binary),
+    with {:ok, {{_, ^status, _}, _, body}} <-
+           :httpc.request(method, request, opts, body_format: :binary),
          {:ok, response} when is_map(response) <- JSON.decode(body) do
       response
     else
@@ -158,11 +139,11 @@ defmodule AgentTalk.CLI do
     throw(
       {:stop, 64,
        """
-       agent-talk [--pi-json] track PROJECT PROFILE TASK -- COMMAND [ARG...]
+       agent-talk track PROJECT PROFILE TASK --request-id ID
        agent-talk show ATTEMPT
        agent-talk assess ATTEMPT verified|failed
        agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]
-       agent-talk [--pi-json] run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
+       agent-talk run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] --pin DIGEST --request-id ID < task.md
        """}
     )
   end

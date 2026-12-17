@@ -1,7 +1,6 @@
 # MVP implementation review
 
-**Server MVP incomplete.** Step 1 adds API authentication and a project registry. Execution still runs on the client.
-No [MVP scenario](mvp-spec.md#acceptance-scenarios) passes end to end. Partial means an existing test covers only part of the scenario.
+**Server MVP incomplete.** The server authenticates requests and runs registered commands. Partial means an existing test covers only part of the scenario.
 
 The scenarios below test the server. They do not tell us whether teams deliver software faster or at lower cost. The proposed [rebuild test](research/agent-workflows.md#the-rebuild-test) measures those product goals separately.
 
@@ -9,11 +8,11 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 
 | Scenario | Status | Current evidence and remaining gaps |
 |---|---|---|
-| R1.S1 | Missing | The [CLI](../lib/agent_talk/cli.ex) calls the runner and waits. The [server](../lib/agent_talk/application.ex) starts only storage and HTTP. |
-| R1.S2 | Partial | [Configuration tests](../test/config_test.exs) cover invalid registrations and project-specific guidance. [Hub tests](../test/hub_test.exs) exercise the CLI and HTTP listener, including missing/wrong credentials, cross-project profiles, stale or absent pins, malformed requests and overrides. Refusals leave SQLite unchanged and launch nothing. Request deduplication, capacity and server launch remain open. |
+| R1.S1 | Partial | [Hub tests](../test/hub_test.exs) close the CLI before release, check exact pinned stdin and retrieve exit 7. Pi and approved answer retention remain open. |
+| R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check credentials, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
 | R1.S3 | Missing | No authenticated planned-task submission, input resolution or approval enforcement. |
-| R2.S1 | Partial | [CLI tests](../test/cli_test.exs) cover status and interrupts. The [runner](../lib/agent_talk/runner.ex) waits indefinitely. No server cancellation or recovery exists. |
-| R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover accounting and framing. The client inherits stderr. [Dependencies](../mix.exs) include no OpenTelemetry exporter. |
+| R2.S1 | Partial | Hub tests cover server exit and failed launch. Cancellation and interruption checks remain open. |
+| R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover reader accounting. Server collection and export remain open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |
 | R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, turns, cases, rubric scores and feedback. |
 

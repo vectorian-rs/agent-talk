@@ -19,16 +19,9 @@ Suppose many attempts contain `search → read → search → read`. That patter
 
 Count failures, returned bytes where available, model usage, time to verification and reviewer effort. Include the cost of maintaining a custom tool. Reject a change that hides errors, broadens access or weakens a check. See [what to test beyond prompts](research/agent-workflows.md#what-to-test-beyond-prompts).
 
-## What the client records today
+## What the hub records today
 
-The current CLI owns this reader. The [MVP specification](mvp-spec.md) assigns it to a supervised server worker.
-
-Use JSONL on stdout for agent metrics. Plain command tracking requires no event stream.
-Add `--pi-json` before `track` or `run` for Pi. Use Pi's `--mode json` and keep stderr separate.
-The CLI reads Pi stdout directly in chunks of up to 16 KiB.
-It skips records larger than 1 MiB through the next LF. At EOF it returns one summary and the last assistant text.
-The client prints the text locally.
-The hub receives that summary with the exit status. Missing completion leaves no Pi summary. Check effects before retrying.
+The hub runs registered commands. It discards output. The Pi reader described below is tested separately and is not connected to the worker yet.
 
 Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
 A composed attempt records the configuration filename, full SHA-256, renderer ID, ordered prompt paths and composition digest.
@@ -39,7 +32,7 @@ The harness supplies the cost estimate. Missing costs remain null. Use only non-
 The reader counts tool starts and reported failures. The summary excludes command names and arguments.
 The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded.
 Check task success and token coverage separately.
-Use one reader at a time. The client has no global concurrency limit. The owner controls retries.
+Use one reader at a time. The hub admits one attempt. The owner controls retries.
 
 The reader keeps one fingerprint of the last assistant message. It ignores identical repeated completions within that turn.
 An agent, turn or assistant message start clears the fingerprint and the answer. Earlier usage remains in the totals.

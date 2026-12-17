@@ -12,6 +12,7 @@ defmodule AgentTalk.Application do
 
     [
       {AgentTalk.Store, "data/attempts.sqlite3"},
+      {Task.Supervisor, name: AgentTalk.Workers},
       {Bandit, plug: {AgentTalk.Web, config}, ip: {127, 0, 0, 1}, port: 4737}
     ]
   end

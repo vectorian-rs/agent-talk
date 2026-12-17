@@ -58,7 +58,7 @@ Pin the reviewed composition digest for execution. The same profile name can ref
 
 ## Use one checkout across projects
 
-These examples use the current CLI. The [MVP](mvp-spec.md) moves command selection and execution to the server.
+The hub selects and runs the registered command.
 
 Use one hub for all registered projects.
 Keep project files, checks and release policy in the owning project. For the server MVP, read [plan progress](mvp-spec.md#planned-task-api) through the API.
@@ -122,11 +122,11 @@ Review your own preview, then paste its `Digest` value, not the catalog's `confi
 ~~~sh
 printf 'Reviewed digest: '
 read -r REVIEWED_DIGEST
-AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build/implement-backend stacks/rust -- cat < task.md
+"$AT" run p1 a1 t1 build/implement-backend stacks/rust --pin "${REVIEWED_DIGEST:?}" --request-id rust-1 < task.md
 ~~~
 
 Use only the saved digest for the pin. The server rejects stale pins.
-The client also hashes the returned prompt before passing it on. The digest excludes the private task and command.
+The digest excludes the private task and command.
 Check the author and Git revision separately.
 One hub serves one active catalog. An incompatible pin blocks work until the owner reviews the change.
 

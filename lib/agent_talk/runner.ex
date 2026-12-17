@@ -1,114 +1,72 @@
 defmodule AgentTalk.Runner do
-  @moduledoc "Run one trusted command in the caller's directory. Keep stderr separate."
-  alias Exile.Process, as: Child
+  @moduledoc "One server-owned command. The registered executable receives literal arguments."
+  def run(id, job) do
+    Process.flag(:trap_exit, true)
+    profile = job.command
+    env = for key <- profile["env"], value = System.get_env(key), do: {key, value}
 
-  def run([name | args], input, pi) do
-    path =
-      if String.contains?(name, "/"), do: Path.absname(name), else: System.find_executable(name)
+    opts = [
+      :stdin,
+      :kill_group,
+      :notify_group_exit,
+      group: 0,
+      kill_timeout: 1,
+      cd: job.directory,
+      env: [:clear | env]
+    ]
 
-    {:ok, _} = :exec.start_link([])
-    {:ok, _} = System.trap_signal(:sigterm, fn -> System.halt(143) end)
+    cmd = [profile["executable"] | profile["args"]]
 
-    cond do
-      is_nil(path) or not File.exists?(path) -> failed(127)
-      not File.regular?(path) or is_nil(System.find_executable(path)) -> failed(126)
-      input == :inherit and not pi -> inherit(path, args)
-      true -> pipe([path | args], input, pi)
+    with true <- AgentTalk.Config.canonical_dir?(job.directory, :project),
+         true <- System.find_executable(hd(cmd)) == hd(cmd) do
+      launch(id, cmd, opts, job.input, profile["timeout_ms"])
+    else
+      _ -> {"launch_failed", nil}
     end
   end
 
-  defp failed(code) do
-    IO.puts(:stderr, "Cannot start command")
-    {code, nil}
-  end
+  defp launch(id, cmd, opts, input, timeout) do
+    case :exec.run_link(cmd, opts) do
+      {:ok, pid, os} ->
+        timer = Process.send_after(self(), :deadline, timeout)
+        AgentTalk.Store.running(id)
+        if input != "", do: :exec.send(pid, input)
+        :exec.send(pid, :eof)
+        result = wait(pid, nil)
+        Process.cancel_timer(timer)
 
-  defp inherit(path, args) do
-    port = Port.open({:spawn_executable, path}, [:nouse_stdio, :exit_status, args: args])
-    monitor_group(Port.info(port, :os_pid))
-
-    receive do
-      {^port, {:exit_status, code}} -> {code, nil}
-    end
-  rescue
-    e in ErlangError -> failed(if e.original == :enoent, do: 127, else: 126)
-  end
-
-  # A regular port cannot close stdin independently or apply backpressure to stdout.
-  defp pipe(command, input, pi) do
-    :ok = :io.setopts(encoding: :latin1)
-    {:ok, _} = Application.ensure_all_started(:exile)
-    {:ok, child} = Child.start_link(command, stderr: :console)
-    monitor_group(Child.os_pid(child))
-
-    writer =
-      Task.async(fn ->
         receive do
-          :write -> write(child, input)
+          {:group_exit, ^os, :ok} -> result
+          {:group_exit, ^os, :timeout} -> {"interrupted", nil}
+        after
+          3000 -> {"interrupted", nil}
         end
-      end)
 
-    :ok = Child.change_pipe_owner(child, :stdin, writer.pid)
-    send(writer.pid, :write)
-    metrics = consume(child, pi)
-    {:ok, code} = Child.await_exit(child, :infinity)
-    Task.shutdown(writer, :brutal_kill)
-    {code, metrics}
-  end
-
-  defp write(child, input) do
-    chunks = if input == :inherit, do: IO.binstream(:stdio, 16_384), else: input
-
-    Enum.reduce_while(chunks, :ok, fn bytes, _ ->
-      case Child.write(child, bytes) do
-        :ok -> {:cont, :ok}
-        {:error, _} -> {:halt, :closed}
-      end
-    end)
-  end
-
-  defp chunks(child) do
-    Stream.unfold(child, fn child ->
-      case Child.read(child, 16_384) do
-        {:ok, bytes} -> {IO.iodata_to_binary(bytes), child}
-        :eof -> nil
-      end
-    end)
-  end
-
-  defp consume(child, false) do
-    Enum.each(chunks(child), &IO.binwrite/1)
-    nil
-  end
-
-  defp consume(child, true) do
-    {metrics, answer} = AgentTalk.Pi.read(chunks(child))
-    unless metrics["complete"], do: IO.puts(:stderr, "Incomplete Pi instrumentation")
-    IO.binwrite(answer)
-    metrics
-  rescue
-    _ ->
-      IO.puts(:stderr, "Pi reader failed. Metrics unavailable.")
-      Stream.run(chunks(child))
-      nil
-  end
-
-  # The native monitor survives abrupt VM exits, including Ctrl-C.
-  # A short command can exit before the port reports its PID.
-  defp monitor_group({_, pid}) do
-    case :exec.manage(pid, [:kill_group, kill_timeout: 1]) do
-      {:ok, _, ^pid} ->
-        :ok
-
-      {:error, :not_found} ->
-        :ok
-
-      {:error, _} ->
-        IO.puts(
-          :stderr,
-          "Cannot monitor command. Check for running processes after interruption."
-        )
+      _ ->
+        {"launch_failed", nil}
     end
   end
 
-  defp monitor_group(_), do: :ok
+  defp wait(pid, reason) do
+    receive do
+      {:EXIT, ^pid, :normal} ->
+        {reason || "finished", 0}
+
+      {:EXIT, ^pid, {:exit_status, status}} ->
+        code =
+          case :exec.status(status) do
+            {:status, code} -> code
+            {:signal, _, _} -> 128 + Bitwise.band(status, 127)
+          end
+
+        {reason || "finished", code}
+
+      {:EXIT, ^pid, _} ->
+        {"interrupted", nil}
+
+      :deadline ->
+        :exec.stop(pid)
+        wait(pid, "timed_out")
+    end
+  end
 end

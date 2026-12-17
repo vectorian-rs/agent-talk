@@ -98,7 +98,7 @@ For AUTH-6, give an independent reviewer the exact version you want to release a
 
 Run `mix task.preview` from the Agent Talk directory. It only previews task files.
 
-The **hub** is a local service that records attempts and provides prompts. [Start the hub and set `AT` to the command-line client’s path](docs/hub.md#run-the-hub-and-cli). Commands that start with `"$AT"` use the hub. `compose` only prints instructions. It does not call an agent or write files.
+The **hub** is a local service that runs registered commands and provides prompts. [Start the hub and set `AT` to the command-line client’s path](docs/hub.md#run-the-hub-and-cli). Commands that start with `"$AT"` use the hub. `compose` only prints instructions. It does not call an agent or write files.
 
 | Step | Command | What it does |
 |---|---|---|
@@ -106,8 +106,8 @@ The **hub** is a local service that records attempts and provides prompts. [Star
 | 2. Plan | `"$AT" compose --text @plan` | Show the planner’s instructions. Give the agent the specification separately. |
 | 3. Review | `"$AT" compose --text plan/verify-plan` | Show the checks for the plan reviewer. |
 | 3–5. Inspect a task | [`mix task.preview`](#preview-a-task) | Validate all supplied files. Print one task with its prompt. |
-| 4. Run a check | [`"$AT" track`](docs/hub.md#try-a-task-preview-without-a-model) | Run a local command without adding instructions. Save the attempt ID. |
-| Any step with plain task text | [`"$AT" run`](docs/hub.md#try-a-prompt-without-a-model) | Add a reviewed prompt to the text. Send both to a local command. |
+| 4. Run a check | [`"$AT" track`](docs/hub.md#run-the-hub-and-cli) | Run a registered command without adding instructions. Save the attempt ID. |
+| Any step with plain task text | [`"$AT" run`](docs/hub.md#try-a-prompt-without-a-model) | Add a reviewed prompt to the text. Send both to a registered command. |
 | After `track` or `run` | [`"$AT" show`](docs/hub.md#review-an-attempt) | Inspect one attempt by ID. Check the actual output separately. |
 | After review | [`"$AT" assess`](docs/hub.md#review-an-attempt) | Record one decision for that attempt. This does not approve a release. |
 | 5. Deploy | `"$AT" compose --text deploy/review-release-changes` | Preview the release review prompt. The operator uses the app’s procedure to deploy. |
@@ -148,10 +148,10 @@ Look for `# Task AUTH-4 (app)`. The prompt comes first. The preview excludes the
 
 ### Record a test run
 
-Run this command from the app directory. This example assumes a registered `web` project, a `checks` profile and the test file shown.
+This example assumes the owner registered `mix test test/account_test.exs` as the `checks` profile for project `web`.
 
 ~~~sh
-"$AT" track web checks AUTH-1 -- mix test test/account_test.exs
+"$AT" track web checks AUTH-1 --request-id account-check-1
 ~~~
 
-Here `AUTH-1` labels the test run. It does not load `AUTH-1.json`. Use the attempt ID from stderr to [inspect and assess the check](docs/hub.md#review-an-attempt), not the coding session.
+Here `AUTH-1` labels the test run. It does not load `AUTH-1.json`. Use the attempt ID from stdout to [inspect and assess the check](docs/hub.md#review-an-attempt), not the coding session.

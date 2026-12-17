@@ -1,32 +1,25 @@
-# Track local commands
+# Run registered commands
 
-See [commands by workflow step](../WORKFLOW.md#commands-by-step). To inspect a JSON task without starting an attempt, use [local task preview](tasks.md#preview-one-task-now).
+The hub is the local server. It runs one registered command at a time. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
 
 ## Command reference
 
-In the examples, [`"$AT"`](#run-the-hub-and-cli) points to `bin/agent-talk`. Brackets mark optional arguments. The `|` separates alternatives.
+In the examples, [`"$AT"`](#run-the-hub-and-cli) points to `bin/agent-talk`. Brackets mark optional arguments.
 
 ~~~text
 agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]
-agent-talk [--pi-json] track PROJECT PROFILE TASK -- COMMAND [ARG...]
-agent-talk [--pi-json] run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] -- COMMAND [ARG...] < task.md
+agent-talk track PROJECT PROFILE TASK --request-id ID
+agent-talk run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] --pin DIGEST --request-id ID < task.md
 agent-talk show ATTEMPT
 agent-talk assess ATTEMPT verified|failed
 ~~~
 
-| Command | Input and result |
-|---|---|
-| `compose` | Preview one [activity or prompt profile](prompts.md#profiles) plus optional parts. Get JSON by default or readable text with `--text`. No attempt starts. |
-| `track` | Run the command after `--` in your current directory. Pass standard input through unchanged. |
-| `run` | Set [`AGENT_TALK_PIN`](#try-a-prompt-without-a-model) to the reviewed prompt digest. Read nonblank UTF-8 text from a file or pipe. Send the prompt, a Task heading and the text to the command after `--`. |
-| `show` | Get one attempt as JSON. It includes timing, exit status, assessment and optional prompt and Pi details. It excludes command output. |
-| `assess` | Record a final decision for a completed attempt. Success produces no output. Use `show` to confirm it. |
+- `compose` previews [instructions](prompts.md#profiles) as JSON or readable text. It creates no attempt.
+- `track` submits a registered check with empty stdin. `run` adds the reviewed prompt and a Task heading to plain UTF-8 text (1–65,536 bytes, not blank). The hub adds a final newline if needed. Do not send a complete task preview.
+- Both print the attempt ID on acceptance (HTTP 202). You can close the terminal. A zero CLI exit means acceptance, not completion. The server rejects command, directory and environment overrides.
+- `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. `assess` records one decision after completion. Success prints nothing.
 
-**Which ID?** In `track web checks AUTH-4 -- …`, `web` is the registered project and `checks` is its execution profile. `AUTH-4` is a label, not a file lookup. For `show` and `assess`, use the 32-character attempt ID from stderr. Each run has a new ID.
-
-**Which input?** Use `track` for a test command or a complete, reviewed input. Use `run` for task text alone. Neither reads a task definition by ID. Passing a full task preview to `run` repeats the prompt.
-
-Both commands return the local command’s exit status. For [Pi usage metrics](manual-trial.md#3-run-pi-once), put `--pi-json` before `track` or `run`. Use Pi’s `--mode json`. The CLI prints the answer and sends the usage summary to the hub.
+PROJECT selects a registration. PROFILE selects its command. TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints; check history before retrying.
 
 ## Start the hub
 
@@ -51,7 +44,7 @@ Restart the hub after editing the configuration or rotating the token. Trust the
 
 Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none); `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
 
-The hub checks the project and profile before recording an attempt. Commands still run locally with your permissions. Profile settings do not yet restrict local commands, arguments, environment or runtime.
+Register only trusted foreground commands. They run with the hub user's permissions in the registered directory, with only the listed environment variables. Do not register interpreters that execute arbitrary stdin. A profile is not a sandbox.
 
 ### Run the hub and CLI
 
@@ -66,28 +59,15 @@ In a second terminal, set the absolute client path from the same checkout. Use i
 
 ~~~sh
 AT="$PWD/bin/agent-talk"
-"$AT" track p1 a1 t1 -- /bin/cat </dev/null
-"$AT" track p2 a2 t2 -- /bin/sh -c 'exit 1'
+id=$("$AT" track p1 a1 t1 --request-id example-1)
+"$AT" show "$id"
 ~~~
 
-Check both attempts on the dashboard. The second command exits with status 1. Neither command needs Pi or a model.
-The CLI prints each attempt ID on stderr. The three labels identify the project, execution profile and task.
-Use 1–40 ASCII letters, digits, underscores or hyphens per label. Reuse the task label for a manual retry.
+After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id example-2`. The second command exits with status 1. Neither needs a model.
 
 ## Try a task preview without a model
 
-To see exactly what a command receives, use the example `p1` project. Run this from the Agent Talk checkout:
-
-~~~sh
-(
-  input=$(mktemp) || exit 1
-  trap 'rm -f "$input"' EXIT
-  mix task.preview examples/auth/project.json AUTH-1 examples/auth/AUTH-1.json > "$input" &&
-    "$AT" track p1 a1 AUTH-1 -- /bin/cat < "$input"
-)
-~~~
-
-Check that the prompt appears once and AUTH-1 comes last. If preview fails, the command after `&&` does not start. The hub records the `cat` attempt, not the task definition.
+[Preview AUTH-1](../WORKFLOW.md#preview-a-task) locally. This checks the definition and prints the prompt without submitting work.
 
 ## Try a prompt without a model
 
@@ -99,17 +79,17 @@ Preview the instructions, tool policy and digest for a planning task:
 "$AT" compose --text @plan
 ~~~
 
-Review the prompt. Paste the value after `Digest:` below. `AGENT_TALK_PIN` must match the prompt for the same selection. It does not cover the task text. Here `cat` prints the input instead of calling an agent. See [a complete text and JSON example](prompts.md#use-one-checkout-across-projects).
+Paste the value after `Digest:`. The pin covers the prompt, not private task text. The registered command reads stdin. The hub discards its output.
 
 ~~~sh
 printf 'Reviewed digest: '
 read -r pin
-printf '%s\n' 'Plan a check that a sign-in link works only once.' | AGENT_TALK_PIN="${pin:?}" "$AT" run p1 a1 t3 @plan -- cat
+printf '%s\n' 'Plan a check that a sign-in link works only once.' | "$AT" run p1 a1 t3 @plan --pin "${pin:?}" --request-id example-3
 ~~~
 
 ## Review an attempt
 
-Copy the attempt ID from stderr. `exit` and `elapsed_ms` are `null` until the hub records completion. `outcome` stays `null` until assessment.
+Copy the 32-character attempt ID from stdout. `exit` and `elapsed_ms` are `null` until the hub records completion. `outcome` stays `null` until assessment.
 
 ~~~sh
 printf 'Attempt ID: '
@@ -117,7 +97,7 @@ read -r id
 "$AT" show "${id:?}"
 ~~~
 
-Compare the actual output with the acceptance criteria. For example, `cat` can show that the prompt appears once. It cannot prove that sign-in works. Record `verified` only for the result you checked.
+Compare the actual effects with acceptance criteria. A successful cat command cannot prove that sign-in works. Record `verified` only for independently checked results.
 
 ~~~sh
 "$AT" assess "$id" verified
@@ -129,7 +109,5 @@ Use `failed` instead for a demonstrated failure. Leave missing evidence unassess
 
 - Use trusted foreground commands. They inherit your permissions. Prompt instructions cannot enforce tool restrictions.
 - After an interruption, check whether the command is still running before you retry.
-- A failed start blocks execution. A failed completion warns once. Check effects before retrying.
-- Local users can see dashboard summaries, not task labels or API details. Keep secrets out of labels. Check each harness's network and retention settings.
-- SQLite stores labels, timing, exit, assessment, prompt manifest and optional Pi summary in `data/attempts.sqlite3`.
-- The current CLI keeps task text, arguments and answers outside the hub. It sends no OpenTelemetry data to Honeycomb.
+- Local users can see dashboard summaries, not task labels or API details. Use opaque labels.
+- SQLite stores metadata in `data/attempts.sqlite3`, not task text or command output. Pi instrumentation and telemetry export are not active.

@@ -109,11 +109,11 @@ Success means delivering the same required behavior **in less time and at lower 
 The current Elixir application lets you:
 
 - Define tasks, preview instructions and reuse prompts across projects.
-- Run a local command with a reviewed prompt and record an independent assessment.
+- Submit a registered command to the local server with a reviewed prompt and record an independent assessment.
 - Look up the prompt version, duration, command status and assessment later.
-- Inspect usage and estimated cost when the Pi coding agent reports them.
+- Close the client while a command runs and inspect the result from a new terminal.
 
-Keep the plan and review notes with the project. The hub does not store command output. The Pi summary counts tool calls and errors but does not show the sequence of calls. Server execution from a saved plan, recovery of plan progress and GEPA optimization are not available yet.
+Keep the plan and review notes with the project. The hub (local server) does not store command output. Pi instrumentation, execution from a saved plan, plan recovery and GEPA optimization are not available yet.
 
 **[Follow the complete email sign-in example](WORKFLOW.md)** to see the specification, all seven tasks and the checks for a development release.
 

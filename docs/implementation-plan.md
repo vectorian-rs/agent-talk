@@ -1,12 +1,14 @@
 # Server MVP implementation plan
 
 [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27) delivers the client baseline, [specification](mvp-spec.md), [baseline review](mvp-verification.md) and these five prompts.
-Implement the server in order after that merge. Use one fresh session and one pull request per row.
+Implement the server in order after that merge. Use one fresh session and one pull request per row by default. For the owner-requested review stack, branch each change from its tested predecessor. Review and merge separately in order.
 
 | Order | Implementation prompt | Result to verify |
 |---|---|---|
 | 1 | [Authenticated API and project configuration](implementation/01-api.md) | Reject unauthorized requests and invalid project settings before any side effect. |
-| 2 | [Server execution and lightweight CLI](implementation/02-execution.md) | Close the CLI while a registered command runs. Retrieve its result by ID. |
+| 2a | [Server execution and lightweight CLI](implementation/02-execution.md) | Close the CLI while a registered command runs. Retrieve its result by ID. |
+| 2b | [Project discovery and plans](implementation/02-execution.md) | Activate reviewed definitions and recover status after restart. |
+| 2c | [Governed task submission](implementation/02-execution.md) | Check review pins, authority and handoff before running one task. |
 | 3 | [Streams and lifecycle](implementation/03-streams.md) | Supervise Pi, bound both streams and recover from interruption without a second launch. |
 | 4 | [OpenTelemetry and Honeycomb](implementation/04-telemetry.md) | Inspect sanitized traces locally. Preserve execution when export fails. |
 | 5 | [GEPA evidence](implementation/05-evidence.md) | Recover an approved evaluation example offline. Check permissions, scoring and expiry. |
