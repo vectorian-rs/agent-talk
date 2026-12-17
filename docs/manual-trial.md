@@ -7,7 +7,18 @@ Only step 3 calls a model provider. Obtain approval for the provider, model and 
 
 ## 1. Start the hub
 
-In terminal A, [configure the hub](../README.md#register-two-example-projects) in the reviewed checkout. Use the example `p1`/`a1` registration below. Keep the hub running.
+In terminal A, [configure the hub](../README.md#register-two-example-projects). Keep `p1`'s `a1` profile for the preview. Add a separate `pi` profile to the same project so the dashboard does not average preview times with model runs.
+
+Use the absolute path from `command -v pi` instead of the example path. The `profiles` object for `p1` should look like this:
+
+~~~json
+{
+  "a1": {"executable": "/bin/cat", "args": [], "timeout_ms": 5000},
+  "pi": {"executable": "/absolute/path/to/pi", "args": ["-p", "--mode", "json"], "timeout_ms": 120000}
+}
+~~~
+
+Start or restart the hub in the Agent Talk checkout. Keep it running.
 
 ~~~bash
 mix run --no-halt
@@ -43,7 +54,7 @@ Choose a model from `pi --list-models`. Keep the model fixed across comparisons.
 
 ~~~bash
 read -r -p 'Pi provider/model: ' model
-AGENT_TALK_PIN="${pin:?}" "$AT" --pi-json run p1 a1 form @plan -- \
+AGENT_TALK_PIN="${pin:?}" "$AT" --pi-json run p1 pi form @plan -- \
   pi -p --mode json --no-session --no-tools --no-extensions --no-mcp \
   --no-skills --no-prompt-templates --no-context-files --no-approve \
   --model "${model:?}" < task.md > answer.txt
@@ -59,7 +70,7 @@ The hub saves the model identifier and usage metrics. The answer and arguments s
 
 ## 4. Check the result
 
-Use the attempt IDs from stderr to distinguish the Pi result from the preview. Confirm stage, digest, completion, duration and exit status.
+Check that the dashboard lists `a1` and `pi` separately for the same digest. Confirm stage, digest, completion, duration and exit status.
 Check the answer against these criteria:
 
 - Reject whitespace-only names. Preserve valid names. Give one example and expected result for each.
