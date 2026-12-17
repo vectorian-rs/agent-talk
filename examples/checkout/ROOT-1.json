@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "ROOT-1",
+  "target": "cli",
+  "depends_on": [],
+  "harness": "pi",
+  "model": "coding",
+  "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement", "tooling/git"],
+  "task_description": {
+    "objective": "Derive the project ID and checkout digest for a planned CLI request without asking for a project argument.",
+    "context": ["docs/mvp-spec.md", "lib/agent_talk/cli.ex", "test/cli_test.exs"],
+    "constraints": ["Use only the current Git worktree root's agent-talk.toml for project discovery. Do not send a request."],
+    "acceptance": [
+      "The root and a subdirectory return the same project_id and root_digest (lowercase hex SHA-256 of the canonical absolute root bytes without a newline).",
+      "A missing, symlinked or malformed file or an unknown key fails locally, even with a valid parent project."
+    ],
+    "check": "Use temporary nested repositories. Compare both results with an independently computed digest and report the refusal cases."
+  }
+}

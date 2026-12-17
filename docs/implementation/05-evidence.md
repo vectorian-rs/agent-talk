@@ -14,6 +14,7 @@ An authorized operator can recover a scored example offline from one attempt ID.
 - Default to metadata only. Require explicit project approval, size limits and expiry for each retained artifact type.
   Store approved task input, output, diffs and verification evidence locally. Restrict large files and delete expired content.
   Authenticate retrieval through `show`. Report missing, expired or unapproved output without exposing private paths.
+- For structured task profiles, validate the [agent report](../contracts.md#4-result) separately from process exit and assessment. Treat missing or malformed reports as incomplete.
 - Allow one assessment after completion. Store case ID, split, fixture revision, expected result, rubric, evaluator, score and actionable feedback.
   Score required checks passing as 1 and demonstrated failure as 0. Keep infrastructure failures and missing evidence unscored.
 - Reconstruct candidates from verified immutable files. Produce an offline training example with inputs, generated output, score and feedback.
