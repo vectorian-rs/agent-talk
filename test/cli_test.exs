@@ -48,6 +48,29 @@ defmodule AgentTalk.CLITest do
     {code, out, File.read!(Path.join(ctx.tmp_dir, "log"))}
   end
 
+  test "invalid syntax shows usage before checking credentials", ctx do
+    missing = %{"AGENT_TALK_CONFIG" => Path.join(ctx.tmp_dir, "missing.json")}
+
+    for args <- [
+          [],
+          ~w(unknown),
+          ~w(compose --text),
+          ~w(show invalid),
+          ["assess", @id, "maybe"],
+          ~w(track p a t),
+          ~w(run p a t -- cat),
+          ~w(run p a t --text -- cat),
+          ~w(track bad/id a t -- cat)
+        ] do
+      assert {64, "", error} = invoke(ctx, args, "", missing)
+      assert error =~ "agent-talk show ATTEMPT"
+    end
+
+    assert {1, "", error} = invoke(ctx, ["show", @id], "", missing)
+    assert error =~ "invalid private Agent Talk configuration"
+    refute_received {"/show", _}
+  end
+
   test "track preserves bytes, literal arguments, directory, environment, stderr and status",
        ctx do
     arg = "$(echo private) * ; ✓"
