@@ -63,7 +63,7 @@ Proposed checks, in order:
 2. **Resolve.** Require unique IDs, known targets and valid earlier dependencies. Check named files against the pinned Git tree, not the ambient filesystem. Reject missing files, symlinks and paths outside the checkout. Resolve actual catalog entries and compatible method combinations. A regex is not a filesystem or catalog check.
 3. **Review and authorize.** A human checks scope, missing decisions and whether evidence covers acceptance. The server must match the requested harness, model alias and tool set to an allowed profile. No silent fallback. `tools: []` means no tools. `tooling/git` is advice, not permission. The example targets and aliases are illustrative, not registrations.
 
-**Compatibility decision:** today's [plan resolver](../../lib/agent_talk/plan.ex) derives stacks from the target and uses `tools` for guidance. This proposal makes the planner expand guidance into explicit `prompts` and reserves `tools` for requested capabilities. Do not reinterpret old plans or append stacks twice. This needs a separate versioned reader before adoption.
+**Compatibility decision:** today's [plan resolver](../../lib/agent_talk/plan.ex) derives stacks from the target and uses `tools` for guidance. This proposal makes the planner expand guidance into explicit `prompts` and reserves `tools` for requested capabilities. Do not reinterpret old plans or append stacks twice. The [v1 reader](../../lib/agent_talk/task_definition.ex) is separate.
 
 ## Reproducibility boundary
 

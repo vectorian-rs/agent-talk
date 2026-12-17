@@ -15,7 +15,7 @@ For ordinary testing, group the selected methods into one **create-tests** task 
 ## Profiles
 
 Choose a profile. Add relevant roles, stacks and methods. The profile lists allowed tools. Enforce permissions in the harness or runtime.
-The [pinned catalog](../prompts/75c88d4b98fc-config.json) selects one version of each Markdown file and defines the profiles.
+The [pinned catalog](../prompts/c1173e52a5b4-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust
@@ -40,11 +40,11 @@ Use a separate runtime policy to restrict child processes. Obtain explicit permi
 
 | Choose | When |
 |---|---|
-| `@plan` | Create a plan from a specification. |
+| `@plan` | Create a plan from a specification. For [v1 tasks](contracts.md#2-task), supply the schema and project settings during planning. |
 | `@plan-team` | Add a [handoff](../prompts/team/03412f077559-handoff.md) to `@plan` for the next owner. It does not launch a team or assign work. |
 | `@build roles/backend stacks/rust` | Implement a backend change in a project that uses mise. |
 | `@build roles/frontend stacks/astro` | Implement an Astro frontend change with mise and Bun. |
-| `@simplify` | Review a working change for unnecessary complexity. |
+| `@simplify` | [Simplify a working change](../prompts/build/849b83f89c99-simplify-implementation.md) without changing behavior. Prefer clarity over fewer lines. |
 | `@verify-change` | Check a rule and its real caller with unit and integration tests. |
 | `@create-tla` | Create or improve a bounded model, its configurations and reproducible checks. |
 | `@verify-tla` | Independently verify a frozen model against the implementation and contract. |
@@ -98,7 +98,7 @@ Omit `--text` for scripts. This returns the same prompt and digest, plus the sou
 
 ~~~json
 {
-  "config": "75c88d4b98fc-config.json",
+  "config": "c1173e52a5b4-config.json",
   "prompt": "# Implement a backend change\n\nTrace one request through its actual caller. Reproduce the gap before editing.\nChange only the assigned behavior. Test the response and stored effects on success and refusal.\nReturn the revision, changed contract and check results.\n\n# Rust\n\nUse the project's Cargo targets and feature sets. Keep ownership and error paths explicit.\nCheck boundary conversions and resource cleanup. Exercise relevant failure variants without relying on panics.\n",
   "parts": [
     "build/implement-backend",
@@ -110,7 +110,7 @@ Omit `--text` for scripts. This returns the same prompt and digest, plus the sou
     "build/01af86549eb8-implement-backend.md",
     "stacks/ff0eb9b3f9e9-rust.md"
   ],
-  "config_digest": "75c88d4b98fc50e1de6ccbc8776df68901d0967b949f558a677e90b91cc231ef",
+  "config_digest": "c1173e52a5b445fbe9d654d835d38d7244b63de28b9395fffa17f4d180b91f34",
   "renderer": "markdown-v1"
 }
 ~~~
@@ -242,6 +242,7 @@ These prompts summarize the practices in the following sources. Each file contai
 |---|---|---|
 | [Ponytail](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/AGENTS.md) | Check existing behavior and prefer the smallest complete change | Harness setup and global installation |
 | [Planning](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/planning-and-task-breakdown) | Small tasks with explicit dependencies and checks | Parallel dispatch and prescribed planning files |
+| [Anthropic code-simplifier](https://github.com/anthropics/claude-plugins-official/blob/ceb9b72b4c4c20ad39efce780edd0aabe80ebce3/plugins/code-simplifier/agents/code-simplifier.md) | Prefer clear names and explicit control flow. Keep useful abstractions. | Language-specific conventions, harness-specific instructions, model selection and automatic execution |
 | [Simplification](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-simplification) and [review](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-review-and-quality) | Preserve behavior and check concrete risks | A mandatory separate reviewer for each concern |
 | [Shipping](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/shipping-and-launch) and [debugging](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/debugging-and-error-recovery) | Recovery checks and evidence before repairs | A universal release procedure |
 | [Instrumentation](https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/observability-and-instrumentation) | Define success before measuring it | Raw session transcripts and vendor-specific event formats |

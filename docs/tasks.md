@@ -14,6 +14,19 @@ Use one release prompt for development and production. Put the environment in th
 
 ## Preview one task now
 
+Give the planner the [task schema](../priv/schemas/task-v1.schema.json), the spec, available prompts and project settings. Save one JSON object per task. Preview by ID, listing the files in their reviewed order:
+
+~~~sh
+d=examples/checkout
+mix task.preview "$d/project.json" ROOT-3 "$d/ROOT-1.json" "$d/ROOT-2.json" "$d/ROOT-3.json"
+~~~
+
+This validates all three files and prints only ROOT-3's instructions. Add `--json` immediately after `task.preview` for the combined `input`, prompt manifest, dependencies and requested configuration. The digest covers the public prompt, not the task. Keep the output private.
+
+Each input file is limited to 64 KiB. Preview checks context path syntax, not the source tree, server policy or evidence. It opens no hub and starts no session.
+
+### Older array format
+
 Preview task `B1` without running it:
 
 ~~~sh
