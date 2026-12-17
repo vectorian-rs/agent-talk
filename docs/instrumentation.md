@@ -8,6 +8,17 @@ To tell these effects apart, link the task and checks to the exact configuration
 
 See the [comparison design](research/agent-workflows.md#a-comparison-agent-talk-should-support) for repeated trials, unknown model versions and approval criteria. These are goals. The reader below measures one command, not the full project or human review time.
 
+## Would a new tool save work?
+
+The current Pi summary can tell us that a task took 20 tool calls. It cannot tell us whether the agent repeated the same search. We propose recording the order, approved tool name, duration and outcome of each observed call. Record the tool versions offered to the agent separately from the tools it used. Mark gaps as unknown. Do not retain arguments, file paths or results in these events.
+
+Suppose many attempts contain `search → read → search → read`. That pattern suggests a question, not a diagnosis. Reproduce the task on a test repository. Check whether the agent is looking for a definition and its callers. Compare two changes separately:
+
+- Replace the search command with a faster one. Does the same sequence finish sooner?
+- Offer one lookup that returns the definition and callers. Does the agent need fewer calls and less context?
+
+Count failures, returned bytes where available, model usage, time to verification and reviewer effort. Include the cost of maintaining a custom tool. Reject a change that hides errors, broadens access or weakens a check. See [what to test beyond prompts](research/agent-workflows.md#what-to-test-beyond-prompts).
+
 ## What the client records today
 
 The current CLI owns this reader. The [MVP specification](mvp-spec.md) assigns it to a supervised server worker.

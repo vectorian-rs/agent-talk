@@ -70,22 +70,39 @@ Fixing the sign-in plan solves one problem. Can we prevent the same mistake on t
 
 ### Why measure the whole process?
 
-We want to compare models, harnesses and prompts across vendors and versions over time. That requires **instrumentation**: recording which versions ran, how long each step took, what it cost and what passed review. **Observability** means we can use those records to explain a result.
+Suppose a new model writes the change in half the time, but the reviewer needs two more hours to correct it. A timer on the model call would tell us to switch.
 
-| Decision | What to compare |
+To compare vendors and versions over time, we need **instrumentation**. Record which model, harness and prompt each attempt used, how long each step took, what it cost and what passed review. **Observability** means we can use those records to explain a result.
+
+### Why optimize beyond prompts?
+
+A better prompt can remind an agent to check who opens a link. It cannot make a slow search faster or stop an editor from overwriting a newer change. We need to find where the work goes before we decide what to improve.
+
+| What to investigate | What to compare |
 |---|---|
-| Switch model providers? | Run the same tasks with each model. Include failed attempts, reviews and corrections in the cost per verified result. |
-| Upgrade the harness? | Keep the model and prompt fixed. Check whether the new version reduces tool failures without introducing defects. |
-| Add a skill? | Compare the same tasks with and without the skill. Does it prevent enough errors to justify the extra cost? |
-| Adopt a new planning prompt? | Check whether it catches the scanner case earlier and reduces rework during implementation and review. |
+| Models and vendors | Which model meets the same requirements at lower cost, including failed attempts and review? |
+| Agents and harnesses | Does a new harness help this model? Does a specialist agent find defects or repeat the first agent’s work? |
+| Context selection | Can the agent find the sign-in code from a few relevant file paths instead of reading the whole application? |
+| Tool selection | What is the smallest set of tools the task needs? Can we omit all tools when we supply the facts for planning? |
+| Tool speed | Do `fd` for finding files and `rg` for searching text reduce the time to finish a task? |
+| Editing tools | Does [Hashline](https://stencil.so/blog/the-harness-problem), which checks a line’s content before editing it, reduce failed edits and repeated reads? |
+| Skills and engineering methods | Does [Ponytail](https://ponytail.dev/) help the agent reuse the existing session check instead of building another one? |
 
-When a vendor releases a new version, repeat the comparison against the same requirements. If the vendor bundles the model and harness, compare the complete systems. Keep a faster approach only if it still meets the requirements.
+Start with only the tools the task needs. Suppose the logs show that agents repeatedly search for a symbol, open several files and search again. Test a tool that returns the definition and its callers together. Keep it only if it improves verified delivery. Fewer calls alone do not prove that.
+
+Repeat the comparison when a version changes. If a vendor bundles the model and harness, compare the complete systems. See [the proposed experiments and their sources](docs/research/agent-workflows.md#what-to-test-beyond-prompts).
 
 ### How to improve a prompt
 
 Our [proposed trial](docs/gepa.md) uses **GEPA**, a tool that suggests prompt changes from examples and feedback. Given “The plan assumes a person opens the link first,” it might suggest “Identify which people or automated services can trigger each action.”
 
 Test both prompts on new cases, such as a one-use invitation to join a team. Keep the model, harness, tools and checks the same. Repeat the comparison. If the results are inconclusive, keep the current prompt. The project owner decides whether to adopt a change.
+
+## How will we know Agent Talk works?
+
+We plan to **rebuild our current system with Agent Talk** and compare it with the original. Both versions must pass the same independent checks. We will count the time and cost of planning, failed attempts, review, corrections and verification.
+
+Success means delivering the same required behavior **in less time and at lower total cost**, without weakening the checks. A rebuild has an advantage: we already know how the system works. To separate that advantage from the effect of Agent Talk, we will [compare the same features](docs/research/agent-workflows.md#the-rebuild-test) with and without it.
 
 ## What you can do today
 
@@ -96,7 +113,7 @@ The current Elixir application lets you:
 - Look up the prompt version, duration, command status and assessment later.
 - Inspect usage and estimated cost when the Pi coding agent reports them.
 
-Keep the plan and review notes with the project. The log does not contain command output. Server execution from a saved plan, recovery of plan progress and GEPA optimization are not available yet.
+Keep the plan and review notes with the project. The hub does not store command output. The Pi summary counts tool calls and errors but does not show the sequence of calls. Server execution from a saved plan, recovery of plan progress and GEPA optimization are not available yet.
 
 **[Follow the complete email sign-in example](WORKFLOW.md)** to see the specification, all seven tasks and the checks for a development release.
 

@@ -56,6 +56,42 @@ This comparison changed several harness behaviors together. It does not isolate 
 
 **Project decision:** Keep the original instructions. Evaluate candidates on cases the optimizer never sees. Report uncertainty, regressions and the cost of the optimization itself. An inconclusive result is a reason to keep the current version.
 
+## What to test beyond prompts
+
+These engineering reports and tutorials suggest experiments. They do not establish which tools or methods will work for our projects.
+
+### Give each task only the tools it needs
+
+[Vercel removed most of its agent’s specialized tools](https://vercel.com/blog/we-removed-80-percent-of-our-agents-tools). Its replacement used a sandbox and well-documented files. It took fewer steps on five internal data queries. The team changed more than the tool count. One shell can also expose more capabilities than several narrow tools.
+
+Start with no tools for a plan based on supplied facts. For a code search, offer only approved read and search operations. Do not give the agent edit or release access. Compare a small selection with a larger one under the same permissions. Count wrong tool choices, missing capabilities and failed tasks. A prompt cannot enforce these limits.
+
+### Make each call faster or more useful
+
+- **Speed.** Try `fd` to find files and `rg` to search their contents. Compare the same search scope and matches, including ignore rules. Consider a custom tool in Rust, Zig or C++ only if measurements show a delay worth fixing. Measure the whole task, not just the executable.
+- **Precision.** [Can Bölük’s Hashline experiment](https://stencil.so/blog/the-harness-problem) changed the edit interface on generated bug fixes. A result such as `2:f1` identifies line 2 and includes a short hash of its content. Use the file and line number to distinguish rows in one snapshot. The hash alone is not unique. Test whether rejecting mismatched anchors reduces incorrect edits, repeated reads and output tokens. Include concurrent changes and repeated lines.
+- **Fewer calls.** Use [observed call sequences](../instrumentation.md#would-a-new-tool-save-work) to find repeated work. If a single lookup can replace several searches, compare it with the simpler tools. Include extra output, maintenance and failures. Do not add a tool to every task because it helped one.
+
+The [prompt catalog](../prompts.md) includes guidance for `fd`, `rg` and Hashline. It does not supply the tools or grant permission to run them.
+
+### Change what the agent sees and how it works
+
+- **Context.** Compare relevant file paths, a short index of functions and direct access to selected source. Keep mandatory project rules fixed. Measure what the agent reads, what it misses and how often it has to search again.
+- **Engineering methods.** [Ponytail](https://ponytail.dev/) asks whether existing behavior or a standard tool already solves the problem. Compare the same task with and without [our reusable guidance](../../prompts/base/8843e07b0273-ponytail.md). For sign-in, check whether the agent reuses the session check. Compare unnecessary dependencies, defects and review time, not just lines added.
+- **Agents and harnesses.** [Philipp Schmid’s harness article](https://www.philschmid.de/agent-harness-2026) argues for replaceable components. [AgentsPulse’s harness review](https://agentspulse.github.io/tutorials/unhobbling-agent-harnesses/) distinguishes unnecessary steps from safeguards. Try removing one redundant handoff or repeated lookup at a time. Repeat for each model version. Keep independent verification, permission checks and stale-edit protection.
+- **Learning from attempts.** The [AgentsPulse review of self-evolving agents](https://agentspulse.github.io/tutorials/self-evolving-agents-review-en/) asks what changes persist after feedback. For Agent Talk, propose one versioned change to a tool, prompt or working method. Test it on unseen tasks. Keep the previous version available. Only the owner can approve adoption. Logs do not authorize an agent to change its own rules.
+
+## The rebuild test
+
+Can we rebuild our current system with Agent Talk in less time and at lower total cost? This is a proposed product test, not a result.
+
+1. **Fix the scope.** Identify the original release. Record the required behavior, security boundaries, performance limits and independent checks before rebuilding. Run the checks on the original. Resolve gaps explicitly rather than weakening a check for either version.
+2. **Rebuild and verify.** Use Agent Talk to plan, implement and review the same features. Record what the team could reuse. Have independent reviewers apply the same checks to both versions. Compare behavior, not whether the code looks the same.
+3. **Compare delivery.** Measure elapsed time from agreed requirements to independent acceptance. Count human hours at agreed rates, model charges, tools and infrastructure. Include setup, planning, every attempt, review, corrections and verification. Report missing costs as unknown. Compare defects found after acceptance over the same observation period.
+4. **Account for prior knowledge.** A rebuild benefits from known requirements and earlier design decisions. A historical comparison alone cannot isolate Agent Talk’s effect. Repeat representative features with and without Agent Talk from the same starting revision, with the same information, model, budgets and checks. Use separate sessions and vary the order.
+
+**Decision:** Require all agreed checks to pass. Claim a delivery improvement only if both elapsed time and total cost fall. Report a trade-off if only one falls. If historical records are incomplete, report the matched feature results separately. Do not extrapolate them to the entire rebuild.
+
 ## A comparison Agent Talk should support
 
 Suppose a provider releases a new model while a second vendor releases a new harness. Should we change either for sign-in work?

@@ -3,6 +3,8 @@
 **Server MVP incomplete.** Step 1 adds API authentication and a project registry. Execution still runs on the client.
 No [MVP scenario](mvp-spec.md#acceptance-scenarios) passes end to end. Partial means an existing test covers only part of the scenario.
 
+The scenarios below test the server. They do not tell us whether teams deliver software faster or at lower cost. The proposed [rebuild test](research/agent-workflows.md#the-rebuild-test) measures those product goals separately.
+
 ## Findings
 
 | Scenario | Status | Current evidence and remaining gaps |
