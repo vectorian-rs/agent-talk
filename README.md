@@ -1,47 +1,75 @@
 # Agent Talk
 
-Agent Talk is a project management system for agentic software development. Its goal is to turn ideas into working software that meets agreed requirements.
+Agent Talk is a project management system for software development with AI coding agents. Our goal is to turn ideas into working software that meets agreed requirements.
 
-You define what the software must do. Coding agents plan the work, implement changes and run checks. You review the evidence and decide what to release.
+## Why we are building Agent Talk
 
-## Project goals
+A coding agent can read code, make changes and run tests. A software project usually spans many conversations with agents.
 
-- **Deliver working software.** Trace each requirement through the plan, code and tests. Verify the behavior in the deployed application.
-- **Measure the full development process.** Record which instructions, models and tools each agent used. Measure failures, time and cost from planning through deployment.
-- **Optimize for verified results.** Compare changes to the workflow, prompts, models and tools on the same tasks. Reduce time and cost without weakening the acceptance criteria.
+When you return to a project, three questions matter:
 
-For example, a sign-in link must work exactly once. Verify that the first use signs the user in. Then verify that the same link cannot start another session.
+- What did we agree to build?
+- How do we know it works?
+- What still needs attention?
 
-## Try one task
+You should not have to read old conversations to find the answers. We are building Agent Talk to keep the plan, decisions and test results together for each project.
 
-From the Agent Talk checkout, preview [AUTH-1](examples/auth/AUTH-1.json). This needs no hub or model.
+## An example: sign in by email
 
-~~~sh
-mix task.preview examples/auth/project.json AUTH-1 examples/auth/AUTH-1.json
-~~~
+> Let me sign in with a link in my email. The link should work only once.
 
-Read the reusable instructions first. The task comes last. Compare **Acceptance** (what must happen) with **Check** (how to prove it).
+An agent builds the feature. You open the link, sign in and try the link again. The application refuses the second attempt. The test passes.
 
-**Next:** [Follow the workflow](WORKFLOW.md) · [Find a command](WORKFLOW.md#commands-by-step) · [Read a task file](docs/tasks.md#read-a-task-file)
+Some email services scan links for threats. If the scanner opens the link first, the user receives a link that no longer works.
 
-## Available today
+The request left one question open: **What counts as using the link?**
 
-| You want to | Use | Result |
+We decide that opening the link should show a confirmation page. Only the user’s confirmation should sign them in.
+
+## How we manage the work
+
+### Plan
+
+A **specification** records the behavior we expect. A **plan** divides the work into **tasks**. Each task has one result that a reviewer can check independently.
+
+The distinction between opening a link and confirming sign-in gives us two tasks:
+
+| Task | Expected result | How to check it |
 |---|---|---|
-| Check a plan before coding | [Task preview](docs/tasks.md#preview-one-task-now) | Validate the supplied task files. Read one task in isolation. |
-| Review reusable instructions | [Compose](docs/prompts.md#use-one-checkout-across-projects) | See the prompt, its parts and its digest. |
-| Record a local command | [Track](docs/hub.md#run-the-hub-and-cli) or [run](docs/hub.md#try-a-prompt-without-a-model) | Get an attempt ID. Use `run` to add a reviewed prompt to private task text. |
-| Compare results | [Dashboard and assessment](docs/hub.md#review-an-attempt) | Check duration and exit status. Record your decision separately. |
+| Open the link | Show the confirmation page. Keep the link usable. | Open the same link in two browsers. Neither browser should be signed in. |
+| Confirm sign-in | Sign in exactly once. | Confirm in the first browser, then in the second. Only the first browser should have access. |
 
-The CLI runs commands locally with your permissions. One local hub records attempts across projects in SQLite. The API requires authentication. A successful command does not prove that the task passed.
+### Build
 
-Task files support **preview only**. Agent Talk does not start the next task, retry work, approve changes or deploy your app.
+Choose one task and start a new conversation. Give the agent the project rules, the task and its checks.
 
-## Read more
+Keep reusable instructions separate from the task. For example, “test both allowed and denied access” applies to many features. “Confirm the same link in two browsers” applies to this one.
 
-| Topic | Guide |
-|---|---|
-| Use Agent Talk | [Workflow](WORKFLOW.md) · [Local hub](docs/hub.md) · [Run one Pi trial](docs/manual-trial.md) |
-| Define work | [Tasks](docs/tasks.md) · [Four contracts](docs/contracts.md) · [Prompt catalog](docs/prompts.md) |
-| Understand the design | [Task format research](docs/research/task-format.md) · [Usage metrics](docs/instrumentation.md) · [Prompt evaluation proposal](docs/gepa.md) |
-| Develop Agent Talk | [Server specification](docs/mvp-spec.md) · [Implementation plan](docs/implementation-plan.md) · [Current status and release checks](docs/mvp-verification.md) |
+Review the change and the test results. Ask an independent reviewer to check the behavior against the specification. You decide whether to accept the change.
+
+### Deploy
+
+Approve a specific version for release. After deployment, repeat the checks on the running application. For this example, send a link to a test account that uses an email scanner. Verify that the user can still sign in exactly once.
+
+## How we improve the process
+
+We want to measure time, cost and failures at each step, from planning through deployment.
+
+Suppose one agent makes a change quickly but needs two corrections. Another takes longer and passes the same checks on the first attempt. Which approach costs less?
+
+Compare the total cost of reaching a verified result. Include review and corrections. To test a different AI model, keep the task, instructions, tools and checks the same. Apply the same method to other changes.
+
+## What you can do today
+
+We are building Agent Talk in Elixir, based on our experience with coding agents. You can already:
+
+- Define tasks and preview the instructions an agent would receive.
+- Reuse the same instructions across projects.
+- Track how long a command takes. Record the reviewer’s decision separately.
+- Inspect usage and estimated cost when the Pi coding agent reports them.
+
+Agent Talk does not yet run tasks directly from a plan. You choose when to start work, accept a change or deploy a release.
+
+**[Follow the complete email sign-in example](WORKFLOW.md)** to see the specification, all seven tasks and the checks for a development release.
+
+[Task definitions](docs/tasks.md#read-a-task-file) · [Reusable instructions](docs/prompts.md) · [Command reference](docs/hub.md#command-reference) · [Project status](docs/mvp-verification.md)
