@@ -38,42 +38,17 @@ One hub tracks attempts across projects. Register each project once, then use it
 
 The first project has three targets: a Rust API, an Astro website and Terraform infrastructure. These settings describe the project. For a standalone prompt, [select the stack explicitly](docs/prompts.md#profiles).
 
-<details>
-<summary>Create the example projects and private hub configuration</summary>
-
-Run once with shell tracing off. This creates two empty project directories and refuses to overwrite an existing configuration. Use absolute paths without symlinks.
+From the Agent Talk checkout, run the [example script](examples/register-projects.sh) once with shell tracing off. It creates two project directories and a private configuration at `~/.config/agent-talk/config.json`. It refuses to overwrite an existing file.
 
 ~~~sh
-(
-  set -eC
-  umask 077
-  root="$HOME/.config/agent-talk"
-  mkdir -p "$root" "$HOME/at-demo/p1" "$HOME/at-demo/p2"
-  chmod 700 "$root"
-  cat > "$root/config.json" <<EOF
-{
-  "token": "$(openssl rand -hex 32)",
-  "projects": {
-    "p1": {
-      "directory": "$HOME/at-demo/p1",
-      "targets": {"api": ["rust"], "web": ["astro"], "infra": ["terraform"]}, "tools": ["rg"],
-      "profiles": {"a1": {"executable": "/bin/cat", "args": [], "timeout_ms": 5000}}
-    },
-    "p2": {
-      "directory": "$HOME/at-demo/p2",
-      "targets": {"web": ["astro"]}, "tools": [],
-      "profiles": {"a2": {"executable": "/bin/sh", "args": ["-c", "exit 1"], "env": [], "timeout_ms": 5000}}
-    }
-  }
-}
-EOF
-)
+sh examples/register-projects.sh
 ~~~
 
-Keep the configuration outside Git worktrees. Use a private directory (0700) and the file owner-only (0600). To use another location, set `AGENT_TALK_CONFIG` to the same absolute **path** in both terminals. Never put the token in an environment variable or an argument. Restart the hub after editing the config or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
+Keep the configuration outside Git worktrees. Use absolute paths without symlinks, a private directory (0700) and an owner-only file (0600). To use another location, set `AGENT_TALK_CONFIG` to the same absolute **path** in both terminals. Never put the token in an environment variable or an argument.
+
+Restart the hub after editing the configuration or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
 
 Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none); `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
-</details>
 
 The hub checks the project and profile before recording an attempt. Commands still run locally with your permissions. Profile settings do not yet restrict local commands, arguments, environment or runtime.
 
