@@ -69,7 +69,9 @@ defmodule AgentTalk.Plan do
       Enum.all?(keys(folder, names), &Map.has_key?(catalog.files, &1))
   end
 
-  defp label?(s), do: is_binary(s) and Regex.match?(~r/\A[a-zA-Z0-9_-]{1,40}\z/, s)
+  @doc "Shared identifier syntax for projects, profiles, targets and tasks."
+  def label?(s), do: is_binary(s) and Regex.match?(~r/\A[a-zA-Z0-9_-]{1,40}\z/, s)
+
   defp text?(s), do: is_binary(s) and String.trim(s) != ""
 
   defp render(task) do

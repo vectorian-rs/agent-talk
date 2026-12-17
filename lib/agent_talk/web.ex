@@ -1,7 +1,7 @@
 defmodule AgentTalk.Web do
   @behaviour Plug
   import Plug.Conn
-  alias AgentTalk.{Config, Prompts, Store}
+  alias AgentTalk.{Config, Plan, Prompts, Store}
 
   @impl true
   def init(config), do: config
@@ -60,7 +60,7 @@ defmodule AgentTalk.Web do
          config
        )
        when map_size(req) == 3 and is_list(parts) do
-    with true <- Enum.all?(labels, &label?/1),
+    with true <- Enum.all?(labels, &Plan.label?/1),
          %{profiles: profiles} <- config.projects[project],
          true <- Map.has_key?(profiles, profile),
          {:ok, pack} <- package(config.catalog, parts, pin) do
@@ -97,6 +97,4 @@ defmodule AgentTalk.Web do
       _ -> :error
     end
   end
-
-  defp label?(s), do: is_binary(s) and Regex.match?(~r/\A[a-zA-Z0-9_-]{1,40}\z/, s)
 end

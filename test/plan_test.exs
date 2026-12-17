@@ -8,6 +8,14 @@ defmodule AgentTalk.PlanTest do
     %{catalog: Prompts.load("prompts"), project: project, tasks: tasks}
   end
 
+  test "shared labels accept one to forty ASCII identifier characters" do
+    assert Plan.label?("0")
+    assert Plan.label?(String.duplicate("Ab_-", 10))
+
+    for value <- [nil, 1, "", "a/b", "a\n", "é", String.duplicate("x", 41)],
+        do: refute(Plan.label?(value))
+  end
+
   test "preview isolates one task and replays its exact guidance", ctx do
     %{prompt: prompt, task: task, parts: selection} =
       preview(ctx, ctx.tasks, "B1")

@@ -59,7 +59,7 @@ defmodule AgentTalk.Config do
       do: raise(ArgumentError, "Expected nonempty registry")
 
     Map.new(entries, fn {id, value} ->
-      unless Regex.match?(~r/\A[a-zA-Z0-9_-]{1,40}\z/, id) and is_map(value),
+      unless Plan.label?(id) and is_map(value),
         do: raise(ArgumentError, "Invalid project or profile")
 
       {id, validate.(value)}
