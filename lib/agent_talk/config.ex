@@ -1,6 +1,6 @@
 defmodule AgentTalk.Config do
   @moduledoc "Owner-only hub configuration. The CLI needs only the credential."
-  alias AgentTalk.Plan
+  alias AgentTalk.{Plan, Prompts}
 
   def path,
     do:
@@ -49,18 +49,9 @@ defmodule AgentTalk.Config do
 
   @doc "Decode exactly one config or request, rejecting duplicate fields at any depth."
   def decode_json(bytes) do
-    case JSON.decode(bytes, nil, object_finish: &unique_object/2) do
-      {value, nil, ""} -> {:ok, value}
-      _ -> :error
-    end
-  catch
-    :duplicate_key -> :error
-  end
-
-  defp unique_object(pairs, acc) do
-    object = Map.new(pairs)
-    if map_size(object) != length(pairs), do: throw(:duplicate_key)
-    {object, acc}
+    {:ok, Prompts.decode_unique!(bytes)}
+  rescue
+    ArgumentError -> :error
   end
 
   defp entries!(entries, validate) do
