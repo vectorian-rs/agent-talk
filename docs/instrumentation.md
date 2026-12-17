@@ -4,7 +4,7 @@ The current CLI owns this reader. The [MVP specification](mvp-spec.md) assigns i
 
 Use JSONL on stdout for agent metrics. Plain command tracking requires no event stream.
 Add `--pi-json` before `track` or `run` for Pi. Use Pi's `--mode json` and keep stderr separate.
-The Elixir CLI reads Pi stdout directly in chunks of up to 16 KiB.
+The CLI reads Pi stdout directly in chunks of up to 16 KiB.
 It skips records larger than 1 MiB through the next LF. At EOF it returns one summary and the last assistant text.
 The client prints the text locally.
 The hub receives that summary with the exit status. Missing completion leaves no Pi summary. Check effects before retrying.
@@ -26,7 +26,7 @@ Identical replies in distinct turns count separately. The reader cannot identify
 
 ## Reader measurement
 
-A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate Elixir VMs with two schedulers.
+A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate VMs with two schedulers.
 Sampling every 2 MiB gave peak sampled VM totals of 56,506,892 bytes for 100 MiB and 56,413,780 bytes for 10 GiB.
 These results cover only the reducer. Measure the pipe, concurrent readers and storage delays before setting production limits.
 
@@ -40,14 +40,14 @@ These results cover only the reducer. Measure the pipe, concurrent readers and s
    Keep stream completeness, child exit and human assessment independent. Apply the project retention policy to the answer.
    Send only allowlisted metrics to Honeycomb. Exclude task text, reasoning, credentials, arguments, paths, tool payloads and answer text.
    Raw streams can contain private content. Discard each raw record after processing.
-2. Bound Elixir memory independently of stream length. Start with 16 KiB reads and a 1 MiB record limit before decoding.
+2. Bound runtime memory independently of stream length. Start with 16 KiB reads and a 1 MiB record limit before decoding.
    Read on demand from a local pipe. Split bytes on LF, remove optional CR and decode only complete JSON objects.
    Enforce the limit across chunks. Discard oversized records through the next LF without retaining their remaining bytes.
    Keep full streams out of memory. Avoid `System.cmd/3`, unbounded line reads, event lists and per-event queues.
    Extract bounded scalar fields immediately. Copy retained strings out of large binaries. Keep fixed counters per active attempt.
    Limit simultaneous readers. Use synchronous writes or bounded batches with backpressure. Bound write time and retry counts.
    On storage failure, keep draining stdout, flag incomplete metrics and preserve the child exit status. Never rerun the command.
-3. Prove the bounds before enabling collection. Use synthetic JSONL, a slow sink and an isolated Elixir VM.
+3. Prove the bounds before enabling collection. Use synthetic JSONL, a slow sink and an isolated VM.
    Record peak VM memory, binary memory, reader and writer mailbox lengths, throughput and discarded records.
    Set the concurrency cap and memory budget before testing. Reject growth proportional to total bytes or elapsed time.
 

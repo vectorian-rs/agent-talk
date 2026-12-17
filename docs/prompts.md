@@ -2,11 +2,11 @@
 
 ## Plan, Build, Deploy
 
-Start with [one activity from a plan](tasks.md). Use a profile for a reusable standalone selection. These categories are not mandatory steps. Read the active plan and progress through the Agent Talk API. Preview and pin the prompt for each attempt.
+Choose [one activity](tasks.md) or a profile that combines instructions for a common task. Preview the prompt before running it. The phases below are not mandatory steps.
 
 | Phase | What to do | Prompt selection on this checkout |
 |---|---|---|
-| Plan | Define the observable contract, exclusions, tasks, dependencies, and acceptance checks. Name the owner and stopping conditions. | `@plan` or `@plan-team` |
+| Plan | Break a goal into ordered tasks. State what each task needs, what it should produce and how to check it. | `@plan` |
 | Build | Implement the change, create verification artifacts, and verify the result against the contract. Record evidence and unresolved findings for the exact revision. | `@build`, `@simplify`, `@verify-change`, `@verify-performance`, or the TLA+ pair below |
 | Deploy | Check release readiness against the verified revision, target, approval and recovery plan. Confirm the live revision and a user-visible outcome if authorized to release. | `@deploy`; use `@troubleshoot` to investigate failures |
 
@@ -19,7 +19,7 @@ The [pinned catalog](../prompts/75c88d4b98fc-config.json) selects one version of
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust
-agent-talk compose @build roles/backend stacks/elixir
+agent-talk compose build/implement-infra stacks/terraform
 agent-talk compose @build roles/frontend stacks/astro
 agent-talk compose @verify-change roles/backend stacks/rust verification/property
 ~~~
@@ -27,7 +27,7 @@ agent-talk compose @verify-change roles/backend stacks/rust verification/propert
 Each profile lists its base prompts. Plan, build and simplify select both. Verification selects only standard English.
 Manual selection adds no base prompts. Use `agent-talk compose build/implement base/ponytail` to select one.
 
-The build profile lists git, fd, rg, mise and jq. Rust adds Cargo. Elixir adds Mix. Astro adds Bun.
+The build profile lists git, fd, rg, mise and jq. Rust adds Cargo. Astro adds Bun.
 Only `guidance` loads tool instructions. The build profile loads mise guidance.
 
 Example: fix a Rust API response. Inspect the Git diff, find modules with fd and trace callers with rg.
@@ -40,8 +40,9 @@ Use a separate runtime policy to restrict child processes. Obtain explicit permi
 
 | Choose | When |
 |---|---|
-| `@plan` or `@plan-team` | Scope a task alone or prepare an explicit handoff. |
-| `@build roles/backend stacks/elixir` or `@build roles/backend stacks/rust` | Implement a backend change in a project that uses mise. |
+| `@plan` | Create a plan from a specification. |
+| `@plan-team` | Add a [handoff](../prompts/team/03412f077559-handoff.md) to `@plan` for the next owner. It does not launch a team or assign work. |
+| `@build roles/backend stacks/rust` | Implement a backend change in a project that uses mise. |
 | `@build roles/frontend stacks/astro` | Implement an Astro frontend change with mise and Bun. |
 | `@simplify` | Review a working change for unnecessary complexity. |
 | `@verify-change` | Check a rule and its real caller with unit and integration tests. |
@@ -59,20 +60,20 @@ Pin the reviewed composition digest for execution. The same profile name can ref
 
 These examples use the current CLI. The [MVP](mvp-spec.md) moves command selection and execution to the server.
 
-Install one reviewed Agent Talk revision on the workstation. Run one hub and point all clients at that checkout.
+Use one hub for all registered projects.
 Keep project files, checks and release policy in the owning project. For the server MVP, read [plan progress](mvp-spec.md#planned-task-api) through the API.
 For the current CLI, use a [registered project and execution profile](../README.md#register-two-example-projects). A reviewed digest is required for every `run`.
 
 Preview the exact selection before accepting a new digest:
 
 ~~~sh
-"$AT" compose build/implement-backend stacks/elixir | jq '{parts, digest, prompt}'
+"$AT" compose build/implement-backend stacks/rust | jq '{parts, digest, prompt}'
 ~~~
 
 Record the reviewed digest beside the project's task definition. In a later session, pass that saved value unchanged:
 
 ~~~sh
-AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build/implement-backend stacks/elixir -- cat < task.md
+AGENT_TALK_PIN="${REVIEWED_DIGEST:?set the approved digest}" "$AT" run p1 a1 t1 build/implement-backend stacks/rust -- cat < task.md
 ~~~
 
 Use only the saved digest for the pin. The server rejects stale pins.
@@ -105,7 +106,7 @@ Only composed attempts support replay. The manifest excludes the task, harness c
 | `base/` | First, in explicit selection order | Ponytail, standard English |
 | `plan/`, `build/`, `deploy/` | Exactly one activity | [Select by input and output](tasks.md) |
 | `roles/` | Optional | Frontend or backend checks |
-| `stacks/` | Optional | Astro, TypeScript, Terraform, Rust or Elixir conventions |
+| `stacks/` | Optional | Stack conventions, such as Rust, Astro, TypeScript and Terraform |
 | `tooling/` | Optional | mise, Cargo, Mix, Bun, tla, fd, rg, RTK, Hashline, Git, gh, jq and ast-grep |
 | `verification/` | Optional | [Select by risk](#verification-methods) |
 | `team/` | Optional | Owner, evidence and next decision |

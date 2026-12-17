@@ -76,12 +76,12 @@ defmodule AgentTalk.PlanTest do
   test "project settings resolve stacks once; tasks select only relevant checks", ctx do
     task = %{hd(ctx.tasks) | "activity" => "build/implement-backend", "target" => "api"}
     tasks = [Map.put(task, "methods", ["property"])]
-    elixir = preview(ctx, tasks)
+    rust = preview(ctx, tasks)
+    elixir = preview(put_in(ctx.project["targets"]["api"], ["elixir"]), tasks)
 
     assert elixir.parts ==
              ~w(build/implement-backend stacks/elixir verification/property tooling/mise)
 
-    rust = preview(put_in(ctx.project["targets"]["api"], ["rust"]), tasks)
     refute rust.digest == elixir.digest
 
     assert rust.parts ==

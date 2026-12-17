@@ -17,7 +17,7 @@ No [MVP scenario](mvp-spec.md#acceptance-scenarios) passes end to end. Partial m
 
 ## Baseline checks
 
-Run in the Agent Talk checkout after `mix deps.get`:
+Run these checks in the Agent Talk checkout:
 
 ~~~sh
 mix format --check-formatted

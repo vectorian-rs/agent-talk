@@ -2,7 +2,7 @@
 
 This trial uses the current CLI. It cannot verify [server execution](mvp-spec.md).
 
-Use synthetic data. Check the [Elixir prerequisites](../README.md#start-the-hub). The terminal examples use Bash and jq.
+Use synthetic data to preview a prompt, inspect the input and assess one result.
 Only step 3 calls a model provider. Obtain approval for the provider, model and budget before that step.
 
 ## 1. Start the hub
@@ -10,7 +10,6 @@ Only step 3 calls a model provider. Obtain approval for the provider, model and 
 In terminal A, [configure the hub](../README.md#register-two-example-projects) in the reviewed checkout. Use the example `p1`/`a1` registration below. Keep the hub running.
 
 ~~~bash
-mix deps.get
 mix run --no-halt
 ~~~
 

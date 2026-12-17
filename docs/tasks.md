@@ -14,7 +14,7 @@ Use one release prompt for development and production. Put the environment in th
 
 ## Preview one task now
 
-Run this command in the Agent Talk checkout after `mix deps.get`:
+Preview task `B1` without running it:
 
 ~~~sh
 mix plan.preview examples/project.json examples/plan.json B1

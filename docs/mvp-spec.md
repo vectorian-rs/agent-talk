@@ -8,12 +8,12 @@ The server launches each accepted task at most once. The operator can compare at
 
 ## Architecture
 
-Use one Elixir Mix project on a trusted workstation. Run one persistent server for all registered projects.
+Use one application with a persistent local server for all registered projects.
 
 ~~~mermaid
 flowchart LR
   CLI <-->|Authenticated HTTP| API
-  subgraph Server[Elixir server]
+  subgraph Server[Agent Talk server]
     API -->|Launch| Worker[Supervised worker]
     API <-->|Attempts and assessments| SQLite
     Worker -->|Status and usage| SQLite
