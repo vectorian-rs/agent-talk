@@ -15,7 +15,7 @@ For ordinary testing, group the selected methods into one **create-tests** task 
 ## Profiles
 
 Choose a profile. Add relevant roles, stacks and methods. The profile lists allowed tools. Enforce permissions in the harness or runtime.
-The [pinned catalog](../prompts/75c88d4b98fc-config.json) selects one version of each Markdown file and defines the profiles.
+The [pinned catalog](../prompts/53a0661f0d1a-config.json) selects one version of each Markdown file and defines the profiles.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust
@@ -40,7 +40,7 @@ Use a separate runtime policy to restrict child processes. Obtain explicit permi
 
 | Choose | When |
 |---|---|
-| `@plan` | Create a plan from a specification. |
+| `@plan` | Create a plan from a specification. For [v1 tasks](contracts.md#2-task), supply the schema and project settings during planning. |
 | `@plan-team` | Add a [handoff](../prompts/team/03412f077559-handoff.md) to `@plan` for the next owner. It does not launch a team or assign work. |
 | `@build roles/backend stacks/rust` | Implement a backend change in a project that uses mise. |
 | `@build roles/frontend stacks/astro` | Implement an Astro frontend change with mise and Bun. |
@@ -98,7 +98,7 @@ Omit `--text` for scripts. This returns the same prompt and digest, plus the sou
 
 ~~~json
 {
-  "config": "75c88d4b98fc-config.json",
+  "config": "53a0661f0d1a-config.json",
   "prompt": "# Implement a backend change\n\nTrace one request through its actual caller. Reproduce the gap before editing.\nChange only the assigned behavior. Test the response and stored effects on success and refusal.\nReturn the revision, changed contract and check results.\n\n# Rust\n\nUse the project's Cargo targets and feature sets. Keep ownership and error paths explicit.\nCheck boundary conversions and resource cleanup. Exercise relevant failure variants without relying on panics.\n",
   "parts": [
     "build/implement-backend",
@@ -110,7 +110,7 @@ Omit `--text` for scripts. This returns the same prompt and digest, plus the sou
     "build/01af86549eb8-implement-backend.md",
     "stacks/ff0eb9b3f9e9-rust.md"
   ],
-  "config_digest": "75c88d4b98fc50e1de6ccbc8776df68901d0967b949f558a677e90b91cc231ef",
+  "config_digest": "53a0661f0d1a73116b0f5f784ae8214288e7c840e262072e294d1dd17f8e2822",
   "renderer": "markdown-v1"
 }
 ~~~

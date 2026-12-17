@@ -2,7 +2,7 @@
 
 A planner writes the work. An operator selects one task. Agent Talk resolves its inputs and starts one fresh session. A reviewer evaluates the evidence.
 
-This is the v1 design. The [existing local preview](tasks.md#preview-one-task-now) reads the older array format. The files below are examples, not an active plan. The [planned server operations](mvp-spec.md#planned-task-api) are not available yet.
+[Preview v1 tasks locally](tasks.md#preview-one-task-now). The files below are examples, not an active plan. The [planned server operations](mvp-spec.md#planned-task-api) are not available yet.
 
 ## 1. Specification
 
@@ -65,6 +65,6 @@ Keep three facts separate:
 | Report | Agent | For a structured profile, return a [v1 report](../priv/schemas/report-v1.schema.json) with `summary`, `evidence` and `untested`. The profile selects the report version. |
 | Assessment | Independent reviewer | Compare the candidate and evidence to acceptance. Record the decision separately from the agent's claims. |
 
-The [sample report](../examples/checkout/report.json) is structurally valid but lacks a refusal check. It cannot establish full acceptance. A missing or malformed required report is incomplete. Exit zero and a valid report are not verification or approval. Keep private content under the [retention policy](mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa).
+The [report validator](../lib/agent_talk/task_definition.ex) checks JSON structure only. The [sample report](../examples/checkout/report.json) is structurally valid but lacks a refusal check. It cannot establish full acceptance. A missing or malformed required report is incomplete. Exit zero and a valid report are not verification or approval. Keep private content under the [retention policy](mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa).
 
 See the [research and local context measurements](research/task-format.md) for the trade-offs behind this design.

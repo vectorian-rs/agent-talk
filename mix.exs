@@ -15,7 +15,8 @@ defmodule AgentTalk.MixProject do
       {:exile, "~> 0.15.0", runtime: false},
       {:bandit, "~> 1.14"},
       {:plug, "~> 1.20"},
-      {:exqlite, "~> 0.44.0"}
+      {:exqlite, "~> 0.44.0"},
+      {:jsv, "~> 0.28.3"}
     ]
   end
 end

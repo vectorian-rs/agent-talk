@@ -35,7 +35,7 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^([.]?[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[.]?[A-Za-z0-9_-][A-Za-z0-9._-]*$" }
+          "items": { "type": "string", "not": { "pattern": "\\n" }, "pattern": "^([.]?[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[.]?[A-Za-z0-9_-][A-Za-z0-9._-]*$" }
         },
         "constraints": { "$ref": "#/$defs/lines" },
         "acceptance": { "$ref": "#/$defs/lines" },
@@ -44,7 +44,7 @@
     }
   },
   "$defs": {
-    "label": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$" },
+    "label": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$", "not": { "pattern": "\\n" } },
     "labels": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
     "text": { "type": "string", "pattern": "\\S", "not": { "pattern": "[\\r\\n]" } },
     "lines": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } }

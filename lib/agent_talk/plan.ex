@@ -6,6 +6,13 @@ defmodule AgentTalk.Plan do
 
   def preview!(catalog, project, tasks, id) do
     validate_project!(catalog, project)
+    {task, deps, selection} = select!(tasks, id, &selection!(catalog, project, &1, &2))
+    {:ok, pack} = Prompts.compose(catalog, selection)
+    Map.merge(pack, %{task: render(task), depends_on: deps})
+  end
+
+  @doc "Check all IDs and dependencies in order, using the supplied task format validator."
+  def select!(tasks, id, validate) do
     unless is_list(tasks) and tasks != [], do: raise(ArgumentError, "expected a task list")
 
     indexed =
@@ -21,12 +28,10 @@ defmodule AgentTalk.Plan do
                  Enum.all?(deps, &Map.has_key?(seen, &1)),
                do: raise(ArgumentError, "invalid dependencies at task #{index}")
 
-        Map.put(seen, task["id"], {task, deps, selection!(catalog, project, task, index)})
+        Map.put(seen, task["id"], {task, deps, validate.(task, index)})
       end)
 
-    {task, deps, selection} = indexed[id] || raise ArgumentError, "unknown task ID"
-    {:ok, pack} = Prompts.compose(catalog, selection)
-    Map.merge(pack, %{task: render(task), depends_on: deps})
+    indexed[id] || raise ArgumentError, "unknown task ID"
   end
 
   def validate_project!(catalog, %{"targets" => targets, "tools" => tools} = project)

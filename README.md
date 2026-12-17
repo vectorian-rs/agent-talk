@@ -15,14 +15,13 @@ See [specification, task, execution and result](docs/contracts.md) for the versi
 
 ## Preview one task from a plan
 
-Use [Plan, Build and Deploy](docs/tasks.md) to classify work. Set the project stacks and tools once.
-Preview the example frontend task without starting a hub or calling a model:
+Read the combined instructions for [ROOT-1](examples/checkout/ROOT-1.json) without starting a hub or calling a model:
 
 ~~~sh
-mix plan.preview examples/project.json examples/plan.json B1
+mix task.preview examples/checkout/project.json ROOT-1 examples/checkout/ROOT-1.json
 ~~~
 
-The preview selects one activity, Astro, TypeScript and mise. It runs no task.
+The [preview](examples/checkout/ROOT-1.preview.md) ends with the task description. See [ordered tasks and JSON output](docs/tasks.md#preview-one-task-now) for a review with dependencies.
 
 ## Plan, Build, Deploy
 
