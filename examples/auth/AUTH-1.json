@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "AUTH-1",
+  "target": "app",
+  "depends_on": [],
+  "harness": "pi",
+  "model": "coding",
+  "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement-backend"],
+  "task_description": {
+    "objective": "Protect /account with the app’s existing session check.",
+    "acceptance": [
+      "Without a valid session, the response exposes no account data.",
+      "A valid session shows only the signed-in user’s account."
+    ],
+    "check": "Request the page with no cookie, an invalid cookie and a valid test session. Report the status and whether access matched the session. Omit personal data."
+  }
+}

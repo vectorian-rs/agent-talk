@@ -1,10 +1,14 @@
-# Plan, Build, Deploy
+# Task reference
 
-Classify an activity by the object it changes or checks. A check belongs to the same category as its subject.
+Start with the [sign-in workflow](../WORKFLOW.md). Use this page to choose an activity and check a task file.
+
+## Plan, Build, Deploy
+
+Choose one activity by what it changes or checks. A plan review belongs to Plan. A code review belongs to Build.
 
 | Category | Input → output | Activities |
 |---|---|---|
-| [Plan](../prompts/plan/) | Need → specification → verified plan | `create-spec`, `create-plan`, `verify-plan` |
+| [Plan](../prompts/plan/) | Need → specification → reviewed plan | `create-spec`, `create-plan`, `verify-plan` |
 | [Build](../prompts/build/) | Plan and source revision → candidate artifact and evidence | `implement`, `implement-backend`, `implement-frontend`, `implement-infra`, `create-formal-verification`, `simplify-implementation`, `verify`, `code-review`, `security-review` |
 | [Deploy](../prompts/deploy/) | Candidate and target → running service and evidence | `review-release-changes`, `release`, `check-logs`, `review-finops`, `troubleshoot-incident` |
 
@@ -12,64 +16,99 @@ A running service can also be the input. For example, start an incident investig
 Return a diagnosis. Plan a repair separately if the service needs a code change. Skip unrelated activities.
 Use one release prompt for development and production. Put the environment in the target.
 
-## Preview one task now
+## Write a plan
 
-Give the planner the [task schema](../priv/schemas/task-v1.schema.json), the spec, available prompts and project settings. Save one JSON object per task. Preview by ID, listing the files in their reviewed order:
+Give the planner the specification, [task schema](../priv/schemas/task-v1.schema.json), [project settings](../examples/auth/project.json) and available [prompts](prompts.md). Ask for one JSON object per task. Keep focused tests with the change. Split the work when the result, evidence or required permission changes.
 
-~~~sh
-d=examples/checkout
-mix task.preview "$d/project.json" ROOT-3 "$d/ROOT-1.json" "$d/ROOT-2.json" "$d/ROOT-3.json"
+## Read a task file
+
+A mail scanner can open a sign-in link before the user does. [AUTH-3](../examples/auth/AUTH-3.json) handles opening the link. [AUTH-4](../examples/auth/AUTH-4.json) handles confirmation. You can test each behavior separately.
+
+~~~json
+{
+  "version": 1,
+  "id": "AUTH-4",
+  "target": "app",
+  "depends_on": ["AUTH-1", "AUTH-3"],
+  "harness": "pi",
+  "model": "coding",
+  "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement-backend"],
+  "task_description": {
+    "objective": "Use the auth package to confirm sign-in once and open /account.",
+    "acceptance": [
+      "Explicit confirmation creates one session and opens the correct account.",
+      "A second confirmation with the same link creates no session."
+    ],
+    "check": "Open one link in two browsers. Confirm in each. Check the protected page in both browsers and report the session count."
+  }
+}
 ~~~
 
-This validates all three files and prints only ROOT-3's instructions. Add `--json` immediately after `task.preview` for the combined `input`, prompt manifest, dependencies and requested configuration. The digest covers the public prompt, not the task. Keep the output private.
+The [v1 schema](../priv/schemas/task-v1.schema.json) requires all nine top-level fields. Do not add fields or repeat keys. Labels use 1–40 ASCII letters, digits, underscores or hyphens. List entries must be unique.
 
-Each input file is limited to 64 KiB. Preview checks context path syntax, not the source tree, server policy or evidence. It opens no hub and starts no session.
+| Field | How to choose the value |
+|---|---|
+| `version` | Use the number `1` for this format. It is not a revision counter. |
+| `id` | Give the task a unique label in the plan. Save it as `.agent-talk/tasks/AUTH-4.json`. |
+| `target` | Choose a key from the project’s `targets`. This task changes `app`. The release review concerns `dev`. |
+| `depends_on` | List earlier task IDs whose results you need. AUTH-4 needs the protected page and the link flow. Use `[]` for none. |
+| `harness` | Name the program that hosts the agent, here `pi`. Use a label, not a command. |
+| `model` | Request a model by alias. Here `coding` is for implementation and `review` is for independent checks. |
+| `tools` | Request only the capabilities the task needs. Use `[]` for none. A request grants no permissions. |
+| `prompts` | Start with one activity, not a profile such as `@build`. Then list any [optional parts](prompts.md#composition). Nothing is added by default. |
+| `task_description` | Describe one result and how to check it. The preview puts this section last. |
+
+The two `tools` lists have different purposes. In [project.json](../examples/auth/project.json), `"tools": []` excludes all `tooling/` prompts. It does not restrict the agent’s capabilities. Each target also lists the allowed `stacks/` prompts. For example, `"app": []` means you cannot select `stacks/rust` for `app`.
+
+### Describe the result
+
+Use one nonblank line per entry. Omit optional lists when you do not need them.
+
+| Field | Type | Question to answer |
+|---|---|---|
+| `objective` | Text | What single result do you want? |
+| `acceptance` | Nonempty list of text | What must happen? Include refusal cases such as a second confirmation. |
+| `check` | Text | How can a reviewer prove it? Name the test and the evidence. Agent Talk does not execute this text. |
+| `context` (optional) | Nonempty list of paths | Which files should the agent inspect first? Use repository-relative paths, not file contents. |
+| `constraints` (optional) | Nonempty list of text | What must stay unchanged? When must the agent stop? |
+
+A successful first sign-in proves only the first acceptance condition. To check the second, try the same link in another browser. Confirm that only the first browser has a session.
+
+## Preview one task now
+
+~~~text
+mix task.preview [--json] PROJECT.json ID TASK.json ...
+~~~
+
+Supply the project settings, selected ID and task files in reviewed order. This example includes AUTH-2 because AUTH-3 depends on it. Dependencies do not schedule work or supply earlier results.
+
+~~~sh
+d=examples/auth
+mix task.preview "$d/project.json" AUTH-4 \
+  "$d/AUTH-1.json" "$d/AUTH-2.json" "$d/AUTH-3.json" "$d/AUTH-4.json"
+~~~
+
+- **Text:** read the reusable prompt followed by AUTH-4. No other task description appears.
+- **`--json`:** inspect `input` (the same text), `parts`, `depends_on` and the requested settings. The `digest` covers the reusable prompt only. Keep the output private.
+- **Failure:** omit AUTH-3 and the preview rejects AUTH-4. A missing, repeated, self or forward dependency is invalid. The task number in an error counts files from 1.
+
+Preview checks every supplied task against the schema, project and catalog. Each input file must fit in 64 KiB. Preview checks path syntax, not file existence. It does not start a session, resolve model access or check evidence.
 
 ### Older array format
 
-Preview task `B1` without running it:
+`mix plan.preview PROJECT.json PLAN.json ID` checks the [legacy array](../examples/plan.json) and prints one task as JSON. It derives stack guidance from the [target](../examples/project.json). Its `tools` field selects prompt guidance, not capabilities.
 
 ~~~sh
 mix plan.preview examples/project.json examples/plan.json B1
 ~~~
 
-[Project settings](../examples/project.json) map targets to ordered stacks and list available tool guidance.
-Set these once per project. The [example plan](../examples/plan.json) is a local preview fixture, not a progress file.
-The project supplies the architecture, commands, permissions and deployment policy. The planner selects existing targets.
-
-The preview validates the whole plan and prints only B1 with its [prompt](prompts.md), files and digests.
-B1 selects `build/implement-frontend`, Astro, TypeScript and mise. B2 lists B1 in `depends_on` and reviews its diff. D1 checks development logs without stack guidance.
-The preview starts no hub, attempt or harness. Keep its output private. The digest covers the rendered prompt. It excludes the task and target name.
-The preview checks structure. It cannot verify artifact availability, task independence or approval.
-
-## Write a plan
-
-The [v1 task contract](contracts.md#2-task) defines one file per task. The array format below belongs to `mix plan.preview` only. Its `tools` field selects prompt guidance, not v1 harness capabilities. Never mix the formats.
-
-Give `plan/create-plan` the specification, project settings, available activity names and [example format](../examples/plan.json).
-Return an ordered JSON array. Use one task per observable result. Use these fields:
-
-| Field | Rule |
-|---|---|
-| `id` | Unique task label. Use 1–40 ASCII letters, digits, hyphens or underscores for IDs and targets. |
-| `activity` | One Markdown selector, such as `build/code-review`. Its folder sets the category. |
-| `target` | One project target. Set its stack list to `[]` when no stack guidance applies. |
-| `depends_on` | Optional ordered list of distinct earlier task IDs. Omit or use `[]` for none. Self, forward and unknown references are invalid. |
-| `input` | Name the revision or earlier output, scope and constraints. Include the facts needed for a fresh session. |
-| `result` | State one observable outcome. |
-| `check` | Give an independent check, expected result and evidence. |
-| `methods`, `tools` | Optional lists of relevant verification and tool guidance. Guidance grants no permissions. |
-
-Use `plan/verify-plan` to check coverage and read each task in isolation. Split tasks that need separate results or approvals.
-Declare every required earlier output in `depends_on`. The preview returns only those IDs, not the other tasks or their prompts.
-Dependencies specify inputs, not scheduling. Never infer them from prose, list position or conversation history.
-
 ## RunTask contract
 
-The [planned-task API](mvp-spec.md#planned-task-api) will own execution. Only local preview works today.
+**Planned server behavior.** The [planned-task API](mvp-spec.md#planned-task-api) is not available today. Use local preview for task files.
 The planned CLI infers the project from [`agent-talk.toml` at the Git worktree root](mvp-spec.md#project-discovery).
-The file identifies the project only. Agent Talk keeps one active plan per project and its progress in SQLite.
-Use `agent-talk status` to read progress through the API and `agent-talk preview B1` to inspect B1 from the active plan. No state file is needed.
+The file identifies the project only. The server will store one active plan per project and its progress in SQLite.
+The proposed `agent-talk status` command reads progress through the API. `agent-talk preview B1` would inspect B1 from the active plan. Neither needs a state file.
 
 Keep two human checks:
 

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "AUTH-6",
+  "target": "app",
+  "depends_on": ["AUTH-5"],
+  "harness": "pi",
+  "model": "review",
+  "tools": ["read", "bash"],
+  "prompts": ["build/verify"],
+  "task_description": {
+    "objective": "Verify the complete sign-in flow against the agreed specification.",
+    "acceptance": [
+      "The report covers the protected page, request privacy, scanner visits, confirmation, link reuse and sign-out.",
+      "Each case names the candidate revision, observed result and verdict: pass, fail or untested."
+    ],
+    "check": "Repeat the flow with synthetic accounts in isolated browsers. Compare observed behavior with each requirement. Omit links and cookies."
+  }
+}
