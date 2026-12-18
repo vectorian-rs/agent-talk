@@ -21,9 +21,9 @@ Count failures, returned bytes where available, model usage, time to verificatio
 
 ## What the hub records today
 
-The hub discards plain stdout and parses only [Pi stdout](hub.md#observe-a-pi-session) as JSONL. It reads up to 16 KiB at a time without waiting for a full block or EOF. Each stream has independent backpressure. Records over 1 MiB are discarded through the next newline. If a parser dies, its pipe keeps draining and its summary is incomplete.
+The hub discards plain stdout by default and parses only [Pi stdout](hub.md#observe-a-pi-session) as JSONL. It reads up to 16 KiB at a time without waiting for a full block or EOF. Each stream has independent backpressure. Records over 1 MiB are discarded through the next newline. If a parser dies, its pipe keeps draining and its summary is incomplete.
 
-The hub reads stderr separately for every command. The `diagnostics` field records byte and line counts, first and last observed byte times in milliseconds since the stderr reader started, completeness and fixed error categories. A final unterminated line counts. Empty streams have null times. Missing diagnostics mean no summary was saved. Categories are case-insensitive hints, not proof of failure. Neither raw stderr nor the answer is stored or exported.
+The hub reads stderr separately for every command. The `diagnostics` field records byte and line counts, first and last observed byte times in milliseconds since the stderr reader started, completeness and fixed error categories. A final unterminated line counts. Empty streams have null times. Missing diagnostics mean no summary was saved. Categories are case-insensitive hints, not proof of failure. The hub never stores raw stderr. Answers stay out of metrics and traces. The owner can separately [retain approved results](hub.md#retain-private-results) for private review.
 
 Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
 A composed attempt records the configuration filename, full SHA-256, renderer ID, ordered prompt paths and composition digest.

@@ -1,5 +1,7 @@
 # 5b. Authenticate read-only browser details
 
+**Deferred until sign-in is approved.** Private result retrieval uses the authenticated API, not the browser.
+
 Follow the [session rules](../implementation-plan.md#session-rules) after [accurate telemetry](05a2-telemetry.md). Use the [page map](05a-dashboard.md#page-map) and [R4](../mvp-spec.md#r4-inspect-work-in-a-read-only-browser-ui).
 
 - Agree on a local sign-in and session expiry design before enabling private routes. Never send the API credential to a browser. Use a separate, revocable read-only session with HttpOnly, SameSite cookies and no secrets in URLs. Protect session changes against cross-site requests. Preserve API authorization and host checks.

@@ -61,7 +61,17 @@ defmodule AgentTalk.Runner do
         {{state, code}, readers} =
           Fifo.run(dir, job, launch, &supervise(id, profile["timeout_ms"], &1, &2))
 
-        {state, code, Reader.finish(readers[:stdout]), Reader.finish(readers.stderr)}
+        {metrics, output} =
+          case Reader.finish(readers[:stdout]) do
+            {nil, output} -> {nil, output}
+            {%{"complete" => true} = pi, answer} when answer != "" -> {pi, answer}
+            {pi, _} -> {pi, nil}
+            _ -> {if(profile["pi"], do: %{"complete" => false}), nil}
+          end
+
+        diagnostics = Reader.finish(readers.stderr)
+        artifacts = if state == "finished" && job[:capture], do: job.capture.(job, output)
+        {state, code, metrics, diagnostics, artifacts}
     end
   end
 

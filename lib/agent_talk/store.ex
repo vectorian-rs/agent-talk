@@ -1,5 +1,6 @@
 defmodule AgentTalk.Store do
   use GenServer
+  alias AgentTalk.Results
   alias Exqlite.Sqlite3, as: DB
 
   def start_link(path), do: GenServer.start_link(__MODULE__, path, name: __MODULE__)
@@ -16,6 +17,9 @@ defmodule AgentTalk.Store do
   def assess(id, outcome, refs \\ nil),
     do: GenServer.call(__MODULE__, {:assess, id, outcome, refs})
 
+  def available?(bindings), do: GenServer.call(__MODULE__, {:available, bindings})
+  def evidence(id, bytes), do: GenServer.call(__MODULE__, {:evidence, id, bytes})
+
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
 
   def runs(project, state, page),
@@ -24,7 +28,9 @@ defmodule AgentTalk.Store do
   @impl true
   def init(path) when is_binary(path), do: init({path, nil})
 
-  def init({path, port}) do
+  def init({path, port}) when not is_map(port), do: init({path, %{otlp_port: port}})
+
+  def init({path, config}) do
     {:ok, db} = DB.open(path)
 
     :ok =
@@ -42,6 +48,11 @@ defmodule AgentTalk.Store do
       CREATE TABLE IF NOT EXISTS planned (id TEXT PRIMARY KEY,revision TEXT);
       CREATE TABLE IF NOT EXISTS evidence (id TEXT PRIMARY KEY,output TEXT,reference TEXT);
       CREATE TABLE IF NOT EXISTS executions (id TEXT PRIMARY KEY,metadata TEXT);
+      CREATE TABLE IF NOT EXISTS artifacts (
+        id TEXT, kind TEXT, expires INTEGER, pin TEXT, size INTEGER, purged INTEGER DEFAULT 0,
+        PRIMARY KEY(id,kind)
+      );
+      CREATE INDEX IF NOT EXISTS due ON artifacts(expires) WHERE purged=0;
       CREATE TEMP VIEW history AS
         SELECT attempts.rowid AS seq, attempts.*,
                coalesce(state,case when exit_code is null then 'interrupted' else 'finished' end) AS state
@@ -49,7 +60,8 @@ defmodule AgentTalk.Store do
       UPDATE requests SET state='interrupted' WHERE state IN ('accepted','running');
       """)
 
-    {:ok, %{db: db, active: nil, otlp_port: port}}
+    state = %{db: db, active: nil, config: config, otlp_port: config.otlp_port, purge_cursor: 0}
+    {:ok, purge(state)}
   end
 
   @impl true
@@ -72,7 +84,8 @@ defmodule AgentTalk.Store do
 
       [] when is_nil(s.active) ->
         with true <- AgentTalk.Runner.Group.available?(),
-             {:ok, job} <- resolve.(fn project -> status(db, project) end) do
+             {:ok, job} <- resolve.(fn project -> status(db, project) end),
+             true <- available?(s, job[:execution][:bindings] || []) do
           admit(s, key, fingerprint, job)
         else
           false -> {:reply, :conflict, s}
@@ -115,13 +128,16 @@ defmodule AgentTalk.Store do
             diagnostics
           ]
         ] ->
+          artifacts = artifacts(s, id)
+
           %{
             trace_id: id,
             state: state,
             execution: metadata && JSON.decode!(metadata),
             output_digest: output,
             evidence: reference,
-            output: "not_retained",
+            artifacts: artifacts,
+            output: get_in(artifacts, ["output", :status]) || "not_retained",
             manifest: JSON.decode!(manifest),
             model_input: "unknown",
             pi: metrics && JSON.decode!(metrics),
@@ -138,11 +154,32 @@ defmodule AgentTalk.Store do
     {:reply, details, s}
   end
 
+  def handle_call({:available, bindings}, _, s), do: {:reply, available?(s, bindings), s}
+
+  def handle_call({:evidence, id, bytes}, _, s) do
+    sql =
+      "SELECT project,agent,expires FROM artifacts JOIN history USING(id) WHERE id=? AND kind='evidence' AND pin IS NULL AND purged=0 AND state='finished' AND outcome IS NULL"
+
+    result =
+      with [[project, agent, expires]] <- query(s.db, sql, [id]),
+           profile = get_in(s.config, [:projects, project, :profiles, agent]),
+           true <- "evidence" in (profile["retain"] || []),
+           [pin | _] = row <-
+             Results.save(s.config, id, project, profile, expires, "evidence", bytes),
+           :ok <- record_artifact(s, row) do
+        {:ok, %{reference: "local:evidence:" <> pin}}
+      else
+        _ -> :error
+      end
+
+    {:reply, result, s}
+  end
+
   def handle_call({:assess, id, outcome, refs}, _from, %{db: db} = s) do
     if outcome == "verified" and is_nil(refs) and dependency?(db, id) do
       {:reply, :references_required, s}
     else
-      changed = assess_once(db, id, outcome, refs)
+      changed = (is_nil(refs) or valid_refs?(s, id, refs)) and assess_once(db, id, outcome, refs)
       if changed, do: AgentTalk.OTLP.export(s.otlp_port, id, {:assessment, outcome})
       {:reply, changed, s}
     end
@@ -169,6 +206,23 @@ defmodule AgentTalk.Store do
     rows = recent(db, project, state, 101, (page - 1) * 100)
     {runs, rest} = Enum.split(rows, 100)
     {:reply, {runs, rest != []}, s}
+  end
+
+  defp available?(s, bindings) do
+    Enum.all?(bindings, &valid_refs?(s, &1.attempt, [&1.output, &1.evidence]))
+  end
+
+  defp valid_refs?(s, id, refs) do
+    Results.valid_refs?(refs, fn kind -> artifacts(s, id, kind)[kind] end)
+  end
+
+  defp artifacts(s, id, kind \\ nil) do
+    sql =
+      "SELECT project,agent,kind,expires,pin,size FROM artifacts JOIN attempts USING(id) WHERE id=? AND (?2 IS NULL OR kind=?2)"
+
+    for [_, _, kind, expires, _, _] = row <- query(s.db, sql, [id, kind]), into: %{} do
+      {kind, Map.put(Results.fetch(s.config, id, row), :expires, expires)}
+    end
   end
 
   defp dependency?(db, id) do
@@ -244,9 +298,18 @@ defmodule AgentTalk.Store do
 
   defp new_id, do: Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
 
+  defp capacity?(db, count) do
+    [[used]] = query(db, "SELECT count(*) FROM artifacts WHERE purged=0", [])
+    used + count <= 1024
+  end
+
   defp admit(%{db: db} = s, key, fingerprint, job) do
     id = new_id()
     manifest = job.manifest
+    kinds = job.command["retain"] || []
+    # Reserve one 64 KiB slot per approved kind, including evidence uploaded later.
+    space = kinds == [] or capacity?(db, length(kinds))
+    expires = System.system_time(:second) + (job.command["retention_days"] || 0) * 86_400
 
     transaction(db, fn ->
       sql = "INSERT INTO attempts VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL)"
@@ -257,6 +320,15 @@ defmodule AgentTalk.Store do
         [id | job.labels] ++
           [manifest["stage"], manifest["digest"], System.system_time(:millisecond)]
       )
+
+      for kind <- kinds do
+        query(db, "INSERT INTO artifacts(id,kind,expires,purged) VALUES (?,?,?,?)", [
+          id,
+          kind,
+          expires,
+          if(space, do: 0, else: 1)
+        ])
+      end
 
       pending = if job.command["pi"], do: JSON.encode!(%{complete: false})
       query(db, "INSERT INTO details VALUES (?,?,?)", [id, JSON.encode!(manifest), pending])
@@ -270,6 +342,14 @@ defmodule AgentTalk.Store do
 
       query(db, "INSERT INTO requests VALUES (?,?,?,'accepted')", [id, key, fingerprint])
     end)
+
+    job =
+      if kinds == [] or not space do
+        job
+      else
+        config = Map.take(s.config, [:private_dir, :token_hash])
+        Map.put(job, :capture, &Results.capture(config, id, expires, &1, &2))
+      end
 
     owner = self()
 
@@ -288,6 +368,8 @@ defmodule AgentTalk.Store do
   end
 
   @impl true
+  def handle_info(:purge, s), do: {:noreply, purge(s)}
+
   def handle_info({ref, result}, %{active: {id, %Task{ref: ref}}} = s) do
     Process.demonitor(ref, [:flush])
     finish(s, id, result)
@@ -296,9 +378,28 @@ defmodule AgentTalk.Store do
   def handle_info({:DOWN, ref, _, _, _}, %{active: {id, %Task{ref: ref}}} = s),
     do: finish(s, id, {"interrupted", nil})
 
-  defp finish(s, id, {state, code}), do: finish(s, id, {state, code, nil, nil})
+  defp purge(s) do
+    # Rotate through due rows so failed deletions cannot starve the next batch.
+    sql = """
+    SELECT rowid,id,kind FROM artifacts WHERE purged=0 AND expires<=?
+    ORDER BY rowid<=?, rowid LIMIT 100
+    """
 
-  defp finish(%{db: db} = s, id, {state, code, metrics, diagnostics}) do
+    rows = query(s.db, sql, [System.system_time(:second), s.purge_cursor])
+
+    for [_, id, kind] <- rows,
+        not match?({^id, _}, s.active),
+        Results.delete(s.config, id, kind) do
+      query(s.db, "UPDATE artifacts SET purged=1 WHERE id=? AND kind=?", [id, kind])
+    end
+
+    Process.send_after(self(), :purge, 60_000)
+    %{s | purge_cursor: hd(List.last(rows, [0]))}
+  end
+
+  defp finish(s, id, {state, code}), do: finish(s, id, {state, code, nil, nil, nil})
+
+  defp finish(%{db: db} = s, id, {state, code, metrics, diagnostics, artifacts}) do
     now = System.system_time(:nanosecond)
 
     [timing] =
@@ -312,6 +413,8 @@ defmodule AgentTalk.Store do
         )
       end)
 
+    for row when is_list(row) <- artifacts || [], do: record_artifact(s, row)
+
     if diagnostics,
       do: save_summary(db, "INSERT INTO diagnostics (summary, id) VALUES (?,?)", id, diagnostics)
 
@@ -320,6 +423,18 @@ defmodule AgentTalk.Store do
 
     AgentTalk.OTLP.export(s.otlp_port, id, {:attempt, timing, now, state, code, metrics})
     {:noreply, %{s | active: nil}}
+  end
+
+  defp record_artifact(s, [_, _, id, kind] = row) do
+    [[1]] =
+      query(s.db, "UPDATE artifacts SET pin=?,size=? WHERE id=? AND kind=? RETURNING 1", row)
+
+    :ok
+  rescue
+    _ ->
+      # Never leave unpublished bytes blocking an explicit evidence upload.
+      Results.delete(s.config, id, kind)
+      :error
   end
 
   # Terminal state is already committed. Leave the incomplete marker on failure.

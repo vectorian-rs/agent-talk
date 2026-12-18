@@ -58,6 +58,7 @@ defmodule AgentTalk.Execution do
        manifest: manifest,
        execution: execution,
        preview: preview,
+       task: JSON.encode!(pack.definition),
        input: input,
        directory: project.directory,
        revision: status["revision"],

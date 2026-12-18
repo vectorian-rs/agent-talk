@@ -49,7 +49,7 @@ defmodule AgentTalk.Web do
         get(conn, conn.request_path)
 
       conn.method == "POST" and get_req_header(conn, "content-type") == ["application/json"] ->
-        limit = if conn.request_path == "/start", do: 400_000, else: 4096
+        limit = if conn.request_path in ["/start", "/evidence"], do: 400_000, else: 4096
 
         with true <- within_limit?(get_req_header(conn, "content-length"), limit),
              {:ok, body, conn} when byte_size(body) <= limit <- read_body(conn, length: limit),
@@ -143,6 +143,7 @@ defmodule AgentTalk.Web do
        when map_size(req) == 3 do
     with {:ok, project} <- Checkout.registered(config, id, root),
          {:ok, job} <- Execution.resolve(config, id, project, Store.plan(id), task),
+         true <- Store.available?(job.execution.bindings),
          do: {:ok, job.preview}
   end
 
@@ -194,6 +195,7 @@ defmodule AgentTalk.Web do
           {:ok,
            %{
              labels: labels,
+             task: req["input"],
              manifest: Prompts.manifest(pack),
              directory: dir,
              command: command,
@@ -209,22 +211,27 @@ defmodule AgentTalk.Web do
     end
   end
 
-  defp dispatch(
-         "/assess",
-         %{"id" => id, "outcome" => outcome, "output" => output, "evidence" => ref} = req,
-         _
-       )
-       when map_size(req) == 4 and is_binary(id) and outcome in ~w(verified failed) do
-    valid = Enum.all?([output, ref], &(is_binary(&1) and Regex.match?(~r/\A[a-f0-9]{64}\z/, &1)))
-    if valid and Store.assess(id, outcome, [output, ref]), do: {:ok, %{}}, else: :error
+  defp dispatch("/evidence", %{"id" => id, "content" => bytes} = req, _)
+       when map_size(req) == 2 and is_binary(id) and is_binary(bytes) and
+              byte_size(bytes) <= 65_536 do
+    if String.trim(bytes) != "", do: Store.evidence(id, bytes), else: :error
   end
 
   defp dispatch("/assess", %{"id" => id, "outcome" => outcome} = req, _)
-       when map_size(req) == 2 and is_binary(id) and outcome in ["verified", "failed"] do
-    case Store.assess(id, outcome) do
-      true -> {:ok, %{}}
-      other -> other
-    end
+       when is_binary(id) and outcome in ~w(verified failed) do
+    result =
+      case req do
+        %{"output" => output, "evidence" => ref} when map_size(req) == 4 ->
+          Store.assess(id, outcome, [output, ref])
+
+        _ when map_size(req) == 2 ->
+          Store.assess(id, outcome)
+
+        _ ->
+          :error
+      end
+
+    if result == true, do: {:ok, %{}}, else: result
   end
 
   defp dispatch(_, _, _), do: :error

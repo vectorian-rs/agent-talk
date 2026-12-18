@@ -1,6 +1,6 @@
 # 5c. Retain approved local artifacts
 
-Follow the [session rules](../implementation-plan.md#session-rules) after 5b. Read [R3](../mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) and [input identity](../instrumentation.md#input-identity).
+Follow the [session rules](../implementation-plan.md#session-rules) after [accurate telemetry](05a2-telemetry.md). Use the [authenticated API and CLI](../hub.md#retain-private-results) without enabling private browser routes. Read [R3](../mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) and [input identity](../instrumentation.md#input-identity).
 
 ## Result
 

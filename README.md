@@ -116,7 +116,7 @@ The current Elixir application lets you:
 - [Trace one attempt](docs/instrumentation.md#trace-an-attempt) through its tool calls and review with OpenTelemetry.
 - Close the client while a command runs and inspect the result from a new terminal.
 
-Keep the plan and review notes with the project. The hub (local server) does not store command output. For Pi, it records usage, reported costs and observed turns and tools. It does not optimize prompts automatically.
+Keep the plan and review notes with the project. The hub (local server) keeps metadata by default. The project owner can [retain private answers, code changes and independent checks](docs/hub.md#retain-private-results) for a limited time. For Pi, it records usage, reported costs and observed turns and tools. It does not optimize prompts automatically.
 
 **[Follow the complete email sign-in example](WORKFLOW.md)** to see the specification, all seven tasks and the checks for a development release.
 

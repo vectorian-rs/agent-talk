@@ -1,7 +1,7 @@
 # Server MVP implementation plan
 
 [PR #44](https://github.com/vectorian-rs/agent-talk/pull/44) brought steps 1–4 to `main`. See the [specification](mvp-spec.md) and [implementation review](mvp-verification.md) for outstanding acceptance checks.
-Build the read-only dashboard before retaining private evidence. Use one fresh session and one reviewed pull request per row.
+After the dashboard and telemetry, use the authenticated API and CLI for [retention and verification](hub.md#retain-private-results). Browser details and comparisons must wait for an approved sign-in design.
 
 | Order | Implementation prompt | Result to verify |
 |---|---|---|
@@ -13,7 +13,7 @@ Build the read-only dashboard before retaining private evidence. Use one fresh s
 | 4 | [OpenTelemetry and Honeycomb](implementation/04-telemetry.md) | Inspect sanitized traces locally. Preserve execution when export fails. |
 | 5a | [Dashboard foundation](implementation/05a-dashboard.md) | Inspect active work, group totals and filtered attempt history without JavaScript. |
 | 5a.2 | [Accurate telemetry](implementation/05a2-telemetry.md) | Check for duplicate POSTs and distinguish zero cost from missing cost. |
-| 5b | [Browser access and details](implementation/05b-details.md) | Authenticate before opening project progress or an attempt timeline. |
+| 5b (deferred) | [Browser access and details](implementation/05b-details.md) | Authenticate before opening project progress or an attempt timeline. |
 | 5c | [Local artifact retention](implementation/05c-retention.md) | Inspect an approved answer, change and check evidence after restart. Enforce expiry. |
 | 5d | [Verification and comparisons](implementation/05d-verification.md) | Prevent incomplete handoffs. Bind AUTH-4 to explicitly verified AUTH-1 and AUTH-3 results. |
 | 5e | [Offline GEPA evidence](implementation/05-evidence.md) | Reconstruct an approved, scored training example without an external service. |

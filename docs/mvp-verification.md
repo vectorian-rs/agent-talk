@@ -8,13 +8,13 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 
 | Scenario | Status | Current evidence and remaining gaps |
 |---|---|---|
-| R1.S1 | Partial | [Hub tests](../test/hub_test.exs) close the CLI before release, check exact pinned stdin and retrieve exit 7. A synthetic Pi command runs. Approved answer retention remains open. |
+| R1.S1 | Covered | [Hub tests](../test/hub_test.exs) preview without admission, close the submitting CLI while a synthetic Pi command waits and read the approved final answer from another CLI after a Store restart. |
 | R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check credentials, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
-| R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. They also check pinned execution, explicit verified handoff, target changes and stale approvals. External artifact review remains manual. |
+| R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. They also check pinned execution, explicit verified handoff, target changes and stale approvals. They reject missing references and expired local evidence. External artifact review remains manual. |
 | R2.S1 | Covered | Hub tests check exit 7, launch refusal, cancellation racing completion, timeout, worker crash, process-group cleanup and Store restart without relaunch. They check that new work stays blocked during cleanup and after loss of the group owner. Hard host failure remains untested. |
 | R2.S2 | Covered | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. See [slow storage measurements](instrumentation.md#reader-measurement) and [local trace checks](#local-trace-checks). Production budgets remain open. |
-| R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |
-| R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, cases, rubric scores and feedback. |
+| R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. In a [planned task test](../test/project_test.exs), exactly one of two concurrent CLI assessments succeeds. The combined two-project scenario remains open. |
+| R3.S2 | Partial | [Local results](hub.md#retain-private-results) cover approved task input, stdin, answers, named changes and independent checks. Evaluation cases, scores, feedback and split enforcement remain open. |
 | R4.S1 | Partial | [Dashboard tests](../test/dashboard_test.exs) cover loopback navigation, local assets, summary totals, escaping, filters and pagination. [Hub tests](../test/hub_test.exs) check active work and hidden identifiers. Authenticated browser details and session checks remain open. |
 
 ## Baseline checks
@@ -27,6 +27,12 @@ mix compile --warnings-as-errors
 mix test --warnings-as-errors --seed 27
 mix hex.audit
 ~~~
+
+### Local result checks
+
+Two separate hub processes used the same temporary configuration and SQLite database. After restart the standalone CLI retrieved the submitted task, exact stdin, matching command output, independent checks and decision. The command was the example `/bin/cat` profile, not a model.
+
+The project fixture checks the structured report separately from the changed files. It leaves the registered checkout clean. The dependent task receives references only. The hub fixture checks altered, missing and expired files, revoked access, oversized output, interrupted writes and a full storage budget. It verifies that failed metadata writes release unpublished files and that undeletable entries do not block later expiry batches. Private markers stay out of the dashboard, SQLite and captured traces.
 
 ### Local trace checks
 

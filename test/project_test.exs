@@ -31,7 +31,6 @@ defmodule AgentTalk.ProjectTest do
     commit = commit(root)
     db = Path.join(dir, "history.sqlite3")
     start_supervised!(AgentTalk.Runner.Group)
-    start_supervised!({Store, db})
     start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
 
     ctx = %{
@@ -65,6 +64,7 @@ defmodule AgentTalk.ProjectTest do
   defp serve(ctx, raw) do
     File.write!(ctx.config_file, JSON.encode!(raw))
     config = Config.load!(ctx.catalog, ctx.config_file)
+    start_supervised!({Store, {ctx.db, config}})
 
     server =
       start_supervised!(
@@ -82,6 +82,7 @@ defmodule AgentTalk.ProjectTest do
 
   defp review(ctx, ids \\ ~w(B1 B2)) do
     stop_supervised!(:http)
+    stop_supervised!(Store)
     plan = %{"commit" => ctx.commit, "tasks" => ids, "spec" => "auth"}
     serve(ctx, put_in(ctx.raw, ["projects", "p1", "plan"], plan))
   end
@@ -92,6 +93,17 @@ defmodule AgentTalk.ProjectTest do
   defp json(ctx, args) do
     {result, 0} = cli(ctx, args)
     JSON.decode!(result)
+  end
+
+  defp finished(ctx, id, tries \\ 10) do
+    result = json(ctx, ["show", id])
+
+    if result["state"] in ~w(accepted running) and tries > 0 do
+      finished(ctx, id, tries - 1)
+    else
+      assert result["state"] == "finished"
+      result
+    end
   end
 
   defp policy(ctx) do
@@ -158,7 +170,7 @@ defmodule AgentTalk.ProjectTest do
     {out, 0} = cli(sub, run_args(p, "req"))
     assert {^out, 0} = cli(ctx, run_args(p, "req"))
     id = String.trim(out)
-    assert %{"exit" => 0, "execution" => %{"approval" => "review-1"}} = json(ctx, ["show", id])
+    assert %{"exit" => 0, "execution" => %{"approval" => "review-1"}} = finished(ctx, id)
     path = Path.join(ctx.tmp_dir, "received")
     assert File.read!(path) == p["input"]
     assert {_, 1} = cli(ctx, ~w(preview B2))
@@ -190,6 +202,7 @@ defmodule AgentTalk.ProjectTest do
     {retry, 0} = cli(ctx, run_args(p, "retry"))
     retry = String.trim(retry)
     assert retry != id
+    assert finished(ctx, retry)["exit"] == 0
     newer = put_in(ctx.raw, ["projects", "p1", "bindings", "B2", "B1"], retry)
     ctx = review(%{ctx | raw: newer})
     assert {_, 1} = cli(ctx, ~w(preview B2))
@@ -202,7 +215,7 @@ defmodule AgentTalk.ProjectTest do
     ctx = review(%{ctx | raw: put_in(newer, ["projects", "p1", "bindings", "B2", "B1"], id)})
     assert json(ctx, ~w(preview B2))["input"] =~ id
     {second, 0} = cli(ctx, run_args(b, "second"))
-    assert json(ctx, ["show", String.trim(second)])["exit"] == 0
+    assert finished(ctx, String.trim(second))["exit"] == 0
     assert File.read!(path) == p["input"] <> p["input"] <> b["input"]
     assert {"", 0} = cli(ctx, ["assess", String.trim(second), "verified"])
     ctx = review(ctx, ["B1"])
@@ -210,6 +223,142 @@ defmodule AgentTalk.ProjectTest do
     assert hd(plan["plan"]["tasks"])["attempts"] == []
     assert {_, 1} = cli(ctx, run_args(p, "stale"))
     assert {^out, 0} = cli(ctx, run_args(p, "req"))
+  end
+
+  test "inspect a reviewed change and bind only available local results", ctx do
+    File.write!(Path.join(ctx.root, "edit"), "before")
+    File.write!(Path.join(ctx.root, "remove"), "old")
+    ctx = policy(%{ctx | commit: commit(ctx.root)})
+    report = File.read!("examples/checkout/report.json")
+
+    script =
+      """
+      /bin/cat >/dev/null
+      printf new > added
+      /bin/chmod +x added
+      printf 'after ✓' > edit
+      /bin/rm remove
+      printf private-unlisted > unlisted
+      printf '%s' '$REPORT'
+      """
+      |> String.replace("$REPORT", report)
+
+    raw =
+      update_in(
+        ctx.raw,
+        ["projects", "p1", "profiles", "planned"],
+        &Map.merge(&1, %{
+          "args" => ["-c", script],
+          "retention_days" => 1,
+          "retain" => ~w(task stdin output changes evidence),
+          "report" => "v1",
+          "change_paths" => ~w(added edit remove agent-talk.toml)
+        })
+      )
+
+    ctx = review(%{ctx | raw: raw})
+    json(ctx, ["activate"])
+    p = json(ctx, ~w(preview B1))
+    ctx = approve(ctx, p)
+    {out, 0} = cli(ctx, run_args(p, "edit"))
+    id = String.trim(out)
+    result = finished(ctx, id)
+    assert result["exit"] == 0
+    assert result["outcome"] == nil
+    artifacts = result["artifacts"]
+    assert JSON.decode!(artifacts["task"]["content"]) == p["task"]
+    assert artifacts["stdin"]["content"] == p["input"]
+    assert artifacts["output"]["content"] == report
+
+    assert JSON.decode!(artifacts["changes"]["content"]) == [
+             %{"path" => "added", "file" => %{"text" => "new", "executable" => true}},
+             %{"path" => "edit", "file" => %{"text" => "after ✓", "executable" => false}},
+             %{"path" => "remove", "file" => nil}
+           ]
+
+    assert git(ctx.root, ~w(status --porcelain)) == ""
+    assert artifacts["evidence"]["status"] == "incomplete"
+    output = artifacts["changes"]["reference"]
+
+    {body, 0} =
+      System.cmd(
+        "/bin/sh",
+        ["-c", ~s(printf private-checks | "$1" evidence "$2"), "fixture", @cli, id],
+        env: ctx.env
+      )
+
+    evidence = JSON.decode!(body)["reference"]
+    assert evidence =~ "local:evidence:"
+
+    assert {_, 1} =
+             cli(ctx, ["assess", id, "verified", "--output", evidence, "--evidence", output])
+
+    args = ["assess", id, "verified", "--output", output, "--evidence", evidence]
+
+    assert [0, 1] ==
+             1..2
+             |> Task.async_stream(fn _ -> cli(ctx, args) end)
+             |> Enum.map(fn {:ok, {_, code}} -> code end)
+             |> Enum.sort()
+
+    raw = put_in(ctx.raw, ["projects", "p1", "bindings"], %{"B2" => %{"B1" => id}})
+    ctx = review(%{ctx | raw: raw})
+    assert json(ctx, ["show", id])["artifacts"]["evidence"]["content"] == "private-checks"
+    b = json(ctx, ~w(preview B2))
+    assert b["input"] =~ output and b["input"] =~ evidence
+    refute b["input"] =~ "private-checks"
+    refute b["input"] =~ "after ✓"
+    ctx = approve(ctx, b)
+
+    :ok =
+      Exqlite.Sqlite3.execute(
+        :sys.get_state(Store).db,
+        "UPDATE artifacts SET expires=0 WHERE kind='evidence'"
+      )
+
+    assert {_, 1} = cli(ctx, ~w(preview B2))
+    assert {_, 1} = cli(ctx, run_args(b, "expired"))
+    assert json(ctx, ["show", id])["outcome"] == "verified"
+
+    for private <- ["private-checks", "private-unlisted", "after ✓", report],
+        do: refute(File.read!(ctx.db) =~ private)
+  end
+
+  test "unsupported changes and an invalid report do not hide the command result", ctx do
+    ctx = policy(ctx)
+    script = "/bin/cat >/dev/null; /bin/ln -s . alias; echo private-invalid; exit 7"
+
+    raw =
+      update_in(
+        ctx.raw,
+        ["projects", "p1", "profiles", "planned"],
+        &Map.merge(&1, %{
+          "args" => ["-c", script],
+          "retention_days" => 1,
+          "retain" => ~w(output changes),
+          "report" => "v1",
+          "change_paths" => ["alias/agent-talk.toml"]
+        })
+      )
+
+    ctx = review(%{ctx | raw: raw})
+    json(ctx, ["activate"])
+    p = json(ctx, ~w(preview B1))
+    ctx = approve(ctx, p)
+    {out, 0} = cli(ctx, run_args(p, "unsupported"))
+    id = String.trim(out)
+    result = finished(ctx, id)
+    assert result["exit"] == 7
+
+    for kind <- ~w(changes output),
+        do: assert(result["artifacts"][kind]["status"] == "incomplete")
+
+    assert File.ls!(Path.dirname(ctx.config_file)) == ["config.json"]
+    ctx = review(ctx, ["B1"])
+    json(ctx, ["activate"])
+    assert {msg, 1} = cli(ctx, ["assess", id, "verified"])
+    assert msg =~ "--evidence"
+    assert {"", 0} = cli(ctx, ["assess", id, "failed"])
   end
 
   test "pinned context and instructions, changed permissions, source and target", ctx do
