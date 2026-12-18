@@ -13,6 +13,7 @@ Build the read-only dashboard before retaining private evidence. Use one fresh s
 | 4 | [OpenTelemetry and Honeycomb](implementation/04-telemetry.md) | Inspect sanitized traces locally. Preserve execution when export fails. |
 | 5a | [Dashboard foundation](implementation/05a-dashboard.md) | Inspect active work, group totals and filtered attempt history without JavaScript. |
 | 5a.1 | [Reliable submission](implementation/05a1-submission.md) | Recover an uncertain submission by request ID. Keep the hub responsive during preparation. |
+| 5a.2 | [Accurate telemetry](implementation/05a2-telemetry.md) | Check for duplicate POSTs and distinguish zero cost from missing cost. |
 | 5b | [Browser access and details](implementation/05b-details.md) | Authenticate before opening project progress or an attempt timeline. |
 | 5c | [Local artifact retention](implementation/05c-retention.md) | Retrieve an approved answer after restart. Deny unavailable or expired content. |
 | 5d | [Verification and comparisons](implementation/05d-verification.md) | Record one assessment and compare execution and verified results separately. |
