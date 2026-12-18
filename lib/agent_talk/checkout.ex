@@ -142,7 +142,8 @@ defmodule AgentTalk.Checkout do
       end
 
       directory = AgentTalk.OS.realpath(path) || raise "Cannot resolve snapshot directory"
-      run.(%{job | directory: directory})
+      before = AgentTalk.Results.files(directory, job.command["change_paths"])
+      run.(Map.merge(job, %{directory: directory, before: before}))
     after
       File.rm_rf(path)
     end

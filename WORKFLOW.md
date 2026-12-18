@@ -78,7 +78,7 @@ For AUTH-1 through AUTH-5:
 2. Start a new conversation with the agent. Supply the reviewed prompt and exact versions of the inputs. Include project rules once. Put the task last.
 3. Reproduce the gap. Make the change and run focused tests. Request the diff, test results and untested cases.
 4. Check the result. For AUTH-1, try no cookie, an invalid cookie and a valid session. Inspect the response body and status.
-5. Save the revision and evidence. Stop if a check fails or evidence is missing. Otherwise, choose the next task.
+5. Save the revision and evidence. For a planned task such as AUTH-1, [retain the change and record independent checks](docs/hub.md#retain-private-results) before you verify it. Stop if a check fails or evidence is missing. Otherwise, choose the next task.
 
 Each run of a command is an **attempt**. You can [record a test run](#record-a-test-run) and review its result separately from the work that produced the code.
 
@@ -111,6 +111,7 @@ The **hub** is a local service that runs registered commands and provides prompt
 | 4. Run a check | [`"$AT" track`](docs/hub.md#run-the-hub-and-cli) | Run a registered command without adding instructions. Save the attempt ID. |
 | Any step with plain task text | [`"$AT" run`](docs/hub.md#try-a-prompt-without-a-model) | Add a reviewed prompt to the text. Send both to a registered command. |
 | After `track` or `run` | [`"$AT" show`](docs/hub.md#review-an-attempt) | Inspect one attempt by ID. Check the actual output separately. |
+| Before assessment | [`"$AT" evidence`](docs/hub.md#record-independent-checks) | Save independent check results if the owner enabled retention. |
 | After review | [`"$AT" assess`](docs/hub.md#review-an-attempt) | Record one decision for that attempt. This does not approve a release. |
 | 5. Deploy | `"$AT" compose --text deploy/review-release-changes` | Preview the release review prompt. The operator uses the app’s procedure to deploy. |
 

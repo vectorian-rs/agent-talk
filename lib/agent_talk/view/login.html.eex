@@ -1,0 +1,10 @@
+<h1>Private review</h1>
+<section>
+  <%= if message do %><p role="alert"><%= h(message) %></p><% end %>
+  <p>Run <code>agent-talk review</code> in a private terminal. Paste the code within two minutes.</p>
+  <p>For 15 minutes you can read retained results and record decisions across all projects. Never enter your API credential.</p>
+  <form method="post" action="/review">
+    <label>One-time code<input name="code" type="password" autocomplete="one-time-code" required maxlength="32" autofocus></label>
+    <button>Sign in</button>
+  </form>
+</section>

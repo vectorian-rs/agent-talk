@@ -19,7 +19,13 @@ defmodule AgentTalk.Web do
       )
 
     cond do
-      conn.host != "127.0.0.1" or not allowed_origin?(conn) ->
+      conn.host != "127.0.0.1" ->
+        send_resp(conn, 403, "Forbidden")
+
+      conn.request_path == "/review" or String.starts_with?(conn.request_path, "/review/") ->
+        AgentTalk.Review.call(conn)
+
+      not allowed_origin?(conn) ->
         send_resp(conn, 403, "Forbidden")
 
       conn.method == "GET" and conn.request_path in ["/assets/dashboard.css" | @fonts] ->
@@ -49,16 +55,26 @@ defmodule AgentTalk.Web do
         get(conn, conn.request_path)
 
       conn.method == "POST" and get_req_header(conn, "content-type") == ["application/json"] ->
-        limit = if conn.request_path == "/start", do: 400_000, else: 4096
+        limit = if conn.request_path in ["/start", "/evidence"], do: 400_000, else: 4096
 
         with true <- within_limit?(get_req_header(conn, "content-length"), limit),
              {:ok, body, conn} when byte_size(body) <= limit <- read_body(conn, length: limit),
              {:ok, request} <- Config.decode_json(body) do
           case dispatch(conn.request_path, request, config) do
-            {:ok, data} -> json(conn, 200, data)
-            {:accepted, id} -> json(conn, 202, %{id: id})
-            :conflict -> send_resp(conn, 409, "Busy or conflicting request")
-            _ -> send_resp(conn, 400, "Invalid request or attempt state")
+            {:ok, data} ->
+              json(conn, 200, data)
+
+            {:accepted, id} ->
+              json(conn, 202, %{id: id})
+
+            :references_required ->
+              send_resp(conn, 422, "Output and evidence required for handoff")
+
+            :conflict ->
+              send_resp(conn, 409, "Busy or conflicting request")
+
+            _ ->
+              send_resp(conn, 400, "Invalid request or attempt state")
           end
         else
           _ -> send_resp(conn, 400, "Invalid request")
@@ -111,6 +127,9 @@ defmodule AgentTalk.Web do
     end
   end
 
+  defp dispatch("/review-code", req, _) when is_map(req) and map_size(req) == 0,
+    do: {:ok, %{code: Store.review_code()}}
+
   defp dispatch("/tasks/" <> action, %{"project_id" => id, "root_digest" => digest} = req, config)
        when map_size(req) == 2 and action in ~w(status activate) do
     with {:ok, project} <- Checkout.registered(config, id, digest) do
@@ -133,6 +152,7 @@ defmodule AgentTalk.Web do
        when map_size(req) == 3 do
     with {:ok, project} <- Checkout.registered(config, id, root),
          {:ok, job} <- Execution.resolve(config, id, project, Store.plan(id), task),
+         true <- Store.available?(job.execution.bindings),
          do: {:ok, job.preview}
   end
 
@@ -184,6 +204,7 @@ defmodule AgentTalk.Web do
           {:ok,
            %{
              labels: labels,
+             task: req["input"],
              manifest: Prompts.manifest(pack),
              directory: dir,
              command: command,
@@ -199,19 +220,27 @@ defmodule AgentTalk.Web do
     end
   end
 
-  defp dispatch(
-         "/assess",
-         %{"id" => id, "outcome" => outcome, "output" => output, "evidence" => ref} = req,
-         _
-       )
-       when map_size(req) == 4 and is_binary(id) and outcome in ~w(verified failed) do
-    valid = Enum.all?([output, ref], &(is_binary(&1) and Regex.match?(~r/\A[a-f0-9]{64}\z/, &1)))
-    if valid and Store.assess(id, outcome, [output, ref]), do: {:ok, %{}}, else: :error
+  defp dispatch("/evidence", %{"id" => id, "content" => bytes} = req, _)
+       when map_size(req) == 2 and is_binary(id) and is_binary(bytes) and
+              byte_size(bytes) <= 65_536 do
+    if String.trim(bytes) != "", do: Store.evidence(id, bytes), else: :error
   end
 
   defp dispatch("/assess", %{"id" => id, "outcome" => outcome} = req, _)
-       when map_size(req) == 2 and is_binary(id) and outcome in ["verified", "failed"] do
-    if Store.assess(id, outcome), do: {:ok, %{}}, else: :error
+       when is_binary(id) and outcome in ~w(verified failed) do
+    result =
+      case req do
+        %{"output" => output, "evidence" => ref} when map_size(req) == 4 ->
+          Store.assess(id, outcome, [output, ref])
+
+        _ when map_size(req) == 2 ->
+          Store.assess(id, outcome)
+
+        _ ->
+          :error
+      end
+
+    if result == true, do: {:ok, %{}}, else: result
   end
 
   defp dispatch(_, _, _), do: :error

@@ -1,0 +1,72 @@
+<div class="heading">
+  <h1><%= h(d.project) %> / <%= h(d.task) %></h1>
+  <a href="/review">All reviews</a>
+</div>
+<p>Attempt <code><%= h(d.id) %></code> · <%= h(d.profile) %></p>
+<%= if d.commit do %><p>Source <code><%= h(d.commit) %></code></p><% end %>
+<dl>
+  <div><dt>State</dt><dd><%= label(d.state) %></dd></div>
+  <div><dt>Exit</dt><dd><%= h(d.exit) %></dd></div>
+  <div><dt>Duration</dt><dd><%= duration(d.elapsed_ms) %></dd></div>
+  <div><dt>Decision</dt><dd data-outcome="<%= h(d.outcome) %>"><%= label(d.outcome) %></dd></div>
+</dl>
+<%= for hint <- d.diagnostics["categories"] || [] do %>
+  <p>Diagnostic hint: <%= label(hint) %></p>
+<% end %>
+<% open = d.state == "finished" and is_nil(d.outcome) %>
+<%= for {kind, title} <- [{"output", "Answer or command output"}, {"changes", "File changes"}, {"evidence", "Independent checks"}] do %>
+  <% item = Map.get(d.artifacts, kind, %{status: "not_retained"}) %>
+  <section>
+    <h2><%= title %></h2>
+    <%= if item.status == "available" do %>
+      <p>Expires <%= item.expires |> DateTime.from_unix!() |> Calendar.strftime("%Y-%m-%d %H:%M UTC") %></p>
+    <% end %>
+    <%= cond do %>
+      <% item.status == "available" and kind == "changes" -> %>
+        <% changes = JSON.decode!(item.content) %>
+        <p>Only approved paths are included. Compare the resulting files with the source commit.</p>
+        <%= if changes == [] do %><p>No changes at those paths.</p><% end %>
+        <%= for %{"path" => path, "file" => file} <- changes do %>
+          <h3><code><%= h(path) %></code> · <%= file_type(file) %></h3>
+          <%= if file do %><pre tabindex="0"><%= h(file["text"]) %></pre><% end %>
+        <% end %>
+      <% item.status == "available" -> %>
+        <%= if item.content == "" do %><p>Empty output</p><% else %><pre tabindex="0"><%= h(item.content) %></pre><% end %>
+      <% open and kind == "evidence" and item.status == "incomplete" -> %>
+        <p>Save checks once, before deciding. Do not include secrets.</p>
+        <form method="post">
+          <input type="hidden" name="csrf" value="<%= csrf %>">
+          <label class="checks">Observations<textarea required name="checks" rows="4" maxlength="65536"></textarea></label>
+          <button>Save checks</button>
+        </form>
+      <% true -> %>
+        <p><%= label(item.status) %></p>
+    <% end %>
+  </section>
+<% end %>
+<%= if open do %>
+  <section>
+    <h2>Independent decision</h2>
+    <p>Verify against the acceptance criteria, not the exit code. This decision is final and grants no approval.</p>
+    <p>Verifying a prerequisite requires a result linked to saved checks.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label>Result to link with checks
+        <select name="result">
+          <option value="">No references</option>
+          <%= if get_in(d.artifacts, ["evidence", :status]) == "available" do %>
+            <%= for kind <- ~w(changes output), get_in(d.artifacts, [kind, :status]) == "available" do %>
+              <option value="<%= kind %>"><%= label(kind) %></option>
+            <% end %>
+          <% end %>
+        </select>
+      </label>
+      <label>Decision
+        <select required name="outcome">
+          <option value="">Choose…</option><option value="verified">Verified</option><option value="failed">Failed</option>
+        </select>
+      </label>
+      <button>Record decision</button>
+    </form>
+  </section>
+<% end %>

@@ -1,7 +1,7 @@
 # Server MVP implementation plan
 
 [PR #44](https://github.com/vectorian-rs/agent-talk/pull/44) brought steps 1–4 to `main`. See the [specification](mvp-spec.md) and [implementation review](mvp-verification.md) for outstanding acceptance checks.
-Build the read-only dashboard before retaining private evidence. Use one fresh session and one reviewed pull request per row.
+First usable review: submit one approved task with the CLI, open [private review](hub.md#review-in-the-browser), inspect the answer and changed files, run independent checks and record a decision. No comparison, scoring or optimization infrastructure is needed for this trial.
 
 | Order | Implementation prompt | Result to verify |
 |---|---|---|
@@ -12,10 +12,10 @@ Build the read-only dashboard before retaining private evidence. Use one fresh s
 | 3 | [Streams and lifecycle](implementation/03-streams.md) | Supervise Pi, bound both streams and recover from interruption without a second launch. |
 | 4 | [OpenTelemetry and Honeycomb](implementation/04-telemetry.md) | Inspect sanitized traces locally. Preserve execution when export fails. |
 | 5a | [Dashboard foundation](implementation/05a-dashboard.md) | Inspect active work, group totals and filtered attempt history without JavaScript. |
-| 5b | [Browser access and details](implementation/05b-details.md) | Authenticate before opening project progress or an attempt timeline. |
-| 5c | [Local artifact retention](implementation/05c-retention.md) | Retrieve an approved answer after restart. Deny unavailable or expired content. |
-| 5d | [Verification and comparisons](implementation/05d-verification.md) | Record one assessment and compare execution and verified results separately. |
-| 5e | [Offline GEPA evidence](implementation/05-evidence.md) | Reconstruct an approved, scored training example without an external service. |
+| 5b | [Browser review](implementation/05b-details.md) | Sign in and review one attempt without exposing the API credential. |
+| 5c | [Local artifact retention](implementation/05c-retention.md) | Inspect an approved answer, change and check evidence after restart. Enforce expiry. |
+| 5d | [Verification](implementation/05d-verification.md) | Record one independent decision. Preserve existing prerequisite checks. |
+| 5e (later) | [Offline GEPA evidence](implementation/05-evidence.md) | Reconstruct an approved, scored training example without an external service. |
 | 6 | [Acceptance and release gates](mvp-verification.md#release-gates) | Recheck all scenarios, publish measurements and list open gates. No automatic release. |
 
 The [telemetry correction](implementation/05a2-telemetry.md) is independent of browser and retention work. Submission recovery is deferred. A timeout does not mean rejection; reuse the identical request and request ID.
