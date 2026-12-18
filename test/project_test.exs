@@ -162,6 +162,10 @@ defmodule AgentTalk.ProjectTest do
     path = Path.join(ctx.tmp_dir, "received")
     assert File.read!(path) == p["input"]
     assert {_, 1} = cli(ctx, ~w(preview B2))
+    assert {message, 1} = cli(ctx, ["assess", id, "verified"])
+    assert message =~ "--output"
+    assert message =~ "--evidence"
+    assert %{"outcome" => nil, "evidence" => nil} = json(ctx, ["show", id])
     evidence = Prompts.hash("checks")
     output = Prompts.hash("revision")
 
@@ -183,9 +187,24 @@ defmodule AgentTalk.ProjectTest do
     assert b["input"] =~ output
     refute b["input"] =~ "# Task B1"
     ctx = approve(ctx, b)
+    {retry, 0} = cli(ctx, run_args(p, "retry"))
+    retry = String.trim(retry)
+    assert retry != id
+    newer = put_in(ctx.raw, ["projects", "p1", "bindings", "B2", "B1"], retry)
+    ctx = review(%{ctx | raw: newer})
+    assert {_, 1} = cli(ctx, ~w(preview B2))
+
+    assert {"", 0} =
+             cli(ctx, ["assess", retry, "verified", "--output", output, "--evidence", evidence])
+
+    assert {_, 1} = cli(ctx, run_args(b, "changed-binding"))
+    assert json(ctx, ~w(preview B2))["task_pin"] != b["task_pin"]
+    ctx = review(%{ctx | raw: put_in(newer, ["projects", "p1", "bindings", "B2", "B1"], id)})
+    assert json(ctx, ~w(preview B2))["input"] =~ id
     {second, 0} = cli(ctx, run_args(b, "second"))
     assert json(ctx, ["show", String.trim(second)])["exit"] == 0
-    assert File.read!(path) == p["input"] <> b["input"]
+    assert File.read!(path) == p["input"] <> p["input"] <> b["input"]
+    assert {"", 0} = cli(ctx, ["assess", String.trim(second), "verified"])
     ctx = review(ctx, ["B1"])
     plan = json(ctx, ["activate"])
     assert hd(plan["plan"]["tasks"])["attempts"] == []

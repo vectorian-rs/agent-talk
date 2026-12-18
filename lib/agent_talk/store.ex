@@ -139,19 +139,13 @@ defmodule AgentTalk.Store do
   end
 
   def handle_call({:assess, id, outcome, refs}, _from, %{db: db} = s) do
-    sql =
-      "UPDATE attempts SET outcome=? WHERE id=? AND outcome IS NULL AND id IN (SELECT id FROM history WHERE state='finished')"
-
-    changed =
-      transaction(db, fn ->
-        [] = query(db, sql, [outcome, id])
-        {:ok, count} = DB.changes(db)
-        if count == 1 and refs, do: query(db, "INSERT INTO evidence VALUES (?,?,?)", [id | refs])
-        count == 1
-      end)
-
-    if changed, do: AgentTalk.OTLP.export(s.otlp_port, id, {:assessment, outcome})
-    {:reply, changed, s}
+    if outcome == "verified" and is_nil(refs) and dependency?(db, id) do
+      {:reply, :references_required, s}
+    else
+      changed = assess_once(db, id, outcome, refs)
+      if changed, do: AgentTalk.OTLP.export(s.otlp_port, id, {:assessment, outcome})
+      {:reply, changed, s}
+    end
   end
 
   def handle_call(:snapshot, _from, %{db: db} = s) do
@@ -175,6 +169,31 @@ defmodule AgentTalk.Store do
     rows = recent(db, project, state, 101, (page - 1) * 100)
     {runs, rest} = Enum.split(rows, 100)
     {:reply, {runs, rest != []}, s}
+  end
+
+  defp dependency?(db, id) do
+    sql =
+      "SELECT task,definition FROM planned JOIN plans USING(revision) JOIN history USING(id) WHERE id=? AND state='finished' AND outcome IS NULL"
+
+    case query(db, sql, [id]) do
+      [[task, definition]] ->
+        Enum.any?(JSON.decode!(definition)["tasks"], &(task in &1["depends_on"]))
+
+      [] ->
+        false
+    end
+  end
+
+  defp assess_once(db, id, outcome, refs) do
+    sql =
+      "UPDATE attempts SET outcome=? WHERE id=? AND outcome IS NULL AND id IN (SELECT id FROM history WHERE state='finished')"
+
+    transaction(db, fn ->
+      [] = query(db, sql, [outcome, id])
+      {:ok, count} = DB.changes(db)
+      if count == 1 and refs, do: query(db, "INSERT INTO evidence VALUES (?,?,?)", [id | refs])
+      count == 1
+    end)
   end
 
   defp recent(db, project, state, limit, offset) do

@@ -55,10 +55,20 @@ defmodule AgentTalk.Web do
              {:ok, body, conn} when byte_size(body) <= limit <- read_body(conn, length: limit),
              {:ok, request} <- Config.decode_json(body) do
           case dispatch(conn.request_path, request, config) do
-            {:ok, data} -> json(conn, 200, data)
-            {:accepted, id} -> json(conn, 202, %{id: id})
-            :conflict -> send_resp(conn, 409, "Busy or conflicting request")
-            _ -> send_resp(conn, 400, "Invalid request or attempt state")
+            {:ok, data} ->
+              json(conn, 200, data)
+
+            {:accepted, id} ->
+              json(conn, 202, %{id: id})
+
+            :references_required ->
+              send_resp(conn, 422, "Output and evidence required for handoff")
+
+            :conflict ->
+              send_resp(conn, 409, "Busy or conflicting request")
+
+            _ ->
+              send_resp(conn, 400, "Invalid request or attempt state")
           end
         else
           _ -> send_resp(conn, 400, "Invalid request")
@@ -211,7 +221,10 @@ defmodule AgentTalk.Web do
 
   defp dispatch("/assess", %{"id" => id, "outcome" => outcome} = req, _)
        when map_size(req) == 2 and is_binary(id) and outcome in ["verified", "failed"] do
-    if Store.assess(id, outcome), do: {:ok, %{}}, else: :error
+    case Store.assess(id, outcome) do
+      true -> {:ok, %{}}
+      other -> other
+    end
   end
 
   defp dispatch(_, _, _), do: :error

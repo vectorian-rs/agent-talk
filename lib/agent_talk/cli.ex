@@ -175,7 +175,11 @@ defmodule AgentTalk.CLI do
          {:ok, response} when is_map(response) <- JSON.decode(body) do
       response
     else
-      _ -> throw({:stop, 1, "Hub request failed: #{path}"})
+      {:ok, {{_, 422, _}, _, _}} when path == "assess" ->
+        throw({:stop, 1, "This task supplies another task. Provide --output and --evidence."})
+
+      _ ->
+        throw({:stop, 1, "Hub request failed: #{path}"})
     end
   catch
     :exit, _ -> throw({:stop, 1, "Hub request failed: #{path}"})
