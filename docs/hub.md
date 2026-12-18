@@ -1,6 +1,6 @@
 # Run registered commands
 
-The hub is the local server. It runs one registered command at a time. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
+The hub is the local server. It runs one registered command at a time. For planned work it records [attempts, artifacts and assessments](contracts.md#attempt) separately. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
 
 ## Command reference
 
@@ -95,6 +95,8 @@ Both pages are read-only and available to local users without a credential. They
 Review grants access to approved results and assessment across the hub for 15 minutes or until sign-out or restart. Use a trusted local browser and host: HTTP cookies are not isolated by port. Do not share the code, session or screen. Task bodies and stdin remain CLI/API-only. Both review and the public dashboard work without scripts.
 
 ## Activate a reviewed plan
+
+The **execution plan** selects one spec and an ordered list of tasks. The registration field `plan` names this selection, not a separate stage. Represent these [logical records](contracts.md#execution-plan-and-tasks) using the existing file formats and registration fields, not a second JSON plan file.
 
 Commit `agent-talk.toml` at the Git worktree root with only `project_id = "web"`. Use the ID of the registered checkout. Commit the specification as `.agent-talk/specs/sign-in.md` and reviewed [task files](tasks.md#read-a-task-file) under `.agent-talk/tasks/`. Register the target `app` for the sign-in example.
 
@@ -203,7 +205,7 @@ Restart the hub. Preview the task again and review its new pin. For an answer on
 |---|---|
 | `task` | Task text from `run` or the selected task as JSON from `run-task`. A tracked command has no task body. |
 | `stdin` | Exact input prepared for the command, including instructions. This is not a record of what the model saw. |
-| `output` | Plain stdout or the final text of a complete Pi reply. Add `"report": "v1"` to require a [structured report](contracts.md#4-result). |
+| `output` | Plain stdout or the final text of a complete Pi reply. Add `"report": "v1"` to require a [structured report](contracts.md#artifacts). |
 | `changes` | Planned tasks only. A JSON list of changed paths with new text and executable flag, or `file: null` for deletion. Compare with the pinned commit. |
 | `evidence` | Independent check results submitted once by the reviewer, not the agent's report. |
 

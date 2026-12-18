@@ -1,14 +1,15 @@
 # Shared prompts
 
-## Plan, Build, Deploy
+## Choose instructions for a result
 
-See the [auth workflow](../WORKFLOW.md) for a complete example. Choose [one activity](tasks.md) or a prompt profile for a common task. Preview the instructions before use.
+The [workflow](design.md) starts with the specification and execution plan. The catalog paths `plan/`, `build/` and `deploy/` are instruction groups, not stages. A **plan** always means the ordered tasks for one specification. The profile `@plan` is a shortcut for the planner's instructions, not a plan itself.
 
-| Phase | What to do | Prompt selection on this checkout |
-|---|---|---|
-| Plan | Break a goal into ordered tasks. State what each task needs, what it should produce and how to check it. | `@plan` |
-| Build | Implement the change, create verification artifacts, and verify the result against the contract. Record evidence and unresolved findings for the exact revision. | `@build`, `@simplify`, `@verify-change`, `@verify-performance`, or the TLA+ pair below |
-| Deploy | Check release readiness against the verified revision, target, approval and recovery plan. Confirm the live revision and a user-visible outcome if authorized to release. | `@deploy`; use `@troubleshoot` to investigate failures |
+| Desired result | Prompt selection on this checkout |
+|---|---|
+| Specification with observable scenarios | `plan/create-spec` |
+| Execution plan from a spec and reviewed source context | `@plan`; review with `plan/verify-plan` |
+| One change or a check on an exact result | `@build`, `@simplify`, `@verify-change`, `@verify-performance` or the TLA+ pair below |
+| Release readiness or incident diagnosis | `@deploy` or `@troubleshoot`; neither grants release authority |
 
 Keep focused tests with the change. If a test suite is a separate result, use one task to create it and another to verify it. Choose [methods](#verification-methods) by risk, not one task per method.
 
@@ -24,7 +25,7 @@ agent-talk compose @build roles/frontend stacks/astro
 agent-talk compose @verify-change roles/backend stacks/rust verification/property
 ~~~
 
-Each profile lists its base prompts. Plan, build and simplify select both. Verification selects only standard English.
+Each profile lists its base prompts. `@plan`, `@build` and `@simplify` select both. Verification selects only standard English.
 Manual selection adds no base prompts. Use `agent-talk compose build/implement base/ponytail` to select one.
 
 The build profile lists git, fd, rg, mise and jq. Rust adds Cargo. Astro adds Bun.
@@ -40,7 +41,7 @@ Use a separate runtime policy to restrict child processes. Obtain explicit permi
 
 | Choose | When |
 |---|---|
-| `@plan` | Create a plan from a specification. For [v1 tasks](contracts.md#2-task), supply the schema and project settings during planning. |
+| `@plan` | Create an execution plan from a specification. For [v1 tasks](tasks.md#read-a-task-file), supply the schema and project settings during planning. |
 | `@plan-team` | Add a [handoff](../prompts/team/03412f077559-handoff.md) to `@plan` for the next owner. It does not launch a team or assign work. |
 | `@build roles/backend stacks/rust` | Implement a backend change in a project that uses mise. |
 | `@build roles/frontend stacks/astro` | Implement an Astro frontend change with mise and Bun. |

@@ -1,31 +1,36 @@
-# Agent Talk design: from specification to assessment
+# Project → Specification → Execution plan → Task → Attempt → Assessment
 
-Agent Talk helps a project owner answer two questions: **What did we ask for? What evidence shows that we got it?** A command can exit successfully even when the result violates a requirement.
+**Spend the effort on the specification and the execution plan. Keep execution small.** A person who never saw the planning conversation should be able to run one task and tell whether it worked.
 
-## Five concepts
+![A project owns a specification. An execution plan divides it into tasks. One task has two attempts, each with a separate assessment.](design.svg)
 
-**Plan, Build and Deploy are stages of work.** The five concepts describe the work and how we judge it. In the Plan stage we write the specification and divide the work into tasks. The resulting **plan** can include tasks in all three stages.
+[Full-size diagram](design.svg) · [Schemas and examples](contracts.md) · [JSON Schema](../priv/schemas/workflow-v1.schema.json)
 
-![One specification and plan branch into Plan, Build and Deploy. Each branch shows a task, one attempt and an independent assessment. The release review fails because the tests covered a different build.](design.svg)
+## Specify what must be true
 
-[Open the full-size tree](design.svg). Read across to compare stages, or down one branch to follow a task. The branches show examples, not automatic transitions.
+A **project** identifies the software and its owner-controlled settings. A **specification** (spec) describes a capability in that project. Ask about ambiguous behavior, boundaries and failure cases before choosing an implementation.
 
-- **Specification defines correctness.** Describe observable behavior, including what the system must prevent. The same requirements can outlive several implementations.
-- **Plan divides responsibility.** List the tasks in dependency order. A reviewer should be able to trace every requirement to the work and checks that cover it. Order does not authorize execution.
-- **Task defines one deliverable.** Choose the smallest complete result a reviewer can accept or reject independently. Give a fresh agent the starting point, constraints, acceptance criteria and check. Assume it has not seen the planning conversation.
-- **Attempt records execution.** Each attempt runs one task in a fresh session at the owner’s request. Record the inputs and settings the server supplied, the available results and how the run ended. A new attempt does not overwrite the previous one.
-- **Assessment records the decision.** An independent reviewer compares the result with the requirements. Record one decision for that attempt or leave it unassessed if evidence is insufficient. Verification does not grant release approval.
+For email sign-in, “use the link once” is ambiguous. Does a security scanner use it up? Agree on each **requirement** and the **scenarios** that demonstrate it:
 
-Two things support this process without replacing any of the five concepts:
+> Opening a link must not consume it. **When** a scanner opens a valid link, **then** no session starts and the user can still confirm.
 
-- **Prompts and skills provide reusable expertise.** They guide an activity across tasks. A prompt might tell an agent to test both allowed and denied access. The specification determines who should have access.
-- **Evidence demonstrates behavior.** It connects a specific result to an observable check. An agent’s claim that a change works is not an independent check.
+Borrow this small part of [OpenSpec](https://openspec.dev/). Keep the behavior in Git. No separate proposal, change log or archive workflow is required.
 
-## Why the release stops
+## Decide how to deliver it
 
-In the tree, the reviewer confirms that a user can sign in after a scanner opens the link. That verifies the change the reviewer tested. It does not show that the same behavior works in build 42. The release report cites build 41, so the reviewer rejects the report. That is not a finding that build 42 is broken. Its behavior is still unverified.
+An **execution plan** is an ordered list of **tasks** for one spec at a reviewed revision. Investigate the repository here. Resolve design choices, select relevant context, map each requirement to checks and identify dependencies. Review this work before spending an attempt on it.
 
-The Deploy task asks for a readiness report, not a deployment. Even a verified report would still leave the release decision to the owner.
+For example, reuse the existing session store. Give one task the link-opening handler and a check for scanner visits. Give another the confirmation handler and a check for repeated confirmation. Do not assign a generic exploration task to every plan.
+
+## Execute one task and assess its result
+
+A task describes one independently checkable result. An **attempt** records one explicit execution in a fresh session. Give it only the selected task, pinned instructions, necessary context and verified input references. If a material decision is missing, stop and fix the spec or execution plan. Never start the next task automatically.
+
+An **assessment** records one independent decision on that attempt. If the scanner consumes the link, the result fails even if the command exited zero. If evidence is insufficient, leave it unassessed. A new attempt gets its own history. Verification never authorizes release.
+
+A project may have many specs. A spec may have successive execution plans. The hub has at most one active plan per project. Each task can have zero or more attempts; each finished attempt can have **at most one** assessment. Artifacts belong to an attempt, not to the latest version of a task.
+
+Prompts and skills are reusable instructions. The catalog names `plan/`, `build/` and `deploy/` select instructions, not mandatory stages. A release review can itself be a task; deployment still requires separate authority.
 
 ## Where the design comes from
 
@@ -38,4 +43,4 @@ The Deploy task asks for a readiness report, not a deployment. Even a verified r
 | [Superpowers](https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/writing-plans/SKILL.md) | Identify concrete starting points, interfaces and verification steps. |
 | [Agent Talk](contracts.md) | Pin immutable inputs, require explicit authority, reproduce the input to each execution and assess the result independently. |
 
-See the [email sign-in workflow](../WORKFLOW.md) for the full example and the [contracts](contracts.md) for what the server enforces.
+See the [email sign-in workflow](../WORKFLOW.md) for the full example and the [hub reference](hub.md) for what the server enforces.

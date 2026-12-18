@@ -1,6 +1,6 @@
 # Evaluate a planning prompt with GEPA
 
-This proposal uses synthetic cases. The owner selects the model, approves each export and sets the call budget.
+This optional experiment evaluates how a specification becomes an [execution plan](contracts.md#execution-plan-and-tasks). Scores and dataset splits are not part of a task or its assessment. This proposal uses synthetic cases. The owner selects the model, approves each export and sets the call budget.
 The trial changes one prompt: `plan/create-plan`. Command tracking works independently.
 
 ## 1. Recover the prompt

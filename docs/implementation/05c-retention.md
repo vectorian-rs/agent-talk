@@ -9,7 +9,7 @@ A reviewer can close the CLI, restart the hub and inspect what AUTH-1 changed, w
 ## Capture and retrieve
 
 - Link manifests, revision, effective instruction fingerprints, stdin identity, settings, turns and tool calls in SQLite. Use project-keyed HMAC-SHA-256 for private fingerprints. Mark unobserved model input unknown.
-- Default to metadata only. Require explicit project approval, size limits and expiry per artifact type. Store approved task input, exact stdin, answer or command output, diffs and verification evidence locally. Keep large artifacts in owner-only local files. Delete expired content.
+- Default to metadata only. Require explicit project approval, size limits and expiry per artifact type. Store the [five approved artifact kinds](../contracts.md#artifacts) locally: task, exact stdin, answer or command output, named changes and independent evidence. Keep large artifacts in owner-only local files. Delete expired content.
 - Capture approved changes before the temporary snapshot is deleted. Test added, edited and deleted regular files. Reject path escapes and symlinks. Do not retain the entire tree or apply changes to the checkout.
 - Keep capture bounded, including temporary files and pending writes. On collection failure, keep draining, preserve the exit and mark evidence incomplete. Never retain raw events, stderr, credentials or private reasoning.
 - Link each artifact to its project, attempt, type, content identity, size and expiry. Through authenticated `show`, distinguish available, not retained, incomplete, missing and expired. Recheck access, expiry and content identity on retrieval. Return no private paths. Keep artifacts out of public HTML, logs and telemetry. Never render task bodies or stdin.

@@ -3,6 +3,8 @@
 This specification defines the server MVP. [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27) supplies the client baseline and [implementation plan](implementation-plan.md).
 See the [implementation review](mvp-verification.md) for current behavior.
 
+Use the [product model](design.md): **Project → Specification → Execution plan → Task → Attempt → Assessment**. Specify observable behavior and refusal scenarios. Inspect the repository and decide how to implement and check each requirement while preparing the execution plan. The execution plan contains the ordered tasks; it is not a workflow stage.
+
 One operator submits one task from any project, closes the CLI and checks the result later.
 The server launches each accepted task at most once. The operator can compare attempts and recover approved evaluation evidence without Honeycomb.
 
@@ -59,7 +61,8 @@ Reject executable paths, arguments, environment overrides, working directories a
 | `review` | `POST /review-code` | Empty JSON object → one short-lived sign-in code. Revoke any previous code or reviewer session. |
 | `show` | `GET /attempts/{id}` | Attempt ID → state, execution details, assessment and available output or its absence reason. |
 | `cancel` | `POST /cancel` | Attempt ID → cancellation status. Stop only that attempt's process group. |
-| `assess` | `POST /assess` | Finished attempt ID, decision, evidence reference and optional evaluation record → one immutable assessment. |
+| `evidence` | `POST /evidence` | Finished attempt ID and independent observations → evidence reference, not a decision. |
+| `assess` | `POST /assess` | Finished attempt ID, decision and paired result/evidence references when required → one immutable assessment. |
 
 For `run`, verify the reviewed digest before launch. Use the same verified bytes for preview, execution and [replay](prompts.md#replay-a-composition).
 Send the prompt, `\n# Task\n\n` and task through stdin. Append LF only when absent.
@@ -74,7 +77,7 @@ The server records usage and exit status. With answer retention enabled, `show` 
 ### Planned-task API
 
 These are authenticated server operations, not the local `mix plan.preview` command.
-Use the [four contracts](contracts.md) for versioned tasks. A Git commit supplies definitions, never progress or authority. The owner activates an explicit ordered set at a reviewed commit; do not infer it from a branch or directory scan.
+Use the [typed records](contracts.md) for the meaning of each object and the [v1 task format](tasks.md#read-a-task-file) for files. A Git commit supplies definitions, never progress or authority. The owner activates an explicit ordered set at a reviewed commit; do not infer it from a branch or directory scan.
 SQLite is the sole source of truth for the active plan and progress. Each project has at most one active plan. The server links attempts to an immutable plan revision and task ID so replacing a plan never carries progress over by task label alone.
 Clients and agents read state only through the authenticated API. Never read or write a repository state file. Keep approvals and input bindings outside agent write access.
 
@@ -143,15 +146,16 @@ Bound exporter retries. Export failure must leave local execution, assessment an
 
 ## R3. Keep local evidence for verification and GEPA
 
-Use SQLite as the authoritative history. Link records by attempt ID. Keep approved large artifacts in restricted local files.
+Use SQLite as the authoritative history. Link records by attempt ID. Keep approved private [artifacts](contracts.md#artifacts) in restricted local files. The table includes release and evaluation requirements beyond the minimal workflow.
 
 | Record | Minimum fields |
 |---|---|
-| Attempt | Request ID, project, plan revision if planned, task ID, agent, revision, retry link, trace ID, timestamps, state, exit, completeness and assessment |
+| Attempt | Request ID, project, plan revision if planned, task ID, agent, revision, retry link, trace ID, timestamps, state, exit and completeness |
+| Assessment | One finished attempt, independent decision and paired result/evidence references when required |
 | Manifest | Ordered immutable Markdown paths, catalog digest, renderer, composition digest, permissions, harness version, model and settings |
 | Input identity | Ordered instruction fingerprints, exact stdin fingerprint and observed request fingerprints per turn. Mark unavailable context unknown. |
 | Activity | Ordered turns and tool calls, durations, usage, reported cost, errors and discarded record counts. Keep missing values null. |
-| Approved artifacts | Task, exact stdin, final answer or command output, relevant diff and check evidence. Record type, digest, location and expiry. |
+| Approved artifacts | Task, exact stdin, final answer or command output, named file changes and independent check evidence. Record type, digest, location and expiry. |
 | Evaluation | Case ID, dataset split, fixture revision, expected result, rubric version, evaluator, criteria, score, feedback and evidence references |
 
 Default to metadata only. Require project approval, size limits and expiry before retaining private content, including retrievable answers.

@@ -1,54 +1,120 @@
-# From specification to result
+# Typed inputs and outputs
 
-A planner defines the work. You select one task and start a fresh session. A reviewer checks the evidence. See the [auth workflow](../WORKFLOW.md).
+[Project → Specification → Execution plan → Task → Attempt → Assessment](design.md). An artifact is an input, result or piece of evidence for **one attempt**. It is not another step.
 
-[Preview v1 tasks locally](tasks.md#preview-one-task-now). The files below are examples, not an active plan. [Activate a reviewed plan](hub.md#activate-a-reviewed-plan) separately.
-
-## 1. Specification
-
-Write a short Markdown document in Git. State the problem, observable behavior, boundaries and decisions shared across tasks. Describe what happens on both success and refusal. Resolve missing choices with the owner before splitting the work. Use an existing specification when possible.
-
-For example, [project discovery](mvp-spec.md#project-discovery) must work from any subdirectory without a project argument. A copied project ID must not select another checkout. The client and server agree on the bytes to hash and their representation before either is built. The examples use lowercase hexadecimal.
-
-## 2. Task
-
-An atomic task produces **one independently reviewable result in a fresh session**. Keep focused checks with the change. Split when the output, authority or evidence changes, not at an arbitrary number of files.
-
-During interactive planning, review the spec, [project settings](../examples/checkout/project.json), catalog and relevant source. Propose a dependency-ordered set. Save each reviewed definition as `.agent-talk/tasks/<id>.json` in Git. Do not commit status, attempt IDs, approval or a plan state file.
-
-| Example | What can be accepted independently? | Depends on |
+| Operation | Input | Output |
 |---|---|---|
-| [ROOT-1](../examples/checkout/ROOT-1.json) | Derive the checkout identity locally. | — |
-| [ROOT-2](../examples/checkout/ROOT-2.json) | Resolve only matching registrations. | — |
-| [ROOT-3](../examples/checkout/ROOT-3.json) | Report whether the client and server agree. | ROOT-1 and ROOT-2 |
+| Identify | Registered project ID | `Project` |
+| Specify | `Project` + user need | `Spec` with testable requirements |
+| Prepare | `Spec` + reviewed source and settings | `ExecutionPlan` with ordered `Task[]` |
+| Preview | Plan revision + task ID + selected dependency references | Rendered input, manifest, prompt pin and task pin; no attempt |
+| Execute | One selected task + reviewed pins + matching authority + request ID | `Attempt` ID, then state, exit if known and permitted `Artifact[]` |
+| Assess | Finished `Attempt` + exact result + independent checks | One `Assessment` or no decision |
 
-Follow the [task v1 JSON Schema](../priv/schemas/task-v1.schema.json). See [AUTH-4 field by field](tasks.md#read-a-task-file) for required fields, optional context and constraints. The task describes work, not an executable command. Prompt guidance and requested tools grant no permissions.
+[Workflow v1](../priv/schemas/workflow-v1.schema.json) defines the minimal **logical records** for planned work. Validate one JSON object at a time, or select a type such as `#/$defs/task`. The examples below follow one synthetic feature. They are **not** API bodies, a second task file format or a state file. See [current storage](#current-storage) before using the CLI.
 
-Validate every task, including unselected ones, before preview. Reject unknown targets, incompatible or unavailable prompts, repeated IDs and missing, forward or self dependencies. The old [array format](tasks.md#older-array-format) derives guidance differently; never interpret its `tools` as harness permissions.
+## Project and specification
 
-## 3. Execution
+A project ID selects the registered checkout. Keep private directories, permissions and credentials out of these records.
 
-**Preview:** resolve only the selected task's public instructions with the pinned catalog and its base-first renderer. Append the task last: `# Task ID (target)`, objective, then Context, Constraints, Acceptance and Check. Omit absent sections. Use UTF-8, LF, blank lines between sections and one final newline. Preserve list order and ignore JSON object key order. Compare [ROOT-1's rendered input](../examples/checkout/ROOT-1.preview.md) with its definition. A local preview does not load file contents, start a session or authorize work.
+~~~json
+{"id":"web"}
+~~~
 
-**[Server execution](hub.md#run-one-planned-task):**
+Use the [OpenSpec requirement and scenario pattern](https://github.com/Fission-AI/OpenSpec/blob/3a369962f6b0345c59a553a38c7d1fe4ffe85aa0/schemas/spec-driven/schema.yaml). Name a durable capability. Give each rule a stable ID, one `must` statement and at least one observable **when → then** scenario. Include refusal cases. Resolve open choices before planning. No implementation instructions or OpenSpec tooling required.
 
-1. Bind the reviewed ordered set, spec and settings to immutable revisions. Validate paths against regular files in the pinned source tree. Refuse missing files, symlinks and escapes. One active plan per project lives in SQLite. A Git merge never activates tasks or carries progress between plans.
-2. For one explicit request, resolve the registered checkout, harness, model, tools and effective permissions. Refuse unavailable or unauthorized requests. Bind each dependency to a specific attempt, output and evidence from that plan, never the latest retry.
-3. Include applicable project instructions once and resolved input references before the final task. Never include sibling descriptions. Record the effective instruction order, revisions, resolved configuration and renderer. Recheck the [two pins and separate authority](mvp-spec.md#requests) before launch.
-4. Launch only the reviewed snapshot. Independent tasks may share files: readiness does not guarantee safe concurrent writes. No automatic dispatch, retry, approval or promotion.
+~~~json
+{
+  "project": "web", "id": "sign-in",
+  "requirements": [
+    {"id": "R1", "must": "Opening a link must not consume it.", "scenarios": [
+      {"when": "A scanner opens a valid link", "then": "No session starts and the link remains usable."}
+    ]},
+    {"id": "R2", "must": "Confirmation must sign the user in only once.", "scenarios": [
+      {"when": "The user confirms after the scanner visit", "then": "One session starts."},
+      {"when": "Another browser confirms the same link", "then": "No second session starts."}
+    ]}
+  ]
+}
+~~~
 
-Identical resolved inputs must reproduce the application-generated bytes. Neither a task file alone nor identical inputs guarantee the same model answer.
+## Execution plan and tasks
 
-## 4. Result
+The execution plan is an **ordered array of tasks** (`#/$defs/tasks`), not a scheduler. Review the array before activation. The activated record (`#/$defs/executionPlan`) adds project and spec IDs, the Git `commit` fixing the spec, source and definitions, and the `revision` assigned by the hub. A changed plan does not inherit progress by task ID.
 
-Keep three facts separate:
+~~~json
+{
+  "project": "web", "spec": "sign-in",
+  "commit": "1111111111111111111111111111111111111111",
+  "revision": "22222222222222222222222222222222",
+  "tasks": [
+    {
+      "id": "OPEN", "requirements": ["R1"], "depends_on": [],
+      "objective": "Render confirmation without consuming the link.",
+      "context": ["lib/link.ex"], "deliverable": "changes",
+      "check": "Open twice. Check for no session and an unused link."
+    },
+    {
+      "id": "CONFIRM", "requirements": ["R2"], "depends_on": ["OPEN"],
+      "objective": "Sign in once on confirmation.",
+      "constraints": ["Consume the link atomically in the existing session store."],
+      "context": ["lib/session.ex"], "deliverable": "changes",
+      "check": "Confirm in two browsers after a scanner visit. Count sessions."
+    }
+  ]
+}
+~~~
 
-| Fact | Recorded by | Meaning |
-|---|---|---|
-| Execution | Hub | Attempt ID, duration, exit status and optional prompt, input identity and output references. |
-| Report | Agent | For a structured profile, return a [v1 report](../priv/schemas/report-v1.schema.json) with `summary`, `evidence` and `untested`. The profile selects the report version. |
-| Assessment | Independent reviewer | Compare the candidate and evidence to acceptance. Record the decision separately from the agent's claims. |
+One task names one deliverable: `changes` for code or `output` for an answer or report. `context` lists repository paths. `constraints` records technical decisions. Omit either if unnecessary. `check` tells a reviewer how to test the result; it is not an executable command. Verify that every requirement has a task and every scenario has a check. Use unique IDs within each list. Dependencies must point to earlier tasks in this revision.
 
-The [report validator](../lib/agent_talk/task_definition.ex) checks JSON structure only. The [sample report](../examples/checkout/report.json) is structurally valid but lacks a refusal check. It cannot establish full acceptance. A missing or malformed required report is incomplete. Exit zero and a valid report are not verification or approval. Use the [authenticated CLI](hub.md#record-independent-checks) to inspect approved results and attach independent checks. For a verified prerequisite, record both references before a dependent task can use it. Keep private content under the [retention policy](mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa).
+## Attempt
 
-See the [research and local context measurements](research/task-format.md) for the trade-offs behind this design.
+~~~json
+{"id":"33333333333333333333333333333333","revision":"22222222222222222222222222222222","task":"OPEN","state":"finished","exit":0}
+~~~
+
+The pair `(revision, task)` identifies the selected work. Each deliberate retry gets a new attempt ID. The server owns [state transitions](mvp-spec.md#r2-run-and-observe-the-task-on-the-server). Omit unknown exit codes. A finished process is not a verified result.
+
+## Artifacts
+
+The record describes availability, not the private bytes. Validate content separately: use `#/$defs/artifactText` for plain text, `#/$defs/changes` for decoded file changes and the linked v1 schemas for structured tasks and reports. `expires` is Unix time in seconds. For an available artifact the reference must match its kind, content and attempt. Never use an expired reference for a new handoff.
+
+~~~json
+{"attempt":"33333333333333333333333333333333","kind":"changes","status":"available","bytes":540,"expires":2000000000,"reference":"local:changes:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+~~~
+
+~~~json
+{"attempt":"33333333333333333333333333333333","kind":"evidence","status":"available","bytes":86,"expires":2000000000,"reference":"local:evidence:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+~~~
+
+| Kind | Producer | Decoded content | Consumer |
+|---|---|---|---|
+| `task` | Hub | Selected [task v1](../priv/schemas/task-v1.schema.json) for planned work; text for plain `run` | Authorized inspection |
+| `stdin` | Hub | Exact UTF-8 input, including instructions | Command; authorized replay checks |
+| `output` | Command or agent | UTF-8 stdout or final reply; [report v1](../priv/schemas/report-v1.schema.json) if required | Reviewer |
+| `changes` | Hub | [`#/$defs/changes`](../priv/schemas/workflow-v1.schema.json): array of `{path, file: {text, executable} or null}` | Reviewer comparing named files with the pinned commit |
+| `evidence` | Independent reviewer | UTF-8 observations from checks on this candidate | Assessment |
+
+A null file means deletion. A structured report contains `summary`, `evidence` and `untested`. A missing or malformed required report is incomplete. An empty list covers only configured paths. Unavailable content is not empty content. The [retention policy](hub.md#retain-private-results) defaults to metadata only, limits each approved artifact to 64 KiB and rechecks access, expiry and integrity on read. No raw streams of agent events, stderr, credentials or private reasoning. Never put private content in logs, traces or public pages.
+
+## Assessment
+
+~~~json
+{
+  "attempt": "33333333333333333333333333333333", "outcome": "verified",
+  "output": "local:changes:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "evidence": "local:evidence:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+~~~
+
+A reviewer checks the **actual result**. Record `verified` or `failed` once, only after `finished`. Missing evidence means no decision. The agent's report, even a [valid one](../examples/checkout/report.json), is not independent evidence. Verification is not deployment approval.
+
+References travel together or not at all. Verifying a prerequisite requires both. Either reference can instead be an external SHA-256 digest; the reviewer must check that content. For each dependency, select one verified attempt of that task in the same revision. The hub passes references, never sibling tasks or copied changes. If required code is absent from the pinned source, stop and revise the plan.
+
+## Current storage
+
+- **Git:** [`agent-talk.toml`](mvp-spec.md#project-discovery), Markdown `.agent-talk/specs/<id>.md` and [v1 task files](tasks.md#read-a-task-file). The hub does not parse structured requirements. Express requirement links in acceptance criteria and the deliverable in the objective. Do not add logical fields to v1 JSON.
+- **Private registration:** [`plan`](hub.md#activate-a-reviewed-plan) stores the reviewed commit, spec ID and ordered task IDs. Targets, tool requests, execution profiles, bindings and approvals stay subject to server policy. Prompts never grant permissions.
+- **Hub:** [preview and admission](mvp-spec.md#requests) resolve pinned inputs and recheck dependencies. SQLite stores revision, progress, attempts and assessments. Access them through the authenticated API. Approved local artifact bytes live outside Git and SQLite.
+
+JSON Schema checks one shape, not referential integrity, permissions, time, storage or decisions. Review coverage and traceability during planning. The server enforces admission, bindings and assessment rules. See the [task design research](research/task-format.md), [walkthrough](../WORKFLOW.md), [task rendering](tasks.md#preview-one-task-now) and [input identity](instrumentation.md#input-identity).

@@ -1,6 +1,6 @@
 # What should a coding task contain?
 
-These research notes explain the [four contracts](../contracts.md). See the [task schema](../../priv/schemas/task-v1.schema.json) and [rendered example](../../examples/checkout/ROOT-1.preview.md).
+These research notes explain how to divide a [specification into independently verifiable tasks](../contracts.md#execution-plan-and-tasks). See the [task schema](../../priv/schemas/task-v1.schema.json) and [rendered example](../../examples/checkout/ROOT-1.preview.md).
 
 ## One outcome, one fresh session, one independent check
 

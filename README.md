@@ -1,6 +1,8 @@
 # Agent Talk
 
-Agent Talk is a project management system for software development with AI coding agents. Our goal is to turn ideas into working software that meets agreed requirements.
+Agent Talk helps teams specify software, prepare an execution plan and run one task at a time with coding agents. **Resolve ambiguity in the specification. Make technical decisions in the execution plan. Keep execution small.**
+
+[Project → Specification → Execution plan → Task → Attempt → Assessment](docs/design.md) · [Typed inputs and outputs](docs/contracts.md)
 
 We want teams to be able to change AI platforms without losing their plans, rules or history. By linking each change to its instructions, cost and review, we can ask: **Which way of working delivers verified software with less time and expense?**
 
@@ -32,41 +34,29 @@ The next developer still has to connect those records. Which instructions did th
 
 Agent Talk should connect each requirement to the work, the checks and the reviewer’s decision. We want to do this in **a few thousand lines of code at most**. One application should coordinate the work without a separate workflow for every model or provider.
 
-The [design summary](docs/design.md) follows the work from specification to independent assessment. To run one task, Agent Talk separates four responsibilities:
-
-- A **task** describes one result and how to check it. It is **atomic** if a reviewer can accept or reject that result independently.
-- A **prompt** gives the agent reusable instructions. A **skill** packages instructions and sometimes tools for a particular activity.
-- A **harness** connects an AI model to the information and tools it needs.
-- An **API** gives clients and agents a common way to request work and inspect results. The server checks permissions before it runs a task.
-
-You choose which task to start. Each run is an **attempt**. We want a **durable workflow**: after a restart, another agent should be able to see which attempts passed review, which failed and what remains.
-
 ## How we manage the work
 
-### Plan
+A **project** identifies the software and its settings. For our email example:
 
-A **specification** records the behavior we expect. A **plan** divides the work into tasks. The sign-in decision gives us two tasks:
+1. **Write the specification.** Agree on what must happen. When a scanner visits a link, no session starts and the link remains usable. When the user confirms twice, only one session starts.
+2. **Prepare the execution plan.** Inspect the existing code, choose how to reuse the session store and divide the work into independently checkable **tasks**. Give each task its inputs, expected result and check.
+3. **Run one task.** You select it. One fresh session produces one **attempt**. Keep “test allowed and denied access” in the reusable prompt and “confirm the same link in two browsers” in the task.
+4. **Assess the result.** A reviewer checks the actual behavior and records one **assessment** against that attempt. Leave it unassessed if evidence is missing. Starting another attempt never replaces the earlier result.
 
-| Task | Expected result | How to check it |
+| Task | Expected result | Independent check |
 |---|---|---|
-| Open the link | Show the confirmation page. Keep the link usable. | Open the same link in two browsers. Neither browser should be signed in. |
-| Confirm sign-in | Sign in exactly once. | Confirm in the first browser, then in the second. Only the first browser should have access. |
+| Open the link | Show confirmation without consuming the link. | Open it in two browsers. Neither should be signed in. |
+| Confirm sign-in | Sign in exactly once. | Confirm in each browser. Only the first should have access. |
 
-### Build
-
-Start a fresh session for one task. Keep “test both allowed and denied access” in the reusable prompt. Keep “confirm the same link in two browsers” in the task. Ask an independent reviewer to check the change against the specification.
-
-### Deploy
-
-Approve a specific version for release. On the running application, send a link to a test account that uses an email scanner. Verify that the user can still sign in exactly once.
+A successful assessment does not approve a release. The owner decides separately whether to release a specific build to a specific environment.
 
 ## How we improve the process
 
-Fixing the sign-in plan solves one problem. Can we prevent the same mistake on the next project?
+Clarifying the sign-in specification solves one problem. Can we prevent the same mistake on the next project?
 
-1. **Choose a prompt.** Review the instructions for planning a feature.
-2. **Run one task.** For example, “Plan how to test a sign-in link that works only once.”
-3. **Keep a durable log.** Record the prompt version, duration and command status. If the plan misses the scanner, record a failed review even if the command succeeded.
+1. **Check the specification.** Does it say what counts as using a link?
+2. **Review the execution plan.** Which task covers the scanner visit? How will a reviewer check it?
+3. **Follow the result.** Record the prompt version, duration and command status. If the scanner consumes the link, record a failed assessment even if the command succeeded.
 
 ### Why measure the whole process?
 
@@ -109,14 +99,14 @@ Success means delivering the same required behavior **in less time and at lower 
 The current Elixir application lets you:
 
 - Define tasks, preview instructions and reuse prompts across projects.
-- Activate a reviewed plan and retrieve its task order after a restart.
+- Activate a reviewed execution plan and retrieve its task order after a restart.
 - [Run one approved task](docs/hub.md#run-one-planned-task) from a pinned Git snapshot.
 - Submit a registered command to the local server with a reviewed prompt and record an independent assessment.
 - Look up the prompt version, duration, command status and assessment later.
 - [Trace one attempt](docs/instrumentation.md#trace-an-attempt) through its tool calls and review with OpenTelemetry.
 - Close the client while a command runs. [Review the result in the browser](docs/hub.md#review-in-the-browser) or open a new terminal.
 
-Keep the plan and review notes with the project. The hub (local server) keeps metadata by default. The project owner can [retain private answers, code changes and independent checks](docs/hub.md#retain-private-results) for a limited time. For Pi, it records usage, reported costs and observed turns and tools. It does not optimize prompts automatically.
+Keep the specification and task definitions in Git. The hub (local server) stores the active execution plan and progress in SQLite. It keeps only metadata by default. The project owner can [retain private answers, code changes and independent checks](docs/hub.md#retain-private-results) for a limited time. For Pi, it records usage, reported costs and observed turns and tools. It does not optimize prompts automatically.
 
 **[Follow the complete email sign-in example](WORKFLOW.md)** to see the specification, all seven tasks and the checks for a development release.
 

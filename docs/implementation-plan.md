@@ -1,6 +1,19 @@
 # Server MVP implementation plan
 
-[PR #44](https://github.com/vectorian-rs/agent-talk/pull/44) brought steps 1–4 to `main`. See the [specification](mvp-spec.md) and [implementation review](mvp-verification.md) for outstanding acceptance checks.
+[PR #44](https://github.com/vectorian-rs/agent-talk/pull/44) brought steps 1–4 to `main`. [PR #51](https://github.com/vectorian-rs/agent-talk/pull/51) completed integration through 5d. See the [specification](mvp-spec.md) and [implementation review](mvp-verification.md) for outstanding acceptance checks.
+
+## Product workflow
+
+Build around the [six records](design.md) and their [typed inputs and outputs](contracts.md). The milestones below describe development of Agent Talk, not stages that users must put in their execution plans.
+
+1. Select a project. Write and review the specification, including edge cases and refusals.
+2. Study the repository, resolve technical choices and review an execution plan. Check requirement coverage and each task's inputs, deliverable and independent check.
+3. Preview and explicitly run **one** approved task. Inspect the exact result, check it independently and record an assessment. Send unresolved questions back to the specification or execution plan.
+
+Today, authors use Git and the prompt catalog for the first two activities. The hub handles activation, execution and review. Browser authoring or execution would require an explicit change to [R4](mvp-spec.md#r4-inspect-work-and-review-results).
+
+## Server milestones
+
 First usable review: submit one approved task with the CLI, open [private review](hub.md#review-in-the-browser), inspect the answer and changed files, run independent checks and record a decision. No comparison, scoring or optimization infrastructure is needed for this trial.
 
 | Order | Implementation prompt | Result to verify |

@@ -2,23 +2,17 @@
 
 Start with the [sign-in workflow](../WORKFLOW.md). Use this page to choose an activity and check a task file.
 
-## Plan, Build, Deploy
+## Write an execution plan
 
-Choose one activity by what it changes or checks. A plan review belongs to Plan. A code review belongs to Build.
+Start with the [specification and its scenarios](contracts.md#project-and-specification). Investigate the source, dependencies and interfaces before asking an agent to implement anything. Decide how to satisfy each requirement. Pass only the context each task needs. If a material decision is missing, return to the spec or execution plan.
 
-| Category | Input → output | Activities |
-|---|---|---|
-| [Plan](../prompts/plan/) | Need → specification → reviewed plan | `create-spec`, `create-plan`, `verify-plan` |
-| [Build](../prompts/build/) | Plan and source revision → candidate artifact and evidence | `implement`, `implement-backend`, `implement-frontend`, `implement-infra`, `create-formal-verification`, `simplify-implementation`, `verify`, `code-review`, `security-review` |
-| [Deploy](../prompts/deploy/) | Candidate and target → running service and evidence | `review-release-changes`, `release`, `check-logs`, `review-finops`, `troubleshoot-incident` |
+An [execution plan](contracts.md#execution-plan-and-tasks) is an ordered list of tasks. Give the planner the specification, [task schema](../priv/schemas/task-v1.schema.json), [project settings](../examples/auth/project.json) and available [prompts](prompts.md). Save one JSON object per task. Keep focused tests with the change. Split the work when the result, evidence or required permission changes.
 
-A running service can also be the input. For example, start an incident investigation in Deploy.
-Return a diagnosis. Plan a repair separately if the service needs a code change. Skip unrelated activities.
-Use one release prompt for development and production. Put the environment in the target.
+The logical task maps requirements to a deliverable and a check. In today's v1 files use `task_description.acceptance` for the behavior and `objective` for the deliverable. Use `context` for files to inspect and `constraints` for decisions the agent must preserve. Do not add new top-level keys.
 
-## Write a plan
+## Choose instructions
 
-Give the planner the specification, [task schema](../priv/schemas/task-v1.schema.json), [project settings](../examples/auth/project.json) and available [prompts](prompts.md). Ask for one JSON object per task. Keep focused tests with the change. Split the work when the result, evidence or required permission changes.
+The directories [`plan/`](../prompts/plan/), [`build/`](../prompts/build/) and [`deploy/`](../prompts/deploy/) organize the prompt catalog, not the work. Choose instructions for the required result. For example, a release readiness report is one task. It does not start a deployment.
 
 ## Read a task file
 
@@ -93,6 +87,8 @@ mix task.preview "$d/project.json" AUTH-4 \
 - **`--json`:** inspect `input` (the same text), `parts`, `depends_on` and the requested settings. The `digest` covers the reusable prompt only. Keep the output private.
 - **Failure:** omit AUTH-3 and the preview rejects AUTH-4. A missing, repeated, self or forward dependency is invalid. The task number in an error counts files from 1.
 
+The local renderer puts the prompt first, then `# Task ID (target)`, objective, Context, Constraints, Acceptance and Check. Omit absent sections. Preserve list order, ignore JSON object key order and use UTF-8, LF, blank lines between sections and one final newline. Compare the [rendered example](../examples/checkout/ROOT-1.preview.md). Reproducing the input does not guarantee the same answer.
+
 Preview checks every supplied task against the schema, project and catalog. Each input file must fit in 64 KiB. Preview checks path syntax, not file existence. It does not start a session, resolve model access or check evidence.
 
 ### Older array format
@@ -109,7 +105,7 @@ mix plan.preview examples/project.json examples/plan.json B1
 
 Keep two human checks:
 
-1. Before Build, the owner approves the specification, plan, project settings and prompt versions at exact revisions.
+1. Before execution, the owner approves the specification, plan, project settings and prompt versions at exact revisions.
 2. Before merge, the owner approves the exact candidate revision after reviewing the evidence. Record release authority by artifact and target.
 
 Recheck changed inputs. Retain all project controls. Merge approval alone grants no deployment authority.

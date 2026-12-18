@@ -2,7 +2,7 @@
 
 **Server MVP incomplete.** The server authenticates requests and runs registered commands. Partial means an existing test covers only part of the scenario.
 
-The scenarios below test the server. They do not tell us whether teams deliver software faster or at lower cost. The proposed [rebuild test](research/agent-workflows.md#the-rebuild-test) measures those product goals separately.
+The [workflow schema](contracts.md) describes the product records. Valid examples do not prove execution, coverage or independent assessment. The scenarios below test the server. They do not tell us whether teams deliver software faster or at lower cost. The proposed [rebuild test](research/agent-workflows.md#the-rebuild-test) measures those product goals separately.
 
 ## Findings
 

@@ -1,39 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="244" viewBox="0 0 960 244" role="img" aria-labelledby="title desc">
-  <title id="title">Plan, Build, Deploy</title>
-  <desc id="desc">Review the specification and plan. Check one task at a time. Release only the approved app to dev.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="218" viewBox="0 0 960 218" role="img" aria-labelledby="title desc">
+  <title id="title">Specify the behavior, write the execution plan, run one task</title>
+  <desc id="desc">Resolve scanner behavior before choosing how to implement it. Check the actual result independently.</desc>
   <style>
-    text { font-family: Arial, sans-serif; font-size: 18px; fill: #152840 }
-    .heading { font-size: 26px; font-weight: bold }
-    .number { font-size: 16px; font-weight: bold; text-anchor: middle; fill: white }
-    .note { font-size: 16px; font-weight: bold }
+    text { font: 18px Arial, sans-serif; fill: #152840 }
+    .heading { font-size: 24px; font-weight: bold }
+    .note { font-weight: bold; fill: #005b42 }
   </style>
-  <rect width="960" height="244" rx="16" fill="#f7f9fc"/>
-  <path d="M320 24V220 M640 24V220" stroke="#cbd5e1"/>
-  <g transform="translate(26 0)">
-    <text class="heading" y="46">Plan</text>
-    <g fill="#2853a4">
-      <circle cx="14" cy="84" r="14"/><circle cx="14" cy="122" r="14"/><circle cx="14" cy="160" r="14"/>
-    </g>
-    <text class="number" x="14" y="90">1</text><text x="40" y="90">Write the specification</text>
-    <text class="number" x="14" y="128">2</text><text x="40" y="128">Split the work into tasks</text>
-    <text class="number" x="14" y="166">3</text><text x="40" y="166">Review the plan</text>
-    <text class="note" y="214" style="fill:#2853a4">Owner approves the plan</text>
+  <rect width="960" height="218" rx="16" fill="#f7f9fc"/>
+  <path d="M320 24V194 M640 24V194" stroke="#cbd5e1"/>
+  <g transform="translate(24 0)">
+    <text class="heading" y="46">Specify behavior</text>
+    <text y="86">What counts as using a link?</text>
+    <text y="116">Include scanner visits and</text><text y="142">repeated confirmations.</text>
+    <text class="note" y="184">Review the specification</text>
   </g>
-  <g transform="translate(346 0)">
-    <text class="heading" y="46">Build</text>
-    <circle cx="14" cy="84" r="14" fill="#006858"/>
-    <text class="number" x="14" y="90">4</text><text x="40" y="90">Select one task</text>
-    <text x="40" y="128">Make the change</text>
-    <text x="40" y="166">Check the result</text>
-    <path d="M14 106V158m-6 -6 6 6 6 -6" fill="none" stroke="#006858" stroke-width="2" stroke-linejoin="round"/>
-    <text class="note" y="214" style="fill:#006858">You decide when to continue</text>
+  <g transform="translate(344 0)">
+    <text class="heading" y="46">Prepare the tasks</text>
+    <text y="86">Inspect the existing app.</text>
+    <text y="116">Choose the implementation,</text><text y="142">inputs and independent checks.</text>
+    <text class="note" y="184">Review the execution plan</text>
   </g>
-  <g transform="translate(666 0)">
-    <text class="heading" y="46">Deploy</text>
-    <circle cx="14" cy="84" r="14" fill="#814116"/>
-    <text class="number" x="14" y="90">5</text><text x="40" y="90">Check release approval</text>
-    <text x="40" y="128">Release the app to dev</text>
-    <text x="40" y="166">Test the live app</text>
-    <text class="note" y="214" style="fill:#814116">Record revision and results</text>
+  <g transform="translate(664 0)">
+    <text class="heading" y="46">Run one task</text>
+    <text y="86">Start a fresh session.</text>
+    <text y="116">Inspect the result and test it</text><text y="142">against the specification.</text>
+    <text class="note" y="184">Record the assessment</text>
   </g>
 </svg>
