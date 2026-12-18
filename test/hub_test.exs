@@ -8,7 +8,21 @@ defmodule AgentTalk.HubTest do
     {file, raw} = AgentTalk.TestConfig.create(dir)
     start_supervised!({Store, ":memory:"})
     catalog = Prompts.load("prompts")
+    start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
     config = AgentTalk.Config.load!(catalog, file)
+
+    cmd =
+      "echo launch >> launches; /usr/bin/env > environment; /bin/cat > input; while [ -e hold ]; do /bin/sleep .02; done; exit 7"
+
+    profile = %{
+      "executable" => "/bin/sh",
+      "args" => ["-c", cmd],
+      "timeout_ms" => 5000,
+      "env" => ["HOME"]
+    }
+
+    config = put_in(config.projects["p1"].profiles["a1"], profile)
+    config = put_in(config.projects["p2"].profiles["a2"]["executable"], "/missing")
 
     server =
       start_supervised!(
@@ -50,15 +64,15 @@ defmodule AgentTalk.HubTest do
       end
     end
 
-    valid = %{labels: ~w(p1 a1 t1), parts: [], pin: ""}
+    valid = %{labels: ~w(p1 a1 t1), request_id: "req"}
     body = JSON.encode!(valid)
     assert post(ctx, "start", [{~c"origin", ~c"https://example.test"} | auth], body) == 403
 
     for bad <- [
           "{",
           body <> body,
-          body <> String.duplicate(" ", 4096),
-          String.replace(body, ~s("pin":), ~s("pin":"other","pin":))
+          body <> String.duplicate(" ", 500_000),
+          String.replace(body, ~s("labels":), ~s("labels":[],"labels":))
         ] do
       assert post(ctx, "start", auth, bad) == 400
     end
@@ -112,121 +126,123 @@ defmodule AgentTalk.HubTest do
     assert {[], []} == Store.snapshot()
   end
 
-  test "one hub serves two projects and preserves command status", %{env: env, config: config} do
-    assert {"", 7} =
-             System.cmd(Path.expand("bin/agent-talk"), ~w(track p1 a1 t1 -- sh -c) ++ ["exit 7"],
-               env: env
-             )
+  defp cli(ctx, args),
+    do: System.cmd(Path.expand("bin/agent-talk"), args, env: ctx.env, stderr_to_stdout: true)
 
-    {preview, 0} =
-      System.cmd(
-        Path.expand("bin/agent-talk"),
-        ~w(compose build/verify roles/backend stacks/rust),
-        env: env
-      )
+  defp request(ctx, req, route \\ "start") do
+    conn =
+      Plug.Test.conn(:post, "http://127.0.0.1/" <> route, JSON.encode!(req))
+      |> Plug.Conn.put_req_header("content-type", "application/json")
+      |> Plug.Conn.put_req_header("authorization", "Bearer " <> ctx.token)
 
-    %{"digest" => pin, "prompt" => prompt} = JSON.decode!(preview)
-
-    cmd =
-      "printf 'private example' | bin/agent-talk run p2 a2 t2 build/verify roles/backend stacks/rust -- cat"
-
-    {out, 0} =
-      System.cmd("bash", ["-c", cmd],
-        env: List.keystore(env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", pin})
-      )
-
-    assert out == prompt <> "\n# Task\n\nprivate example\n"
-    {groups, recent} = Store.snapshot()
-
-    assert [
-             ["p2", "a2", "build", ^pin, 1, 1, 1, _, 0, 0],
-             ["p1", "a1", "track", "-", 1, 1, 0, _, 0, 0]
-           ] =
-             groups
-
-    assert length(recent) == 2
-    page = Plug.Test.conn(:get, "http://127.0.0.1/") |> Web.call(config)
-    assert page.status == 200
-    assert page.resp_body =~ "p1"
-    assert page.resp_body =~ "p2"
-    refute page.resp_body =~ "private example"
-    refute page.resp_body =~ "exit 7"
+    Web.call(conn, ctx.config)
   end
 
-  test "a profile runs exactly the reviewed composition", %{env: env, tmp_dir: dir} do
-    {preview, 0} =
-      System.cmd(Path.expand("bin/agent-talk"), ~w(compose @build roles/frontend stacks/astro),
-        env: env
-      )
+  defp wait(id, state, tries \\ 200) do
+    row = Store.details(id)
 
-    %{"digest" => pin, "prompt" => prompt, "components" => files} = JSON.decode!(preview)
-    assert Enum.any?(files, &String.ends_with?(&1, "-astro.md"))
-    assert prompt =~ "Allowed tools: git, fd, rg, mise, jq, bun."
-    cli = Path.expand("bin/agent-talk")
-
-    {out, 0} =
-      System.cmd(
-        "bash",
-        [
-          "-c",
-          ~S(printf task | "$1" run p1 a1 t @build roles/frontend stacks/astro -- cat),
-          "test",
-          cli
-        ],
-        cd: dir,
-        env: List.keystore(env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", pin})
-      )
-
-    assert out == prompt <> "\n# Task\n\ntask\n"
-    assert {_, [["p1", "a1", "build", ^pin | _]]} = Store.snapshot()
-  end
-
-  test "missing or stale pins block execution before the command starts", ctx do
-    script = ~S(printf 'example' | bin/agent-talk run p1 a1 t1 plan/create-plan -- touch "$1")
-    marker = Path.join(ctx.tmp_dir, "started")
-
-    for pin <- [nil, String.duplicate("0", 64)] do
-      {output, status} =
-        System.cmd("bash", ["-c", script, "test", marker],
-          stderr_to_stdout: true,
-          env: List.keystore(ctx.env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", pin})
-        )
-
-      refute status == 0
-      refute output =~ ctx.token
-      refute File.exists?(marker)
-      assert {[], []} == Store.snapshot()
+    if row.state == state or tries == 0 do
+      assert row.state == state
+      row
+    else
+      Process.sleep(10)
+      wait(id, state, tries - 1)
     end
   end
 
-  test "invalid credentials, unknown projects and cross-project profiles never launch", ctx do
-    {_, path} = List.keyfind(ctx.env, "AGENT_TALK_CONFIG", 0)
-    original = File.read!(path)
-    wrong = String.duplicate("b", 64)
-    marker = Path.join(ctx.tmp_dir, "started")
+  test "CLI exits before the server child; another client sees exit 7 and can assess once", ctx do
+    dir = ctx.config.projects["p1"].directory
+    hold = Path.join(dir, "hold")
+    File.touch!(hold)
+    {out, 0} = cli(ctx, ~w(track p1 a1 private_label --request-id first))
+    id = String.trim(out)
+    assert %{exit: nil, elapsed_ms: nil} = wait(id, "running")
+    assert request(ctx, %{id: id, code: 0}, "finish").status == 400
+    refute Store.assess(id, "verified")
+    File.rm!(hold)
+    wait(id, "finished")
+    {json, 0} = cli(ctx, ["show", id])
+    assert %{"exit" => 7, "state" => "finished", "outcome" => nil} = JSON.decode!(json)
+    assert {"", 0} = cli(ctx, ["assess", id, "failed"])
+    refute Store.assess(id, "verified")
+    assert {[[_, _, _, _, 1, 1, 0, _, 1, 0]], _} = Store.snapshot()
+    page = Web.call(Plug.Test.conn(:get, "http://127.0.0.1/"), ctx.config)
 
-    for {project, profile, credential} <- [
-          {"unknown", "a1", ctx.token},
-          {"p1", "a2", ctx.token},
-          {"p1", "a1", wrong},
-          {"p1", "a1", nil}
+    for private <- [ctx.token, dir, "private_label"] do
+      refute page.resp_body =~ private
+      refute inspect(Store.snapshot()) =~ private
+    end
+
+    env = File.read!(Path.join(dir, "environment"))
+    assert env =~ "HOME="
+    refute env =~ "AGENT_TALK"
+    refute env =~ ctx.token
+  end
+
+  @track %{labels: ~w(p1 a1 t), request_id: "first"}
+  test "duplicate races and lost responses launch once, before and after restart", ctx do
+    dir = ctx.config.projects["p1"].directory
+    path = Path.join(ctx.tmp_dir, "history.sqlite3")
+    stop_supervised!(Store)
+    start_supervised!({Store, path})
+    hold = Path.join(dir, "hold")
+    File.touch!(hold)
+
+    ids =
+      1..12
+      |> Task.async_stream(fn _ ->
+        assert %{status: 202, resp_body: body} = request(ctx, @track)
+        JSON.decode!(body)["id"]
+      end)
+      |> Enum.uniq()
+
+    assert [ok: id] = ids
+    assert request(ctx, %{@track | labels: ~w(p1 a1 changed)}).status == 409
+    assert request(ctx, %{@track | request_id: "second"}).status == 409
+    File.rm!(hold)
+    result = wait(id, "finished")
+    stop_supervised!(Store)
+    start_supervised!({Store, path})
+    assert result == Store.details(id)
+    assert JSON.decode!(request(ctx, @track).resp_body) == %{"id" => id}
+    assert File.read!(Path.join(dir, "launches")) == "launch\n"
+  end
+
+  test "pinned run delivers exact bytes and retains only public composition", ctx do
+    {:ok, pack} = Prompts.compose(ctx.catalog, ["@plan"])
+    req = Map.merge(@track, %{parts: ["@plan"], pin: pack.digest, input: "private example ✓"})
+
+    for bad <- [
+          %{req | pin: "stale"},
+          %{req | parts: []},
+          %{req | input: "  "},
+          %{req | input: String.duplicate("x", 65537)},
+          %{req | labels: ~w(unknown a1 t)},
+          %{req | labels: ~w(p1 a2 t)}
         ] do
-      if credential do
-        File.write!(path, String.replace(original, ctx.token, credential))
-      else
-        File.rm!(path)
-      end
-
-      args = ["track", project, profile, "t", "--", "touch", marker]
-
-      {output, code} =
-        System.cmd(Path.expand("bin/agent-talk"), args, env: ctx.env, stderr_to_stdout: true)
-
-      refute code == 0
-      refute output =~ ctx.token or output =~ wrong
-      refute File.exists?(marker)
-      assert Store.snapshot() == {[], []}
+      assert request(ctx, bad).status == 400
     end
+
+    assert {[], []} = Store.snapshot()
+
+    for {input, key} <- [{req.input, "one"}, {"private example\r\n\n", "two"}] do
+      assert %{status: 202, resp_body: body} =
+               request(ctx, %{req | input: input, request_id: key})
+
+      id = JSON.decode!(body)["id"]
+      result = wait(id, "finished")
+      assert Prompts.replay!("prompts", result.manifest).prompt == pack.prompt
+      refute inspect(result) =~ "private example"
+
+      assert File.read!(Path.join(ctx.tmp_dir, "p1/input")) ==
+               pack.prompt <>
+                 "\n# Task\n\n" <> input <> if(String.ends_with?(input, "\n"), do: "", else: "\n")
+    end
+  end
+
+  test "launch failure is terminal", ctx do
+    {id, 0} = cli(ctx, ~w(track p2 a2 test --request-id missing))
+    assert %{exit: nil} = wait(String.trim(id), "launch_failed")
   end
 
   test "the CLI refuses a private config inside the checkout", ctx do
@@ -241,139 +257,5 @@ defmodule AgentTalk.HubTest do
 
     assert error =~ "invalid private Agent Talk configuration"
     refute error =~ ctx.token
-  end
-
-  test "credentials stay out of child environment, dashboard and history", ctx do
-    args =
-      ~w(track p1 a1 private_label -- sh -c) ++
-        [~S(if env | grep -Eq 'deadbeef|AGENT_TALK_CONFIG'; then exit 1; fi)]
-
-    {log, 0} =
-      System.cmd(Path.expand("bin/agent-talk"), args, env: ctx.env, stderr_to_stdout: true)
-
-    assert ["attempt", id] = String.split(log)
-    page = Web.call(Plug.Test.conn(:get, "http://127.0.0.1/"), ctx.config)
-    refute inspect(Store.snapshot(), limit: :infinity) =~ "private_label"
-    refute page.resp_body =~ "private_label"
-    refute page.resp_body =~ ctx.tmp_dir
-    refute page.resp_body =~ ctx.token
-    refute inspect({Store.snapshot(), Store.details(id)}, limit: :infinity) =~ ctx.token
-  end
-
-  test "a restart preserves recorded results", %{tmp_dir: dir} do
-    path = Path.join(dir, "history.sqlite3")
-    stop_supervised!(Store)
-    start_supervised!({Store, path})
-    id = Store.record(~w(p1 a1 t1), "track", "-")
-    assert Store.finish(id, 0)
-    before = Store.snapshot()
-    stop_supervised!(Store)
-    start_supervised!({Store, path})
-    assert before == Store.snapshot()
-  end
-
-  test "Pi JSONL passes only the answer to stdout and links counters to the pinned manifest", %{
-    env: env,
-    tmp_dir: dir
-  } do
-    cli = Path.expand("bin/agent-talk")
-    {preview, 0} = System.cmd(cli, ~w(compose @plan), env: env)
-
-    env =
-      List.keystore(env, "AGENT_TALK_PIN", 0, {"AGENT_TALK_PIN", JSON.decode!(preview)["digest"]})
-
-    events = Path.join(dir, "example.jsonl")
-
-    msg = %{
-      role: "assistant",
-      provider: "local",
-      model: "test",
-      content: [%{type: "text", text: "answer"}],
-      usage: %{input: 42, output: 1, cacheRead: 0, cacheWrite: 0}
-    }
-
-    stream = [
-      %{type: "session", cwd: "private"},
-      %{type: "agent_start"},
-      %{type: "turn_start"},
-      %{type: "message_end", message: msg},
-      %{type: "message_end", message: msg},
-      %{type: "agent_settled"}
-    ]
-
-    File.write!(events, Enum.map_join(stream, &(JSON.encode!(&1) <> "\n")))
-
-    script =
-      ~S(printf 'private task' | "$1" --pi-json run p1 a1 t @plan -- sh -c 'cat >/dev/null; cat "$1"; exit 7' fixture "$2" 2>log)
-
-    assert {"answer", 7} =
-             System.cmd("bash", ["-c", script, "trial", cli, events], env: env, cd: dir)
-
-    ["attempt", id] = File.read!(Path.join(dir, "log")) |> String.split()
-    {out, 0} = System.cmd(cli, ["show", id], env: env)
-    refute out =~ "private"
-    refute out =~ "answer"
-
-    assert %{
-             "exit" => 7,
-             "elapsed_ms" => elapsed,
-             "pi" => %{"input" => 42, "messages" => 1, "complete" => true},
-             "model_input" => "unknown",
-             "manifest" =>
-               %{"profile" => "plan", "config" => name, "components" => [_, _, stage]} = manifest
-           } = JSON.decode!(out)
-
-    assert is_integer(elapsed) and elapsed >= 0
-    assert manifest["config_digest"] == Application.fetch_env!(:agent_talk, :catalog_digest)
-    assert name == Prompts.config_name(manifest["config_digest"])
-    assert manifest["renderer"] == "markdown-v1"
-    assert Prompts.replay!("prompts", manifest).prompt =~ "# Create a plan"
-    assert String.ends_with?(stage, "-plan.md")
-    refute Store.finish(id, 0)
-  end
-
-  test "an interrupted attempt stays unknown; completion is single use" do
-    id = Store.record(~w(p1 a1 t1), "track", "-")
-    assert {_, [[_, _, _, _, _, nil, nil, nil]]} = Store.snapshot()
-    assert %{elapsed_ms: nil} = Store.details(id)
-    refute Store.assess(id, "verified")
-    assert Store.finish(id, 1)
-    refute Store.finish(id, 0)
-  end
-
-  test "assessment requires an explicit decision and cannot be overwritten", %{env: env} do
-    id = Store.record(~w(p1 a1 t1), "track", "-")
-    assert Store.finish(id, 0)
-    assert {"", 0} = System.cmd(Path.expand("bin/agent-talk"), ["assess", id, "failed"], env: env)
-    refute Store.assess(id, "verified")
-    assert {[[_, _, _, _, 1, 1, 1, _, 1, 0]], [row]} = Store.snapshot()
-    assert List.last(row) == "failed"
-  end
-
-  test "invalid requests and stale pins do not start a task", %{config: config, token: token} do
-    req = %{"labels" => ~w(p1 a1 t1), "parts" => ["build/implement"], "pin" => ""}
-
-    for invalid <- [
-          req,
-          Map.delete(req, "pin"),
-          %{req | "parts" => [], "pin" => "unexpected"},
-          %{req | "labels" => ["/path", "a", "t"]},
-          %{req | "pin" => "old"},
-          Map.put(req, "task_body", "text"),
-          %{req | "parts" => ["unknown"]}
-        ] do
-      conn =
-        Plug.Test.conn(:post, "http://127.0.0.1/start", JSON.encode!(invalid))
-        |> Plug.Conn.put_req_header("content-type", "application/json")
-        |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
-
-      assert Web.call(conn, config).status == 400
-    end
-
-    assert Plug.Test.conn(:get, "http://invalid.test/")
-           |> Web.call(config)
-           |> Map.fetch!(:status) == 403
-
-    assert {[], []} == Store.snapshot()
   end
 end

@@ -4,12 +4,10 @@ defmodule AgentTalk.Store do
 
   def start_link(path), do: GenServer.start_link(__MODULE__, path, name: __MODULE__)
 
-  def record(labels, stage, digest, manifest \\ %{}),
-    do: GenServer.call(__MODULE__, {:record, labels, stage, digest, manifest})
+  def submit(key, fingerprint, resolve),
+    do: GenServer.call(__MODULE__, {:submit, key, fingerprint, resolve})
 
-  def finish(id, code, metrics \\ nil),
-    do: GenServer.call(__MODULE__, {:finish, id, code, metrics})
-
+  def running(id), do: GenServer.cast(__MODULE__, {:running, id})
   def details(id), do: GenServer.call(__MODULE__, {:details, id})
   def assess(id, outcome), do: GenServer.call(__MODULE__, {:assess, id, outcome})
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
@@ -24,35 +22,51 @@ defmodule AgentTalk.Store do
         id TEXT PRIMARY KEY, project TEXT, agent TEXT, task TEXT, stage TEXT,
         digest TEXT, started_ms INTEGER, elapsed_ms INTEGER, exit_code INTEGER, outcome TEXT
       );
-      CREATE TABLE IF NOT EXISTS details (id TEXT PRIMARY KEY, manifest TEXT, metrics TEXT)
+      CREATE TABLE IF NOT EXISTS details (id TEXT PRIMARY KEY, manifest TEXT, metrics TEXT);
+      CREATE TABLE IF NOT EXISTS requests (
+        id TEXT PRIMARY KEY, request_id TEXT UNIQUE, fingerprint TEXT, state TEXT NOT NULL
+      );
+      CREATE TEMP VIEW history AS
+        SELECT attempts.rowid AS seq, attempts.*,
+               coalesce(state,case when exit_code is null then 'interrupted' else 'finished' end) AS state
+        FROM attempts LEFT JOIN requests USING(id);
+      UPDATE requests SET state='interrupted' WHERE state IN ('accepted','running');
       """)
 
-    {:ok, db}
+    {:ok, %{db: db, active: nil}}
   end
 
   @impl true
-  def handle_call({:record, labels, stage, digest, manifest}, _from, db) do
-    id = Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
-    sql = "INSERT INTO attempts VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL)"
-    :ok = DB.execute(db, "BEGIN")
-    [] = query(db, sql, [id | labels] ++ [stage, digest, System.system_time(:millisecond)])
-    [] = query(db, "INSERT INTO details VALUES (?,?,NULL)", [id, JSON.encode!(manifest)])
-    :ok = DB.execute(db, "COMMIT")
-    {:reply, id, db}
+  def handle_call({:submit, key, fingerprint, resolve}, _, %{db: db} = s) do
+    case query(db, "SELECT id,fingerprint FROM requests WHERE request_id=?", [key]) do
+      [[id, ^fingerprint]] ->
+        {:reply, {:accepted, id}, s}
+
+      [] when is_nil(s.active) ->
+        case resolve.() do
+          {:ok, job} -> admit(s, key, fingerprint, job)
+          _ -> {:reply, :error, s}
+        end
+
+      _ ->
+        {:reply, :conflict, s}
+    end
   end
 
-  def handle_call({:details, id}, _from, db) do
+  def handle_call({:details, id}, _from, %{db: db} = s) do
     rows =
       query(
         db,
-        "SELECT manifest,metrics,exit_code,elapsed_ms,outcome FROM details JOIN attempts USING(id) WHERE id=?",
+        "SELECT manifest,metrics,exit_code,elapsed_ms,outcome,state FROM details JOIN history USING(id) WHERE id=?",
         [id]
       )
 
     details =
       case rows do
-        [[manifest, metrics, code, elapsed_ms, outcome]] ->
+        [[manifest, metrics, code, elapsed_ms, outcome, state]] ->
           %{
+            state: state,
+            output: "not_retained",
             manifest: JSON.decode!(manifest),
             model_input: "unknown",
             pi: metrics && JSON.decode!(metrics),
@@ -65,37 +79,28 @@ defmodule AgentTalk.Store do
           nil
       end
 
-    {:reply, details, db}
+    {:reply, details, s}
   end
 
-  def handle_call({:finish, id, code, metrics}, _from, db) do
+  def handle_call({:assess, id, outcome}, _from, %{db: db} = s) do
     sql =
-      "UPDATE attempts SET elapsed_ms=max(0, ?-started_ms), exit_code=? WHERE id=? AND exit_code IS NULL"
+      "UPDATE attempts SET outcome=? WHERE id=? AND outcome IS NULL AND id IN (SELECT id FROM history WHERE state='finished')"
 
-    :ok = DB.execute(db, "BEGIN")
-    {:reply, changed, _} = update(db, sql, [System.system_time(:millisecond), code, id])
-
-    if changed and not is_nil(metrics),
-      do: query(db, "UPDATE details SET metrics=? WHERE id=?", [JSON.encode!(metrics), id])
-
-    :ok = DB.execute(db, "COMMIT")
-    {:reply, changed, db}
+    [] = query(db, sql, [outcome, id])
+    {:ok, count} = DB.changes(db)
+    {:reply, count == 1, s}
   end
 
-  def handle_call({:assess, id, outcome}, _from, db) do
-    sql = "UPDATE attempts SET outcome=? WHERE id=? AND exit_code IS NOT NULL AND outcome IS NULL"
-    update(db, sql, [outcome, id])
-  end
-
-  def handle_call(:snapshot, _from, db) do
+  def handle_call(:snapshot, _from, %{db: db} = s) do
     groups =
       query(
         db,
         """
-        SELECT project, agent, stage, digest, count(*), count(exit_code),
-               sum(CASE WHEN exit_code=0 THEN 1 ELSE 0 END), round(avg(elapsed_ms)),
-               count(outcome), sum(CASE WHEN outcome='verified' THEN 1 ELSE 0 END)
-        FROM attempts GROUP BY project, agent, stage, digest ORDER BY max(rowid) DESC
+        SELECT project, agent, stage, digest, count(*), count(*) FILTER (WHERE state='finished'),
+               count(*) FILTER (WHERE state='finished' AND exit_code=0),
+               round(avg(elapsed_ms) FILTER (WHERE state='finished')),
+               count(outcome), count(*) FILTER (WHERE outcome='verified')
+        FROM history GROUP BY project, agent, stage, digest ORDER BY max(seq) DESC
         """,
         []
       )
@@ -104,19 +109,72 @@ defmodule AgentTalk.Store do
       query(
         db,
         """
-        SELECT project, agent, stage, digest, datetime(started_ms/1000,'unixepoch'), elapsed_ms, exit_code, outcome
-        FROM attempts ORDER BY rowid DESC LIMIT 100
+        SELECT project, agent, stage, digest, datetime(started_ms/1000,'unixepoch'), state, elapsed_ms, exit_code, outcome
+        FROM history ORDER BY seq DESC LIMIT 100
         """,
         []
       )
 
-    {:reply, {groups, recent}, db}
+    {:reply, {groups, recent}, s}
   end
 
-  defp update(db, sql, args) do
-    [] = query(db, sql, args)
-    {:ok, count} = DB.changes(db)
-    {:reply, count == 1, db}
+  defp admit(%{db: db} = s, key, fingerprint, job) do
+    id = Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
+    manifest = job.manifest
+
+    transaction(db, fn ->
+      sql = "INSERT INTO attempts VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL)"
+
+      query(
+        db,
+        sql,
+        [id | job.labels] ++
+          [manifest["stage"], manifest["digest"], System.system_time(:millisecond)]
+      )
+
+      query(db, "INSERT INTO details VALUES (?,?,NULL)", [id, JSON.encode!(manifest)])
+      query(db, "INSERT INTO requests VALUES (?,?,?,'accepted')", [id, key, fingerprint])
+    end)
+
+    worker =
+      Task.Supervisor.async_nolink(AgentTalk.Workers, fn -> AgentTalk.Runner.run(id, job) end)
+
+    {:reply, {:accepted, id}, %{s | active: {id, worker}}}
+  end
+
+  @impl true
+  def handle_cast({:running, id}, %{db: db} = s) do
+    query(db, "UPDATE requests SET state='running' WHERE id=? AND state='accepted'", [id])
+    {:noreply, s}
+  end
+
+  @impl true
+  def handle_info({ref, result}, %{active: {id, %Task{ref: ref}}} = s) do
+    Process.demonitor(ref, [:flush])
+    finish(s, id, result)
+  end
+
+  def handle_info({:DOWN, ref, _, _, _}, %{active: {id, %Task{ref: ref}}} = s),
+    do: finish(s, id, {"interrupted", nil})
+
+  defp finish(%{db: db} = s, id, {state, code}) do
+    transaction(db, fn ->
+      query(db, "UPDATE requests SET state=? WHERE id=?", [state, id])
+
+      query(db, "UPDATE attempts SET elapsed_ms=max(0,?-started_ms),exit_code=? WHERE id=?", [
+        System.system_time(:millisecond),
+        code,
+        id
+      ])
+    end)
+
+    {:noreply, %{s | active: nil}}
+  end
+
+  defp transaction(db, fun) do
+    :ok = DB.execute(db, "BEGIN IMMEDIATE")
+    fun.()
+    :ok = DB.execute(db, "COMMIT")
   end
 
   defp query(db, sql, args) do

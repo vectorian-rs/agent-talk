@@ -22,6 +22,13 @@ defmodule AgentTalk.Config do
     end
   end
 
+  def pin(config, project, value) do
+    key = :crypto.mac(:hmac, :sha256, config.token_hash, "project:" <> project)
+
+    :crypto.mac(:hmac, :sha256, key, :erlang.term_to_binary({1, value}, [:deterministic]))
+    |> Base.encode16(case: :lower)
+  end
+
   defp read(file) do
     with :absolute <- Path.type(file),
          {uid, 0} <- System.cmd("/usr/bin/id", ["-u"]),
@@ -83,7 +90,7 @@ defmodule AgentTalk.Config do
     }
   end
 
-  defp canonical_dir?(path, scope) do
+  def canonical_dir?(path, scope) do
     match?({:ok, %{type: :directory}}, File.lstat(path)) and
       (scope == :project or File.lstat(Path.join(path, ".git")) == {:error, :enoent}) and
       (path == "/" or canonical_dir?(Path.dirname(path), scope))
