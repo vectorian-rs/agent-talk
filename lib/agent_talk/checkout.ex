@@ -31,17 +31,49 @@ defmodule AgentTalk.Checkout do
     _ -> :error
   end
 
-  def review(id, project, catalog) do
-    {plan, _} = resolve!(id, project, catalog, hd(project.plan["tasks"]))
-    {:ok, plan}
+  def review(id, %{directory: dir, plan: plan} = project, catalog) do
+    paths = [
+      "agent-talk.toml",
+      ".agent-talk/specs/#{plan["spec"]}.md"
+      | Enum.map(plan["tasks"], &".agent-talk/tasks/#{&1}.json")
+    ]
+
+    tree = tree!(dir, plan["commit"], paths)
+    {review, tasks, _spec} = plan!(id, project, catalog, tree)
+    TaskDefinition.validate_set!(catalog, project.guidance, tasks)
+    context = context(tasks)
+    if context != [], do: check_context!(context, tree!(dir, plan["commit"], context))
+    {:ok, review}
   rescue
     _ -> :error
   end
 
-  def resolve!(id, %{directory: dir, plan: plan} = project, catalog, task_id) do
+  def resolve!(id, project, catalog, task_id) do
+    tree = tree!(project.directory, project.plan["commit"], :all)
+    {review, tasks, spec} = plan!(id, project, catalog, tree)
+    pack = TaskDefinition.preview!(catalog, project.guidance, tasks, task_id)
+    check_context!(context(tasks), tree)
+
+    {review,
+     Map.merge(pack, %{
+       tree: Map.reject(tree, fn {path, _} -> definition?(path) end),
+       spec: spec,
+       definition: Enum.find(tasks, &(&1["id"] == task_id))
+     })}
+  end
+
+  defp definition?(path), do: String.starts_with?(String.downcase(path), ".agent-talk/tasks/")
+
+  defp context(tasks),
+    do: Enum.flat_map(tasks, &(&1["task_description"]["context"] || [])) |> Enum.uniq()
+
+  defp check_context!(paths, tree) do
+    true = Enum.all?(paths, &(not definition?(&1) and Map.has_key?(tree, &1)))
+  end
+
+  defp plan!(id, %{directory: dir, plan: plan} = project, catalog, tree) do
     commit = plan["commit"]
     "commit\n" = git!(dir, ["cat-file", "-t", commit])
-    tree = tree!(dir, commit)
     ^id = identity!(file!(dir, tree, "agent-talk.toml"))
     spec = file!(dir, tree, ".agent-talk/specs/#{plan["spec"]}.md")
     true = String.valid?(spec) and String.trim(spec) != ""
@@ -51,17 +83,6 @@ defmodule AgentTalk.Checkout do
         %{"id" => ^id} = Prompts.decode_unique!(file!(dir, tree, ".agent-talk/tasks/#{id}.json"))
       end
 
-    pack = TaskDefinition.preview!(catalog, project.guidance, tasks, task_id)
-
-    tree =
-      Map.reject(tree, fn {path, _} ->
-        String.starts_with?(String.downcase(path), ".agent-talk/tasks/")
-      end)
-
-    for task <- tasks, path <- task["task_description"]["context"] || [] do
-      true = Map.has_key?(tree, path)
-    end
-
     graph = Enum.map(tasks, &Map.take(&1, ~w(id depends_on)))
 
     settings =
@@ -70,11 +91,7 @@ defmodule AgentTalk.Checkout do
       )
 
     {%{"commit" => commit, "spec" => plan["spec"], "tasks" => graph, "settings" => settings},
-     Map.merge(pack, %{
-       tree: tree,
-       spec: spec,
-       definition: Enum.find(tasks, &(&1["id"] == task_id))
-     })}
+     tasks, spec}
   end
 
   def file!(dir, tree, path) do
@@ -86,8 +103,9 @@ defmodule AgentTalk.Checkout do
   defp root!(dir),
     do: git!(dir, ["rev-parse", "--show-toplevel"]) |> String.replace_suffix("\n", "")
 
-  defp tree!(dir, commit) do
-    entries = git!(dir, ["ls-tree", "-rlz", commit]) |> String.split(<<0>>, trim: true)
+  defp tree!(dir, commit, paths) do
+    args = if paths == :all, do: ["-rlz", commit], else: ["-lz", commit, "--" | paths]
+    entries = git!(dir, ["ls-tree" | args]) |> String.split(<<0>>, trim: true)
 
     tree =
       for entry <- entries, into: %{} do
@@ -140,8 +158,7 @@ defmodule AgentTalk.Checkout do
     {bytes, 0} =
       System.cmd("git", ["--no-replace-objects", "--literal-pathspecs" | args],
         cd: dir,
-        env: env,
-        stderr_to_stdout: true
+        env: env
       )
 
     bytes
