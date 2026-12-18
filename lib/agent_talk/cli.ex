@@ -53,6 +53,12 @@ defmodule AgentTalk.CLI do
     )
   end
 
+  defp dispatch(["cancel", id]) do
+    unless attempt_id?(id), do: usage()
+    post("cancel", %{id: id})
+    0
+  end
+
   defp dispatch(["show", id]) do
     unless attempt_id?(id), do: usage()
     print(request(hub!(), "attempts/" <> id, :get, 200))
@@ -184,6 +190,7 @@ defmodule AgentTalk.CLI do
        agent-talk status
        agent-talk preview TASK
        agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
+       agent-talk cancel ATTEMPT
        agent-talk show ATTEMPT
        agent-talk assess ATTEMPT verified|failed [--output DIGEST --evidence DIGEST]
        agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]

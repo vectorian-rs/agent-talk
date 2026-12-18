@@ -21,7 +21,7 @@ Count failures, returned bytes where available, model usage, time to verificatio
 
 ## What the hub records today
 
-The hub runs registered commands. It discards output. The Pi reader described below is tested separately and is not connected to the worker yet.
+The hub discards plain output and stderr at the source. For [Pi profiles](hub.md#observe-a-pi-session), the worker reads stdout through a private FIFO in 16 KiB chunks. The pipe slows the writer when the reader falls behind. Records over 1 MiB are discarded through the next newline. The hub stores only the summary, not the answer.
 
 Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
 A composed attempt records the configuration filename, full SHA-256, renderer ID, ordered prompt paths and composition digest.
@@ -29,8 +29,8 @@ It also records the stage, profile and tool list.
 Plain tracking has no prompt manifest beyond its stage and digest marker. Older attempts without details have no replay evidence.
 The reader sums main assistant usage at message end. It ignores tool-internal usage, deltas and repeated turn summaries.
 The harness supplies the cost estimate. Missing costs remain null. Use only non-sensitive provider and model identifiers.
-The reader counts tool starts and reported failures. The summary excludes command names and arguments.
-The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded.
+The reader counts tool starts and reported failures. The summary includes up to 256 ordered turns and tool calls, with observed start and end times in Unix nanoseconds. These are receipt times, not provider timings. Only configured tool, model and provider names can appear. The version comes from registration. The summary excludes tool arguments and results.
+The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded. Unmatched operations, excess activity, lost collection or a failed summary write leave it incomplete.
 Check task success and token coverage separately.
 Use one reader at a time. The hub admits one attempt. The owner controls retries.
 
@@ -42,7 +42,16 @@ Identical replies in distinct turns count separately. The reader cannot identify
 
 A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate VMs with two schedulers.
 Sampling every 2 MiB gave peak sampled VM totals of 56,506,892 bytes for 100 MiB and 56,413,780 bytes for 10 GiB.
-These results cover only the reducer. Measure the pipe, concurrent readers and storage delays before setting production limits.
+These results cover only the reducer.
+
+A separate synthetic server trial suspended the Store during one command in each two-scheduler VM. The command wrote one oversized record and exited 7. After resuming the Store, both attempts showed exit 7 and one discarded record. Samples about 10 ms apart gave these peaks:
+
+| Stream | VM bytes | Binary bytes | Largest sampled mailbox | Worker time | Throughput |
+|---|---:|---:|---:|---:|---:|
+| 100 MiB | 62,513,054 | 437,600 | 1 | 176 ms | 568 MiB/s |
+| 10 GiB | 62,549,086 | 502,576 | 1 | 12,342 ms | 830 MiB/s |
+
+This tests pipe draining under delayed storage, not sustained JSON decoding or disk failure. Samples can miss peaks. No production memory or latency budget has been agreed.
 
 ## Target requirements and remaining checks
 

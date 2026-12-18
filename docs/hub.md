@@ -14,6 +14,7 @@ agent-talk activate
 agent-talk status
 agent-talk preview TASK
 agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
+agent-talk cancel ATTEMPT
 agent-talk show ATTEMPT
 agent-talk assess ATTEMPT verified|failed [--output DIGEST --evidence DIGEST]
 ~~~
@@ -21,6 +22,7 @@ agent-talk assess ATTEMPT verified|failed [--output DIGEST --evidence DIGEST]
 - `compose` previews [instructions](prompts.md#profiles) as JSON or readable text. It creates no attempt.
 - `track` submits a registered check with empty stdin. `run` adds the reviewed prompt and a Task heading to plain UTF-8 text (1–65,536 bytes, not blank). The hub adds a final newline if needed. Do not send a complete task preview.
 - Both print the attempt ID on acceptance (HTTP 202). You can close the terminal. A zero CLI exit means acceptance, not completion. The server rejects command, directory and environment overrides.
+- `cancel` requests a stop for one active attempt ID. Success prints nothing. Use `show` to check the result. If the command finishes first, its result stands. A deadline stops the same process group.
 - `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. `assess` records one decision after completion. Success prints nothing.
 
 PROJECT selects a registration. PROFILE selects its command. For `run` and `track`, TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints; check history before retrying.
@@ -98,7 +100,7 @@ A planned profile is a registered command with an extra `task` field. For exampl
 "task": {"harness":"pi","version":"reviewed-1","model":"coding","tools":["read","edit","write","bash"],"target":"app"}
 ~~~
 
-Use a trusted fresh-session wrapper with automatic instruction discovery disabled. Exactly one profile must match. Only `run-task` can use it. Restart after private configuration changes.
+For Pi, include the [Pi profile fields](#observe-a-pi-session) below. For other harnesses, use a trusted fresh-session wrapper with automatic instruction discovery disabled. Exactly one profile must match. Only `run-task` can use it. Restart after private configuration changes.
 
 ~~~sh
 "$AT" preview AUTH-1
@@ -162,9 +164,21 @@ Compare the actual effects with acceptance criteria. A successful cat command ca
 
 Use `failed` instead for a demonstrated failure. Leave missing evidence unassessed. Each completed attempt accepts one decision.
 
+## Observe a Pi session
+
+Use a separate profile with a trusted Pi executable, `args: []` and the following private field. Replace the example names with approved values. For planned work the version and ordered tool list must match the `task` policy. Its model alias selects this profile, not a provider directly.
+
+~~~json
+"pi": {"version":"reviewed-1","provider":"example","model":"approved-model","tools":["read","edit","write","bash"]}
+~~~
+
+Use `run-task` with the reviewed plan, or `run` for a separate, unplanned profile. Do not grant the latter equivalent authority. Use an empty tool list for planning from supplied facts. The server selects print mode, JSONL, a fresh ephemeral session and only the listed tools. It disables automatic extension, skill, template and instruction discovery. Keep credentials and isolation under operator control. Obtain explicit model and budget approval before live use.
+
+Inspect `pi` in `show` for [measurements](instrumentation.md#what-the-hub-records-today). Incomplete measurements do not change the child exit or verify the task.
+
 ## Current limits
 
 - Use trusted foreground commands. They inherit your permissions. Prompt instructions cannot enforce tool restrictions.
 - After an interruption, check whether the command is still running before you retry.
 - Local users can see dashboard summaries, not task labels or API details. Use opaque labels.
-- SQLite stores metadata in `data/attempts.sqlite3`, not task text or command output. Pi instrumentation and telemetry export are not active.
+- SQLite stores metadata in `data/attempts.sqlite3`, not task text or command output. Telemetry export is not active.

@@ -9,6 +9,7 @@ defmodule AgentTalk.Store do
 
   def plan(project), do: GenServer.call(__MODULE__, {:plan, project})
   def activate(project, review), do: GenServer.call(__MODULE__, {:activate, project, review})
+  def cancel(id), do: GenServer.call(__MODULE__, {:cancel, id})
   def running(id), do: GenServer.cast(__MODULE__, {:running, id})
   def details(id), do: GenServer.call(__MODULE__, {:details, id})
 
@@ -73,6 +74,13 @@ defmodule AgentTalk.Store do
         {:reply, :conflict, s}
     end
   end
+
+  def handle_call({:cancel, id}, _, %{active: {id, worker}} = s) do
+    send(worker.pid, :cancel)
+    {:reply, true, s}
+  end
+
+  def handle_call({:cancel, _}, _, s), do: {:reply, false, s}
 
   def handle_call({:details, id}, _from, %{db: db} = s) do
     rows =
@@ -198,18 +206,25 @@ defmodule AgentTalk.Store do
           [manifest["stage"], manifest["digest"], System.system_time(:millisecond)]
       )
 
-      query(db, "INSERT INTO details VALUES (?,?,NULL)", [id, JSON.encode!(manifest)])
+      pending = if job.command["pi"], do: JSON.encode!(%{complete: false})
+      query(db, "INSERT INTO details VALUES (?,?,?)", [id, JSON.encode!(manifest), pending])
 
       if job[:revision] do
         query(db, "INSERT INTO planned VALUES (?,?)", [id, job.revision])
-        query(db, "INSERT INTO executions VALUES (?,?)", [id, JSON.encode!(job.execution)])
       end
+
+      if job[:execution],
+        do: query(db, "INSERT INTO executions VALUES (?,?)", [id, JSON.encode!(job.execution)])
 
       query(db, "INSERT INTO requests VALUES (?,?,?,'accepted')", [id, key, fingerprint])
     end)
 
+    owner = self()
+
     worker =
-      Task.Supervisor.async_nolink(AgentTalk.Workers, fn -> AgentTalk.Runner.run(id, job) end)
+      Task.Supervisor.async_nolink(AgentTalk.Workers, fn ->
+        AgentTalk.Runner.run(owner, id, job)
+      end)
 
     {:reply, {:accepted, id}, %{s | active: {id, worker}}}
   end
@@ -229,7 +244,9 @@ defmodule AgentTalk.Store do
   def handle_info({:DOWN, ref, _, _, _}, %{active: {id, %Task{ref: ref}}} = s),
     do: finish(s, id, {"interrupted", nil})
 
-  defp finish(%{db: db} = s, id, {state, code}) do
+  defp finish(s, id, {state, code}), do: finish(s, id, {state, code, nil})
+
+  defp finish(%{db: db} = s, id, {state, code, metrics}) do
     transaction(db, fn ->
       query(db, "UPDATE requests SET state=? WHERE id=?", [state, id])
 
@@ -240,7 +257,17 @@ defmodule AgentTalk.Store do
       ])
     end)
 
+    if metrics, do: save_metrics(db, id, metrics)
     {:noreply, %{s | active: nil}}
+  end
+
+  # Terminal state is already committed. Leave the incomplete marker on failure.
+  defp save_metrics(db, id, metrics) do
+    query(db, "UPDATE details SET metrics=? WHERE id=?", [JSON.encode!(metrics), id])
+  rescue
+    _ ->
+      require Logger
+      Logger.warning("Attempt metrics unavailable")
   end
 
   defp transaction(db, fun) do

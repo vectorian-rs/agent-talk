@@ -23,6 +23,7 @@ defmodule AgentTalk.Execution do
     metadata = %{
       profile: name,
       permissions: profile["task"],
+      pi: profile["pi"],
       bindings: bindings,
       revision: status["revision"],
       commit: plan["commit"],

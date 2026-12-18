@@ -143,8 +143,8 @@ defmodule AgentTalk.Config do
     env = Map.get(profile, "env", [])
     retention = Map.get(profile, "retention_days", 0)
 
-    unless Map.keys(profile) -- ~w(executable args env timeout_ms retention_days task) == [] and
-             (not Map.has_key?(profile, "task") or policy?(profile["task"])) and
+    unless Map.keys(profile) -- ~w(executable args env timeout_ms retention_days task pi) == [] and
+             (not Map.has_key?(profile, "task") or policy?(profile["task"])) and pi?(profile) and
              absolute?(exe) and File.regular?(exe) and System.find_executable(exe) == exe and
              is_list(args) and Enum.all?(args, &string?/1) and
              is_list(env) and Enum.uniq(env) == env and Enum.all?(env, &env_name?/1) and
@@ -154,6 +154,20 @@ defmodule AgentTalk.Config do
 
     Map.merge(%{"env" => env, "retention_days" => retention}, profile)
   end
+
+  defp pi?(%{"pi" => %{"tools" => tools} = pi, "args" => []} = profile)
+       when map_size(pi) == 4 and is_list(tools) do
+    task = profile["task"]
+
+    Enum.all?(~w(provider model version), fn key ->
+      is_binary(pi[key]) and Regex.match?(~r/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}\z/, pi[key])
+    end) and
+      Enum.uniq(tools) == tools and tools -- ~w(read edit write bash grep find ls) == [] and
+      (is_nil(task) or
+         (task["harness"] == "pi" and task["version"] == pi["version"] and task["tools"] == tools))
+  end
+
+  defp pi?(profile), do: not Map.has_key?(profile, "pi") and profile["task"]["harness"] != "pi"
 
   defp policy?(%{"tools" => tools} = p) when map_size(p) == 5 and is_list(tools) do
     Enum.all?(~w(target harness model version), &Plan.label?(p[&1])) and Enum.uniq(tools) == tools and

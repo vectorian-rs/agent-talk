@@ -129,6 +129,10 @@ defmodule AgentTalk.Web do
     end
   end
 
+  defp dispatch("/cancel", %{"id" => id} = req, _) when map_size(req) == 1 and is_binary(id) do
+    if Store.cancel(id), do: {:ok, %{requested: true}}, else: :error
+  end
+
   defp dispatch("/compose", parts, %{catalog: catalog}) when is_list(parts),
     do: Prompts.compose(catalog, parts)
 
@@ -140,7 +144,8 @@ defmodule AgentTalk.Web do
     with true <- Enum.all?([key | labels], &Plan.label?/1),
          %{profiles: profiles, directory: dir} <- config.projects[project],
          %{} = command <- profiles[profile],
-         false <- Map.has_key?(command, "task") do
+         false <- Map.has_key?(command, "task"),
+         true <- is_nil(command["pi"]) or map_size(req) == 5 do
       Store.submit(key, Config.pin(config, project, {:start, req}), fn _ ->
         with {:ok, pack, input} <- package(config.catalog, req) do
           {:ok,
@@ -149,6 +154,11 @@ defmodule AgentTalk.Web do
              manifest: Prompts.manifest(pack),
              directory: dir,
              command: command,
+             execution: %{
+               profile: profile,
+               pi: command["pi"],
+               stdin: Config.pin(config, project, input)
+             },
              input: input
            }}
         end

@@ -58,7 +58,8 @@ defmodule AgentTalk.HubTest do
        ctx do
     auth = [{~c"authorization", ~c"Bearer #{ctx.token}"}]
 
-    for route <- ~w(compose start finish show assess) do
+    for route <-
+          ~w(compose start finish show assess cancel tasks/status tasks/preview tasks/run tasks/activate) do
       for headers <- [[], [{~c"authorization", ~c"Bearer wrong"}]] do
         assert post(ctx, route, headers, "{") == 401
       end
@@ -238,6 +239,189 @@ defmodule AgentTalk.HubTest do
                pack.prompt <>
                  "\n# Task\n\n" <> input <> if(String.ends_with?(input, "\n"), do: "", else: "\n")
     end
+  end
+
+  defp accepted(ctx, req) do
+    assert %{status: 202, resp_body: body} = request(ctx, req)
+    JSON.decode!(body)["id"]
+  end
+
+  test "cancel and timeout stop the process group; stale cancels cannot affect the next attempt",
+       ctx do
+    dir = ctx.config.projects["p1"].directory
+    script = "/bin/sleep 30 & echo $! > child; wait"
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    id = accepted(ctx, @track)
+    wait(id, "running")
+    assert {"", 0} = cli(ctx, ["cancel", id])
+    wait(id, "cancelled")
+    refute Store.assess(id, "verified")
+    child = File.read!(Path.join(dir, "child")) |> String.trim()
+    assert {_, 1} = System.cmd("/bin/kill", ["-0", child], stderr_to_stdout: true)
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["timeout_ms"], 120)
+    second = accepted(ctx, %{@track | request_id: "timeout"})
+    assert request(ctx, %{id: id}, "cancel").status == 400
+    wait(second, "timed_out")
+    assert id == accepted(ctx, @track)
+  end
+
+  test "a crashed worker or restarted store cannot launch the attempt again", ctx do
+    db = Path.join(ctx.tmp_dir, "crash.db")
+    stop_supervised!(Store)
+    start_supervised!({Store, db})
+    dir = ctx.config.projects["p1"].directory
+    script = "/bin/sleep 30 & echo $! > child; wait"
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    marker = Path.join(dir, "child")
+
+    for key <- ["crash", "restart"] do
+      req = %{@track | request_id: key}
+      id = accepted(ctx, req)
+      wait(id, "running")
+      eventually(fn -> File.exists?(marker) and File.read!(marker) != "" end)
+      child = String.trim(File.read!(marker))
+      File.rm!(marker)
+      [pid] = Task.Supervisor.children(AgentTalk.Workers)
+      ref = Process.monitor(pid)
+
+      if key == "crash" do
+        Process.exit(pid, :kill)
+      else
+        stop_supervised!(Store)
+        start_supervised!({Store, db})
+      end
+
+      assert_receive {:DOWN, ^ref, _, _, _}, 2000
+      wait(id, "interrupted")
+
+      eventually(fn ->
+        match?({_, 1}, System.cmd("/bin/kill", ["-0", child], stderr_to_stdout: true))
+      end)
+
+      assert id == accepted(ctx, req)
+    end
+  end
+
+  defp eventually(check) do
+    assert Enum.any?(1..150, fn _ ->
+             Process.sleep(20)
+             check.()
+           end)
+  end
+
+  test "completion racing a cancel leaves one stable result", ctx do
+    dir = ctx.config.projects["p1"].directory
+    hold = Path.join(dir, "hold")
+    File.touch!(hold)
+    id = accepted(ctx, @track)
+    wait(id, "running")
+    release = Task.async(fn -> File.rm!(hold) end)
+    assert request(ctx, %{id: id}, "cancel").status in [200, 400]
+    Task.await(release)
+    eventually(fn -> Store.details(id).state in ["finished", "cancelled"] end)
+    result = Store.details(id)
+    refute Store.cancel(id)
+    assert id == accepted(ctx, @track)
+    assert Store.details(id) == result
+  end
+
+  test "Pi stdout is bounded and counted once; stderr, unknown tool names and answers stay private",
+       ctx do
+    dir = ctx.config.projects["p1"].directory
+    exe = Path.join(dir, "fake")
+
+    File.write!(exe, """
+    #!/bin/sh
+    echo "$@" > flags
+    exec 0<&-
+    /bin/dd if=/dev/zero bs=16384 count=6400 >&2 2>/dev/null
+    /bin/dd if=/dev/zero bs=16384 count=70 2>/dev/null
+    echo
+    echo private-error >&2
+    echo malformed
+    echo '{"type":"turn_start"}'
+    echo '{"type":"tool_execution_start","toolName":"read","toolCallId":"1","args":"private-path"}'
+    echo '{"type":"tool_execution_end","toolCallId":"1","isError":true}'
+    echo '{"type":"tool_execution_start","toolName":"private-tool","toolCallId":"2"}'
+    echo '{"type":"tool_execution_end","toolCallId":"2","isError":false}'
+    for i in 1 2; do
+      printf '%s\\r\\n' '{"type":"message_end","message":{"role":"assistant","provider":"local","model":"fixture","usage":{"input":4,"output":2,"cacheRead":3,"cacheWrite":5,"cost":{"total":0.125}},"content":[{"type":"text","text":"private-answer ✓"}]}}'
+    done
+    echo '{"type":"agent_settled"}'
+    printf partial
+    exit 7
+    """)
+
+    File.chmod!(exe, 0o700)
+    pi = %{"version" => "1", "provider" => "local", "model" => "fixture", "tools" => ["read"]}
+    profile = %{"executable" => exe, "args" => [], "env" => [], "timeout_ms" => 5000, "pi" => pi}
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"], profile)
+    {:ok, pack} = Prompts.compose(ctx.catalog, ["@plan"])
+    req = Map.merge(@track, %{parts: ["@plan"], pin: pack.digest, input: "private-prompt"})
+    id = accepted(ctx, req)
+    row = wait(id, "finished", 600)
+    assert row.exit == 7
+
+    assert %{
+             "complete" => false,
+             "discarded" => 3,
+             "messages" => 1,
+             "input" => 4,
+             "output" => 2,
+             "cacheRead" => 3,
+             "cacheWrite" => 5,
+             "cost" => 0.125,
+             "tools" => 2,
+             "errors" => 1,
+             "version" => "1",
+             "activity" => [
+               %{"kind" => "turn"},
+               %{"name" => "read", "error" => true},
+               %{"name" => nil}
+             ]
+           } = row.pi
+
+    refute JSON.encode!(row) =~ "private-"
+    flags = File.read!(Path.join(dir, "flags"))
+    assert flags =~ "--mode json --no-session"
+    assert flags =~ "--no-context-files"
+    assert flags =~ "--tools read"
+
+    # Kill only the parser, then release a writer with more than a pipe buffer.
+    hold = Path.join(dir, "hold")
+    File.touch!(hold)
+    script = File.read!(exe)
+
+    File.write!(
+      exe,
+      String.replace(script, "exec 0<&-", "while [ -f hold ]; do /bin/sleep .02; done")
+    )
+
+    lost = accepted(ctx, %{req | request_id: "reader"})
+    wait(lost, "running")
+    [worker] = Task.Supervisor.children(AgentTalk.Workers)
+    {:monitors, monitors} = Process.info(worker, :monitors)
+    [{:process, reader}] = List.delete(monitors, {:process, Process.whereis(Store)})
+    Process.exit(reader, :kill)
+    File.rm!(hold)
+    assert %{exit: 7, pi: %{"complete" => false}} = wait(lost, "finished")
+    assert request(ctx, %{@track | request_id: "missing"}).status == 400
+
+    # Fail the optional summary write, not the terminal-state transaction.
+    :ok =
+      Exqlite.Sqlite3.execute(
+        :sys.get_state(Store).db,
+        "CREATE TRIGGER loss BEFORE UPDATE OF metrics ON details BEGIN SELECT RAISE(FAIL,'private-fault'); END"
+      )
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        next = accepted(ctx, %{req | request_id: "loss"})
+        assert %{exit: 7, pi: %{"complete" => false}} = wait(next, "finished")
+      end)
+
+    assert log =~ "Attempt metrics unavailable"
+    refute log =~ "private-"
   end
 
   test "launch failure is terminal", ctx do

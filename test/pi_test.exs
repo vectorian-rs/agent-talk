@@ -69,6 +69,27 @@ defmodule AgentTalk.PiTest do
     |> Pi.read()
   end
 
+  test "cap activity independently of accounting and reject unapproved identities" do
+    events = [
+      %{type: "tool_execution_start", toolName: "read", toolCallId: "private"},
+      %{type: "tool_execution_end", toolCallId: "private", isError: false}
+    ]
+
+    tools = Stream.duplicate(events, 300) |> Stream.flat_map(& &1)
+
+    done = [
+      %{type: "message_end", message: %{role: "assistant", model: "private"}},
+      %{type: "agent_settled"}
+    ]
+
+    chunks = Stream.concat(tools, done) |> Stream.map(&(JSON.encode!(&1) <> "\n"))
+    {metrics, _} = Pi.read(chunks, %{"tools" => ["read"], "version" => "1"})
+    assert metrics["tools"] == 300
+    assert length(metrics["activity"]) == 256
+    refute metrics["complete"]
+    refute JSON.encode!(metrics) =~ "private"
+  end
+
   test "skip oversized and malformed records, recover and flag truncated streams" do
     big = Stream.duplicate(:binary.copy("x", 16384), 6400)
 
