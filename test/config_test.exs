@@ -101,6 +101,37 @@ defmodule AgentTalk.ConfigTest do
     end
   end
 
+  test "Pi policy requires a fixed fresh session and exact permitted tools", ctx do
+    pi = %{"version" => "1", "provider" => "local", "model" => "v1", "tools" => ["read"]}
+    profile = Map.put(ctx.raw["projects"]["p1"]["profiles"]["a1"], "pi", pi)
+
+    write = fn value ->
+      File.write!(
+        ctx.path,
+        JSON.encode!(put_in(ctx.raw, ["projects", "p1", "profiles", "a1"], value))
+      )
+    end
+
+    write.(profile)
+    assert Config.load!(ctx.catalog, ctx.path)
+
+    for bad <- [
+          put_in(profile, ["pi", "tools"], ["unreviewed"]),
+          put_in(profile, ["pi", "model"], "--resume"),
+          %{profile | "args" => ["--continue"]},
+          Map.put(profile, "task", %{
+            "harness" => "pi",
+            "version" => "1",
+            "target" => "api",
+            "model" => "v1",
+            "tools" => []
+          })
+        ] do
+      write.(bad)
+      reject(ctx)
+    end
+  end
+
   test "validate fixed command, allowlist and limits", ctx do
     for {key, value} <- [
           {"executable", "cat"},

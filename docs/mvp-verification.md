@@ -8,13 +8,13 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 
 | Scenario | Status | Current evidence and remaining gaps |
 |---|---|---|
-| R1.S1 | Partial | [Hub tests](../test/hub_test.exs) close the CLI before release, check exact pinned stdin and retrieve exit 7. Pi and approved answer retention remain open. |
+| R1.S1 | Partial | [Hub tests](../test/hub_test.exs) close the CLI before release, check exact pinned stdin and retrieve exit 7. A synthetic Pi command runs. Approved answer retention remains open. |
 | R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check credentials, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
 | R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. They also check pinned execution, explicit verified handoff, target changes and stale approvals. External artifact review remains manual. |
-| R2.S1 | Partial | Hub tests cover server exit and failed launch. Cancellation and interruption checks remain open. |
-| R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover reader accounting. Server collection and export remain open. |
+| R2.S1 | Covered | Hub tests check exit 7, launch refusal, cancellation racing completion, timeout, worker crash, process-group cleanup and Store restart without relaunch. Hard host failure remains untested. |
+| R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. Export remains open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |
-| R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, turns, cases, rubric scores and feedback. |
+| R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, cases, rubric scores and feedback. |
 
 ## Baseline checks
 
