@@ -18,6 +18,9 @@ defmodule AgentTalk.Store do
 
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
 
+  def runs(project, state, page),
+    do: GenServer.call(__MODULE__, {:runs, project, state, page})
+
   @impl true
   def init(path) when is_binary(path), do: init({path, nil})
 
@@ -165,17 +168,25 @@ defmodule AgentTalk.Store do
         []
       )
 
-    recent =
-      query(
-        db,
-        """
-        SELECT project, agent, stage, digest, datetime(started_ms/1000,'unixepoch'), state, elapsed_ms, exit_code, outcome
-        FROM history ORDER BY seq DESC LIMIT 100
-        """,
-        []
-      )
+    {:reply, {groups, recent(db, "", "", 5, 0)}, s}
+  end
 
-    {:reply, {groups, recent}, s}
+  def handle_call({:runs, project, state, page}, _from, %{db: db} = s) do
+    rows = recent(db, project, state, 101, (page - 1) * 100)
+    {runs, rest} = Enum.split(rows, 100)
+    {:reply, {runs, rest != []}, s}
+  end
+
+  defp recent(db, project, state, limit, offset) do
+    query(
+      db,
+      """
+      SELECT project, agent, stage, digest, datetime(started_ms/1000,'unixepoch'), state, elapsed_ms, exit_code, outcome
+      FROM history WHERE (?1='' OR project=?1) AND (?2='' OR state=?2)
+      ORDER BY seq DESC LIMIT ?3 OFFSET ?4
+      """,
+      [project, state, limit, offset]
+    )
   end
 
   defp latest(db, project) do

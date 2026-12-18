@@ -1,0 +1,49 @@
+<div class="heading">
+  <h1>Overview</h1>
+  <%= if active do %>
+    <% [project, profile, _, _, _, state | _] = active %>
+    <p class="status active"><%= label(state) %> · <%= h(project) %> / <%= h(profile) %></p>
+  <% else %>
+    <p class="status">No active attempt</p>
+  <% end %>
+</div>
+<dl>
+  <%= for {name, count} <- stats do %>
+    <div><dt><%= name %></dt><dd><%= count %></dd></div>
+  <% end %>
+</dl>
+<section>
+  <div class="heading">
+    <h2>Recent attempts</h2>
+    <a href="/runs">All attempts →</a>
+  </div>
+  <%= if rows == [] do %>
+    <p class="empty">No attempts yet. Start an attempt from the CLI to see it here.</p>
+  <% else %>
+    <%= attempts(rows) %>
+  <% end %>
+</section>
+<%= if groups != [] do %>
+  <section>
+    <h2>Results by profile and prompt</h2>
+    <p>Mean duration and zero exits count finished attempts only. Exit 0 does not prove acceptance.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Grouped results">
+      <table>
+        <thead><tr>
+          <th>Project</th><th>Profile</th><th>Stage</th><th>Digest</th><th>Attempts</th>
+          <th>Finished</th><th>Exit 0</th><th>Mean</th><th>Assessed</th><th>Verified</th>
+        </tr></thead>
+        <tbody>
+          <%= for [project, profile, stage, digest, total, finished, zero, mean, assessed, verified] <- groups do %>
+            <tr>
+              <td><%= h(project) %></td><td><%= h(profile) %></td><td><%= h(stage) %></td>
+              <td><code title="<%= h(digest) %>"><%= h(digest && String.slice(digest, 0, 12)) %></code></td>
+              <td><%= total %></td><td><%= finished %></td><td><%= zero %></td>
+              <td><%= duration(mean) %></td><td><%= assessed %></td><td><%= verified %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% end %>

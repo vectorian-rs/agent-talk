@@ -73,6 +73,14 @@ id=$("$AT" track p1 a1 t1 --request-id example-1)
 
 After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id example-2`. The CLI returns an attempt ID on acceptance. Once it finishes, `show` reports `"exit": 1` for that attempt. Neither needs a model.
 
+## Inspect activity in the browser
+
+[Overview](http://127.0.0.1:4737/) shows active work, the five newest attempts and all-time totals. The results table groups attempts by project, profile, stage and prompt digest. Mean duration excludes attempts that did not finish. An exit of 0 is not a verification decision.
+
+[Attempts](http://127.0.0.1:4737/runs) shows up to 100 attempts per page, newest first. Enter an exact project ID, choose a state or combine both. Bookmark the resulting URL, for example [finished attempts for p1](http://127.0.0.1:4737/runs?project=p1&state=finished). Use **Refresh** to read the latest state. Times are UTC. A dash means no value was recorded.
+
+Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the authenticated CLI for individual attempt details and actions.
+
 ## Activate a reviewed plan
 
 Commit `agent-talk.toml` at the Git worktree root with only `project_id = "web"`. Use the ID of the registered checkout. Commit the specification as `.agent-talk/specs/sign-in.md` and reviewed [task files](tasks.md#read-a-task-file) under `.agent-talk/tasks/`. Register the target `app` for the sign-in example.

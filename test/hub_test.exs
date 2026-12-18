@@ -159,6 +159,15 @@ defmodule AgentTalk.HubTest do
     {out, 0} = cli(ctx, ~w(track p1 a1 private_label --request-id first))
     id = String.trim(out)
     assert %{exit: nil, elapsed_ms: nil} = wait(id, "running")
+
+    for path <- ["/", "/runs?project=p1&state=running"] do
+      page = Web.call(Plug.Test.conn(:get, "http://127.0.0.1" <> path), ctx.config)
+      assert page.status == 200
+      assert page.resp_body =~ "Running"
+      refute page.resp_body =~ "private_label"
+      refute page.resp_body =~ id
+    end
+
     assert request(ctx, %{id: id, code: 0}, "finish").status == 400
     refute Store.assess(id, "verified")
     File.rm!(hold)

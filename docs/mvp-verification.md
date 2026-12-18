@@ -15,6 +15,7 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 | R2.S2 | Covered | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. See [slow storage measurements](instrumentation.md#reader-measurement) and [local trace checks](#local-trace-checks). Production budgets remain open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |
 | R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, cases, rubric scores and feedback. |
+| R4.S1 | Partial | [Dashboard tests](../test/dashboard_test.exs) cover loopback navigation, local assets, summary totals, escaping, filters and pagination. [Hub tests](../test/hub_test.exs) check active work and hidden identifiers. Authenticated browser details and session checks remain open. |
 
 ## Baseline checks
 
@@ -55,7 +56,7 @@ Additional checks used [Plug.Test](../test/hub_test.exs) and an isolated in-memo
 
 ## Implementation order
 
-Use the [five implementation prompts](implementation-plan.md) after the baseline merges. Check each change against its assigned scenarios.
+Follow the [implementation plan](implementation-plan.md). Check each change against its assigned scenarios.
 The following gates apply to the server MVP. Keep any unverified gate open across sessions.
 
 ## Release gates
@@ -63,6 +64,7 @@ The following gates apply to the server MVP. Keep any unverified gate open acros
 - Agree on submission latency, memory, output size and retention limits before acceptance testing.
 - Measure 100 sequential submissions after warmup. Release each child after the CLI exits. Report CLI median, p95 and errors separately from execution time.
 - Compare 100 MiB and 10 GiB streams under slow writes. Measure VM memory, queues, throughput and discarded records.
+- Test direct links, back/forward navigation, empty states, narrow screens and keyboard use with scripts disabled. Check authenticated page access, logout and expiry.
 - Check dashboard totals and p95 with 100 and 10,000 attempts. Exclude unfinished attempts from mean duration.
 - Model two clients, cancellation, completion, restart and assessment in TLA+. Check the model and a broken guard with tla-checker.
 - Replay the counterexample through HTTP. Confirm separate pin and assessment mutations fail their tests.
