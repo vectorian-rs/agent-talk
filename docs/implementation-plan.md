@@ -12,14 +12,13 @@ After the dashboard and telemetry, use the authenticated API and CLI for [retent
 | 3 | [Streams and lifecycle](implementation/03-streams.md) | Supervise Pi, bound both streams and recover from interruption without a second launch. |
 | 4 | [OpenTelemetry and Honeycomb](implementation/04-telemetry.md) | Inspect sanitized traces locally. Preserve execution when export fails. |
 | 5a | [Dashboard foundation](implementation/05a-dashboard.md) | Inspect active work, group totals and filtered attempt history without JavaScript. |
-| 5a.2 | [Accurate telemetry](implementation/05a2-telemetry.md) | Check for duplicate POSTs and distinguish zero cost from missing cost. |
 | 5b (deferred) | [Browser access and details](implementation/05b-details.md) | Authenticate before opening project progress or an attempt timeline. |
 | 5c | [Local artifact retention](implementation/05c-retention.md) | Inspect an approved answer, change and check evidence after restart. Enforce expiry. |
 | 5d | [Verification and comparisons](implementation/05d-verification.md) | Prevent incomplete handoffs. Bind AUTH-4 to explicitly verified AUTH-1 and AUTH-3 results. |
 | 5e | [Offline GEPA evidence](implementation/05-evidence.md) | Reconstruct an approved, scored training example without an external service. |
 | 6 | [Acceptance and release gates](mvp-verification.md#release-gates) | Recheck all scenarios, publish measurements and list open gates. No automatic release. |
 
-**Deferred:** [Reliable submission](implementation/05a1-submission.md) is not a prerequisite for telemetry or retained results. If a submission response is lost, reuse the identical request and request ID. A timeout does not mean rejection.
+The [telemetry correction](implementation/05a2-telemetry.md) is independent of browser and retention work. Submission recovery is deferred. A timeout does not mean rejection; reuse the identical request and request ID.
 
 See the [UI stack decision and page map](implementation/05a-dashboard.md#stack-decision) before changing any browser route.
 
