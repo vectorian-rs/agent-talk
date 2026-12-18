@@ -1,7 +1,7 @@
 defmodule AgentTalk.Web do
   @behaviour Plug
   import Plug.Conn
-  alias AgentTalk.{Checkout, Config, Plan, Prompts, Store}
+  alias AgentTalk.{Execution, Checkout, Config, Plan, Prompts, Store}
 
   @impl true
   def init(config), do: config
@@ -92,6 +92,43 @@ defmodule AgentTalk.Web do
     end
   end
 
+  defp dispatch(
+         "/tasks/preview",
+         %{"project_id" => id, "root_digest" => root, "task_id" => task} = req,
+         config
+       )
+       when map_size(req) == 3 do
+    with {:ok, project} <- Checkout.registered(config, id, root),
+         {:ok, job} <- Execution.resolve(config, id, project, Store.plan(id), task),
+         do: {:ok, job.preview}
+  end
+
+  defp dispatch(
+         "/tasks/run",
+         %{
+           "project_id" => id,
+           "root_digest" => root,
+           "task_id" => task,
+           "request_id" => key,
+           "prompt_pin" => prompt,
+           "task_pin" => pin
+         } = req,
+         config
+       )
+       when map_size(req) == 6 do
+    with true <- Plan.label?(key), {:ok, project} <- Checkout.registered(config, id, root) do
+      Store.submit(key, Config.pin(config, id, {:task, req}), fn status ->
+        with {:ok, %{preview: %{task_pin: ^pin, prompt_pin: ^prompt}} = job} <-
+               Execution.resolve(config, id, project, status.(id), task),
+             %{"pin" => ^pin, "id" => approval} <- project.approvals[task] do
+          {:ok, put_in(job, [:execution, :approval], approval)}
+        else
+          _ -> :error
+        end
+      end)
+    end
+  end
+
   defp dispatch("/compose", parts, %{catalog: catalog}) when is_list(parts),
     do: Prompts.compose(catalog, parts)
 
@@ -102,8 +139,9 @@ defmodule AgentTalk.Web do
        ) do
     with true <- Enum.all?([key | labels], &Plan.label?/1),
          %{profiles: profiles, directory: dir} <- config.projects[project],
-         %{} = command <- profiles[profile] do
-      Store.submit(key, Config.pin(config, project, {:start, req}), fn ->
+         %{} = command <- profiles[profile],
+         false <- Map.has_key?(command, "task") do
+      Store.submit(key, Config.pin(config, project, {:start, req}), fn _ ->
         with {:ok, pack, input} <- package(config.catalog, req) do
           {:ok,
            %{
@@ -116,6 +154,16 @@ defmodule AgentTalk.Web do
         end
       end)
     end
+  end
+
+  defp dispatch(
+         "/assess",
+         %{"id" => id, "outcome" => outcome, "output" => output, "evidence" => ref} = req,
+         _
+       )
+       when map_size(req) == 4 and is_binary(id) and outcome in ~w(verified failed) do
+    valid = Enum.all?([output, ref], &(is_binary(&1) and Regex.match?(~r/\A[a-f0-9]{64}\z/, &1)))
+    if valid and Store.assess(id, outcome, [output, ref]), do: {:ok, %{}}, else: :error
   end
 
   defp dispatch("/assess", %{"id" => id, "outcome" => outcome} = req, _)

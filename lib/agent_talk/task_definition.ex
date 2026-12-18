@@ -66,7 +66,7 @@ defmodule AgentTalk.TaskDefinition do
     end
   end
 
-  defp render(task) do
+  def render(task) do
     desc = task["task_description"]
 
     sections =

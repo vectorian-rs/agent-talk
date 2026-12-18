@@ -11,7 +11,10 @@ defmodule AgentTalk.Store do
   def activate(project, review), do: GenServer.call(__MODULE__, {:activate, project, review})
   def running(id), do: GenServer.cast(__MODULE__, {:running, id})
   def details(id), do: GenServer.call(__MODULE__, {:details, id})
-  def assess(id, outcome), do: GenServer.call(__MODULE__, {:assess, id, outcome})
+
+  def assess(id, outcome, refs \\ nil),
+    do: GenServer.call(__MODULE__, {:assess, id, outcome, refs})
+
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
 
   @impl true
@@ -30,6 +33,8 @@ defmodule AgentTalk.Store do
       );
       CREATE TABLE IF NOT EXISTS plans (revision TEXT PRIMARY KEY,project TEXT,definition TEXT);
       CREATE TABLE IF NOT EXISTS planned (id TEXT PRIMARY KEY,revision TEXT);
+      CREATE TABLE IF NOT EXISTS evidence (id TEXT PRIMARY KEY,output TEXT,reference TEXT);
+      CREATE TABLE IF NOT EXISTS executions (id TEXT PRIMARY KEY,metadata TEXT);
       CREATE TEMP VIEW history AS
         SELECT attempts.rowid AS seq, attempts.*,
                coalesce(state,case when exit_code is null then 'interrupted' else 'finished' end) AS state
@@ -59,7 +64,7 @@ defmodule AgentTalk.Store do
         {:reply, {:accepted, id}, s}
 
       [] when is_nil(s.active) ->
-        case resolve.() do
+        case resolve.(fn project -> status(db, project) end) do
           {:ok, job} -> admit(s, key, fingerprint, job)
           _ -> {:reply, :error, s}
         end
@@ -73,15 +78,18 @@ defmodule AgentTalk.Store do
     rows =
       query(
         db,
-        "SELECT manifest,metrics,exit_code,elapsed_ms,outcome,state FROM details JOIN history USING(id) WHERE id=?",
+        "SELECT manifest,metrics,exit_code,elapsed_ms,outcome,state,metadata,output,reference FROM details JOIN history USING(id) LEFT JOIN executions USING(id) LEFT JOIN evidence USING(id) WHERE id=?",
         [id]
       )
 
     details =
       case rows do
-        [[manifest, metrics, code, elapsed_ms, outcome, state]] ->
+        [[manifest, metrics, code, elapsed_ms, outcome, state, metadata, output, reference]] ->
           %{
             state: state,
+            execution: metadata && JSON.decode!(metadata),
+            output_digest: output,
+            evidence: reference,
             output: "not_retained",
             manifest: JSON.decode!(manifest),
             model_input: "unknown",
@@ -98,13 +106,19 @@ defmodule AgentTalk.Store do
     {:reply, details, s}
   end
 
-  def handle_call({:assess, id, outcome}, _from, %{db: db} = s) do
+  def handle_call({:assess, id, outcome, refs}, _from, %{db: db} = s) do
     sql =
       "UPDATE attempts SET outcome=? WHERE id=? AND outcome IS NULL AND id IN (SELECT id FROM history WHERE state='finished')"
 
-    [] = query(db, sql, [outcome, id])
-    {:ok, count} = DB.changes(db)
-    {:reply, count == 1, s}
+    changed =
+      transaction(db, fn ->
+        [] = query(db, sql, [outcome, id])
+        {:ok, count} = DB.changes(db)
+        if count == 1 and refs, do: query(db, "INSERT INTO evidence VALUES (?,?,?)", [id | refs])
+        count == 1
+      end)
+
+    {:reply, changed, s}
   end
 
   def handle_call(:snapshot, _from, %{db: db} = s) do
@@ -146,12 +160,18 @@ defmodule AgentTalk.Store do
   defp status(db, project) do
     with {revision, plan} <- latest(db, project) do
       sql =
-        "SELECT task,id,state,outcome FROM planned JOIN history USING(id) WHERE revision=? ORDER BY seq"
+        "SELECT task,id,state,outcome,output,reference FROM planned JOIN history USING(id) LEFT JOIN evidence USING(id) WHERE revision=? ORDER BY seq"
 
       attempts =
         query(db, sql, [revision])
-        |> Enum.group_by(&hd/1, fn [_, id, state, outcome] ->
-          %{"id" => id, "state" => state, "outcome" => outcome}
+        |> Enum.group_by(&hd/1, fn [_, id, state, outcome, output, reference] ->
+          %{
+            "id" => id,
+            "state" => state,
+            "outcome" => outcome,
+            "output" => output,
+            "evidence" => reference
+          }
         end)
 
       tasks =
@@ -179,6 +199,12 @@ defmodule AgentTalk.Store do
       )
 
       query(db, "INSERT INTO details VALUES (?,?,NULL)", [id, JSON.encode!(manifest)])
+
+      if job[:revision] do
+        query(db, "INSERT INTO planned VALUES (?,?)", [id, job.revision])
+        query(db, "INSERT INTO executions VALUES (?,?)", [id, JSON.encode!(job.execution)])
+      end
+
       query(db, "INSERT INTO requests VALUES (?,?,?,'accepted')", [id, key, fingerprint])
     end)
 
@@ -219,8 +245,9 @@ defmodule AgentTalk.Store do
 
   defp transaction(db, fun) do
     :ok = DB.execute(db, "BEGIN IMMEDIATE")
-    fun.()
+    value = fun.()
     :ok = DB.execute(db, "COMMIT")
+    value
   end
 
   defp query(db, sql, args) do

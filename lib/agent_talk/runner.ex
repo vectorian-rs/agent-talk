@@ -1,6 +1,14 @@
 defmodule AgentTalk.Runner do
   @moduledoc "One server-owned command. The registered executable receives literal arguments."
-  def run(id, job) do
+  def run(id, %{tree: _} = job) do
+    AgentTalk.Checkout.snapshot(job, &execute(id, &1))
+  rescue
+    _ -> {"launch_failed", nil}
+  end
+
+  def run(id, job), do: execute(id, job)
+
+  defp execute(id, job) do
     Process.flag(:trap_exit, true)
     profile = job.command
     env = for key <- profile["env"], value = System.get_env(key), do: {key, value}

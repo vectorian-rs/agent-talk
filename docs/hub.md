@@ -12,8 +12,10 @@ agent-talk track PROJECT PROFILE TASK --request-id ID
 agent-talk run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] --pin DIGEST --request-id ID < task.md
 agent-talk activate
 agent-talk status
+agent-talk preview TASK
+agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
 agent-talk show ATTEMPT
-agent-talk assess ATTEMPT verified|failed
+agent-talk assess ATTEMPT verified|failed [--output DIGEST --evidence DIGEST]
 ~~~
 
 - `compose` previews [instructions](prompts.md#profiles) as JSON or readable text. It creates no attempt.
@@ -21,7 +23,7 @@ agent-talk assess ATTEMPT verified|failed
 - Both print the attempt ID on acceptance (HTTP 202). You can close the terminal. A zero CLI exit means acceptance, not completion. The server rejects command, directory and environment overrides.
 - `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. `assess` records one decision after completion. Success prints nothing.
 
-PROJECT selects a registration. PROFILE selects its command. TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints; check history before retrying.
+PROJECT selects a registration. PROFILE selects its command. For `run` and `track`, TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints; check history before retrying.
 
 ## Start the hub
 
@@ -87,6 +89,38 @@ From that checkout or a subdirectory:
 `activate` checks only the listed files in the given order, not working copies. Each definition and the specification must be a regular file of at most 64 KiB. List 1–100 tasks. Activation returns the active revision and task order. Repeating the same activation keeps progress. Replacing the plan starts a new revision without deleting history. A rejected activation leaves the current plan intact.
 
 `status` reads the active plan, dependencies and attempts from SQLite through the API. Before activation it returns `{"plan":null}`. Neither command starts work. Do not write progress files in the repository.
+
+## Run one planned task
+
+A planned profile is a registered command with an extra `task` field. For example, the following field declares which requests the command can serve. The owner must configure the executable and arguments to enforce exactly these capabilities. This is not a sandbox. Never give the command access to approvals, credentials or deployment. Do not register an equivalent unrestricted command.
+
+~~~json
+"task": {"harness":"pi","version":"reviewed-1","model":"coding","tools":["read","edit","write","bash"],"target":"app"}
+~~~
+
+Use a trusted fresh-session wrapper with automatic instruction discovery disabled. Exactly one profile must match. Only `run-task` can use it. Restart after private configuration changes.
+
+~~~sh
+"$AT" preview AUTH-1
+~~~
+
+Inspect the private JSON: target, permissions, resolved references, exact input, prompt manifest and pins. The prompt pin identifies public instructions. The task pin also covers the reviewed commit, settings, dependencies, execution profile and input. The server includes the specification and applicable `AGENTS.md` files (root, then directories containing context paths) before the final task. It rejects missing context, symlinks, submodules, trees over 64 MiB or input over 64 KiB.
+
+If the owner approves **this execution**, add a project field `"approvals":{"AUTH-1":{"id":"review-1","pin":"TASK_PIN"}}` with the reviewed task pin. This authorizes explicit submissions for that pin until removed. It does not authorize release. Restart, then submit with the two values from preview:
+
+~~~sh
+"$AT" run-task AUTH-1 --prompt-pin PROMPT_PIN --task-pin TASK_PIN --request-id account-1
+~~~
+
+The result is an attempt ID. The worker runs in a temporary copy of the pinned tree without Git history or task definitions. It deletes the copy on normal cleanup. Changes do **not** go back to your checkout. Use a command with an independently reviewable external result. The hub does not retain files or answers.
+
+After independent checks, `assess ATTEMPT verified --output DIGEST --evidence DIGEST` records two lowercase SHA-256 references to the external result and evidence. The owner verifies the actual content. To use this result in AUTH-4, explicitly select both verified attempts in the project registration:
+
+~~~json
+"bindings":{"AUTH-4":{"AUTH-1":"ATTEMPT_ID_1","AUTH-3":"ATTEMPT_ID_3"}}
+~~~
+
+Use 32-character attempt IDs from the active revision. Preview AUTH-4 and review its own pins. Nothing chooses a retry, transfers artifacts or starts another task.
 
 ## Try a task preview without a model
 

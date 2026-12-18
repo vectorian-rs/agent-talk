@@ -105,7 +105,7 @@ mix plan.preview examples/project.json examples/plan.json B1
 
 ## RunTask contract
 
-[Activate a plan and read status](hub.md#activate-a-reviewed-plan) from the worktree. The CLI infers the project from [`agent-talk.toml`](mvp-spec.md#project-discovery). The server stores one active plan per project and its progress in SQLite. Task execution below remains planned.
+[Activate a plan and read status](hub.md#activate-a-reviewed-plan) from the worktree. The CLI infers the project from [`agent-talk.toml`](mvp-spec.md#project-discovery). The server stores one active plan per project and its progress in SQLite. [Run one planned task](hub.md#run-one-planned-task) after owner approval.
 
 Keep two human checks:
 

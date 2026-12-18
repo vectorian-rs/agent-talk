@@ -93,6 +93,151 @@ defmodule AgentTalk.ProjectTest do
     JSON.decode!(result)
   end
 
+  defp policy(ctx) do
+    script = "test ! -e .agent-talk/tasks/B2.json || exit 8; /bin/cat >> \"$1\""
+
+    task = %{
+      "harness" => "test",
+      "version" => "1",
+      "model" => "local",
+      "tools" => [],
+      "target" => "api"
+    }
+
+    profile = %{
+      "executable" => "/bin/sh",
+      "args" => ["-c", script, "fixture", Path.join(ctx.tmp_dir, "received")],
+      "timeout_ms" => 5000,
+      "task" => task
+    }
+
+    review(%{ctx | raw: put_in(ctx.raw, ["projects", "p1", "profiles", "planned"], profile)})
+  end
+
+  defp approve(ctx, preview) do
+    approval = %{"id" => "review-1", "pin" => preview["task_pin"]}
+
+    raw =
+      put_in(ctx.raw, ["projects", "p1", Access.key("approvals", %{}), preview["id"]], approval)
+
+    review(%{ctx | raw: raw})
+  end
+
+  defp run_args(p, key),
+    do: [
+      "run-task",
+      p["id"],
+      "--prompt-pin",
+      p["prompt_pin"],
+      "--task-pin",
+      p["task_pin"],
+      "--request-id",
+      key
+    ]
+
+  test "one approved snapshot, explicit verified handoff, no implicit retry or progress transfer",
+       ctx do
+    ctx = policy(ctx)
+    json(ctx, ["activate"])
+    p = json(ctx, ~w(preview B1))
+    assert p["profile"] == "planned"
+    assert p["input"] =~ "# Task B1 (api)"
+    refute p["input"] =~ "B2"
+    assert {_, 1} = cli(ctx, run_args(p, "req"))
+    assert {_, 1} = cli(ctx, ~w(track p1 planned B1 --request-id bypass))
+    assert {_, 1} = cli(ctx, ~w(preview B2))
+    ctx = approve(ctx, p)
+
+    for key <- ~w(prompt_pin task_pin) do
+      assert {_, 1} = cli(ctx, run_args(Map.put(p, key, String.duplicate("0", 64)), "req"))
+    end
+
+    assert {[], []} = Store.snapshot()
+    sub = %{ctx | root: Path.join(ctx.root, ".agent-talk")}
+    {out, 0} = cli(sub, run_args(p, "req"))
+    assert {^out, 0} = cli(ctx, run_args(p, "req"))
+    id = String.trim(out)
+    assert %{"exit" => 0, "execution" => %{"approval" => "review-1"}} = json(ctx, ["show", id])
+    path = Path.join(ctx.tmp_dir, "received")
+    assert File.read!(path) == p["input"]
+    assert {_, 1} = cli(ctx, ~w(preview B2))
+    evidence = Prompts.hash("checks")
+    output = Prompts.hash("revision")
+
+    assert {"", 0} =
+             cli(ctx, ["assess", id, "verified", "--output", output, "--evidence", evidence])
+
+    stop_supervised!(Store)
+    start_supervised!({Store, ctx.db})
+
+    assert [%{"id" => ^id, "outcome" => "verified"}] =
+             hd(json(ctx, ["status"])["plan"]["tasks"])["attempts"]
+
+    assert {_, 1} = cli(ctx, ~w(preview B2))
+    raw = put_in(ctx.raw, ["projects", "p1", "bindings"], %{"B2" => %{"B1" => id}})
+    ctx = review(%{ctx | raw: raw})
+    b = json(ctx, ~w(preview B2))
+    assert b["prompt_pin"] == p["prompt_pin"]
+    assert b["input"] =~ evidence
+    assert b["input"] =~ output
+    refute b["input"] =~ "# Task B1"
+    ctx = approve(ctx, b)
+    {second, 0} = cli(ctx, run_args(b, "second"))
+    assert json(ctx, ["show", String.trim(second)])["exit"] == 0
+    assert File.read!(path) == p["input"] <> b["input"]
+    ctx = review(ctx, ["B1"])
+    plan = json(ctx, ["activate"])
+    assert hd(plan["plan"]["tasks"])["attempts"] == []
+    assert {_, 1} = cli(ctx, run_args(p, "stale"))
+    assert {^out, 0} = cli(ctx, run_args(p, "req"))
+  end
+
+  test "pinned context and instructions, changed permissions, source and target", ctx do
+    ctx = policy(ctx)
+    json(ctx, ["activate"])
+    before = json(ctx, ~w(preview B1))
+    ctx = approve(ctx, before)
+
+    changed =
+      put_in(ctx.raw, ["projects", "p1", "profiles", "planned", "task", "tools"], ["bash"])
+
+    assert {_, 1} = cli(review(%{ctx | raw: changed}), ~w(preview B1))
+    path = Path.join(ctx.root, ".agent-talk/tasks/B1.json")
+
+    task =
+      File.read!(path) |> JSON.decode!() |> put_in(["task_description", "context"], ["lib/start"])
+
+    File.write!(path, JSON.encode!(%{task | "target" => "web"}))
+
+    new =
+      ctx.raw
+      |> put_in(["projects", "p1", "targets", "web"], [])
+      |> put_in(["projects", "p1", "profiles", "planned", "task", "target"], "web")
+
+    ctx = review(%{ctx | commit: commit(ctx.root), raw: new})
+    assert {_, 1} = cli(ctx, ["activate"])
+    File.mkdir!(Path.join(ctx.root, "lib"))
+
+    for {name, text} <- [
+          {"AGENTS.md", "root"},
+          {"lib/AGENTS.md", "nested"},
+          {"lib/start", "check"}
+        ],
+        do: File.write!(Path.join(ctx.root, name), text)
+
+    ctx = review(%{ctx | commit: commit(ctx.root)})
+    assert {_, 1} = cli(ctx, run_args(before, "old"))
+    json(ctx, ["activate"])
+    after_change = json(ctx, ~w(preview B1))
+    assert after_change["prompt_pin"] == before["prompt_pin"]
+    refute after_change["task_pin"] == before["task_pin"]
+    assert after_change["input"] =~ "root\n\n# lib/AGENTS.md\n\nnested\n\n# Task B1 (web)"
+    File.write!(Path.join(ctx.root, "AGENTS.md"), "unreviewed")
+    assert json(ctx, ~w(preview B1)) == after_change
+    assert {_, 1} = cli(ctx, run_args(after_change, "no-approval"))
+    assert {[], []} = Store.snapshot()
+  end
+
   test "status discovers the worktree and recovers the explicit order after restart", ctx do
     assert %{"plan" => nil} = json(ctx, ["status"])
     assert {_, 1} = cli(ctx, ["activate"])
