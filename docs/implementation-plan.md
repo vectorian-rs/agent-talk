@@ -18,6 +18,8 @@ Build the read-only dashboard before retaining private evidence. Use one fresh s
 | 5e | [Offline GEPA evidence](implementation/05-evidence.md) | Reconstruct an approved, scored training example without an external service. |
 | 6 | [Acceptance and release gates](mvp-verification.md#release-gates) | Recheck all scenarios, publish measurements and list open gates. No automatic release. |
 
+The [telemetry correction](implementation/05a2-telemetry.md) is independent of browser and retention work. Submission recovery is deferred. A timeout does not mean rejection; reuse the identical request and request ID.
+
 See the [UI stack decision and page map](implementation/05a-dashboard.md#stack-decision) before changing any browser route.
 
 ## Start a session

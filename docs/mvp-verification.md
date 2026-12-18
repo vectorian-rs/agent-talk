@@ -30,7 +30,9 @@ mix hex.audit
 
 ### Local trace checks
 
-The [hub tests](../test/hub_test.exs) capture OTLP/HTTP JSON on loopback. They check trace and parent IDs, receipt times, status, usage, missing counts, reported cost, tool errors, a later decision and private markers. Two slow responses occupy both export slots. The next attempt still finishes. Stopping the collector or export supervisor does not change the stored exit, assessment, lookup or launch count.
+The [hub tests](../test/hub_test.exs) capture OTLP/HTTP JSON on loopback. They check trace and parent IDs, receipt times, status, usage, missing counts, reported cost, tool errors, a later decision and private markers. Two test workers hold both export slots until released. The next attempt still finishes without queuing a trace. A later assessment exports normally.
+
+On OTP 28.4.1, losing the second reply previously caused three POSTs for two exports. With connection reuse disabled, four exports produced four POSTs: success, lost reply after reading the body, redirect and 503 with Retry-After. The agent span reports 0, 2 and 0.125 as doubles. Missing cost omits currency too. Token counts remain signed 64-bit integers; an overflowing input total is absent. Stopping the collector or export supervisor does not change the stored exit, assessment, lookup or launch count.
 
 A separate loopback check decoded the five synthetic spans with OpenTelemetry Collector's Go `ptraceotlp` v1.30.0. A temporary hub with the example registrations also sent two local requests for one CLI submission and assessment. No vendor received data. Delivery after a crash, sustained collector load and external forwarding are not verified.
 
