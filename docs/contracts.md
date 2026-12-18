@@ -2,7 +2,7 @@
 
 A planner defines the work. You select one task and start a fresh session. A reviewer checks the evidence. See the [auth workflow](../WORKFLOW.md).
 
-[Preview v1 tasks locally](tasks.md#preview-one-task-now). The files below are examples, not an active plan. The [planned server operations](mvp-spec.md#planned-task-api) are not available yet.
+[Preview v1 tasks locally](tasks.md#preview-one-task-now). The files below are examples, not an active plan. [Activate a reviewed plan](hub.md#activate-a-reviewed-plan) separately.
 
 ## 1. Specification
 

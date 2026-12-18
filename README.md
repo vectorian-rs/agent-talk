@@ -109,11 +109,12 @@ Success means delivering the same required behavior **in less time and at lower 
 The current Elixir application lets you:
 
 - Define tasks, preview instructions and reuse prompts across projects.
+- Activate a reviewed plan and retrieve its task order after a restart.
 - Submit a registered command to the local server with a reviewed prompt and record an independent assessment.
 - Look up the prompt version, duration, command status and assessment later.
 - Close the client while a command runs and inspect the result from a new terminal.
 
-Keep the plan and review notes with the project. The hub (local server) does not store command output. Pi instrumentation, execution from a saved plan, plan recovery and GEPA optimization are not available yet.
+Keep the plan and review notes with the project. The hub (local server) does not store command output. Pi instrumentation, execution from a saved plan and GEPA optimization are not available yet.
 
 **[Follow the complete email sign-in example](WORKFLOW.md)** to see the specification, all seven tasks and the checks for a development release.
 

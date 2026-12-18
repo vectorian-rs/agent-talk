@@ -80,15 +80,29 @@ defmodule AgentTalk.Config do
              canonical_dir?(directory, :project),
            do: raise(ArgumentError, "Expected an existing canonical project directory")
 
-    guidance = Map.drop(project, ~w(directory profiles))
+    guidance = Map.drop(project, ~w(directory profiles plan))
     Plan.validate_project!(catalog, guidance)
 
     %{
       directory: directory,
       guidance: guidance,
+      plan: review!(project["plan"]),
       profiles: entries!(project["profiles"], &profile!/1)
     }
   end
+
+  defp review!(nil), do: nil
+
+  defp review!(%{"commit" => commit, "tasks" => ids, "spec" => spec} = plan)
+       when map_size(plan) == 3 and is_binary(commit) and is_list(ids) do
+    unless Regex.match?(~r/\A[a-f0-9]{40}(?:[a-f0-9]{24})?\z/, commit) and Plan.label?(spec) and
+             length(ids) in 1..100 and Enum.all?(ids, &Plan.label?/1),
+           do: raise(ArgumentError, "Invalid review")
+
+    plan
+  end
+
+  defp review!(_), do: raise(ArgumentError, "Invalid review")
 
   def canonical_dir?(path, scope) do
     match?({:ok, %{type: :directory}}, File.lstat(path)) and

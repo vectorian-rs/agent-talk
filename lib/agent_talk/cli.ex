@@ -27,6 +27,9 @@ defmodule AgentTalk.CLI do
     end
   end
 
+  defp dispatch([action]) when action in ~w(activate status),
+    do: print(post("tasks/" <> action, project!()))
+
   defp dispatch(["show", id]) do
     unless attempt_id?(id), do: usage()
     print(request(hub!(), "attempts/" <> id, :get, 200))
@@ -73,6 +76,13 @@ defmodule AgentTalk.CLI do
   end
 
   defp dispatch(_), do: usage()
+
+  defp project! do
+    case AgentTalk.Checkout.discover() do
+      {:ok, project} -> project
+      _ -> throw({:stop, 1, "Expected agent-talk.toml at the Git worktree root"})
+    end
+  end
 
   defp submit(path, payload) do
     response = request(hub!(), path, {:post, payload}, 202)
@@ -140,6 +150,8 @@ defmodule AgentTalk.CLI do
       {:stop, 64,
        """
        agent-talk track PROJECT PROFILE TASK --request-id ID
+       agent-talk activate
+       agent-talk status
        agent-talk show ATTEMPT
        agent-talk assess ATTEMPT verified|failed
        agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]

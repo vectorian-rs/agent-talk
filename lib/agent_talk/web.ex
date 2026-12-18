@@ -1,7 +1,7 @@
 defmodule AgentTalk.Web do
   @behaviour Plug
   import Plug.Conn
-  alias AgentTalk.{Config, Plan, Prompts, Store}
+  alias AgentTalk.{Checkout, Config, Plan, Prompts, Store}
 
   @impl true
   def init(config), do: config
@@ -75,6 +75,20 @@ defmodule AgentTalk.Web do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> token] -> :crypto.hash_equals(:crypto.hash(:sha256, token), hash)
       _ -> false
+    end
+  end
+
+  defp dispatch("/tasks/" <> action, %{"project_id" => id, "root_digest" => digest} = req, config)
+       when map_size(req) == 2 and action in ~w(status activate) do
+    with {:ok, project} <- Checkout.registered(config, id, digest) do
+      case action do
+        "status" ->
+          {:ok, %{plan: Store.plan(id)}}
+
+        "activate" ->
+          with {:ok, review} <- Checkout.review(id, project, config.catalog),
+               do: Store.activate(id, review)
+      end
     end
   end
 
