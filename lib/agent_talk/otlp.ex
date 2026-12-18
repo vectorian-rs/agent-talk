@@ -19,7 +19,9 @@ defmodule AgentTalk.OTLP do
     body = JSON.encode!(%{resourceSpans: [%{resource: resource, scopeSpans: [scope]}]})
     url = ~c"http://127.0.0.1:#{port}/v1/traces"
     opts = [timeout: 1000, connect_timeout: 250, autoredirect: false, autoretry: 0]
-    :httpc.request(:post, {url, [], ~c"application/json", body}, opts, [])
+    # httpc can replay a POST on a reused connection even with autoretry disabled.
+    headers = [{~c"connection", ~c"close"}]
+    :httpc.request(:post, {url, headers, ~c"application/json", body}, opts, [])
   end
 
   # The SQLite attempt ID is already a random 128-bit trace ID. Its first half
