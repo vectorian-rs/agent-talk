@@ -32,10 +32,25 @@ defmodule AgentTalk.View do
     layout("Attempts", runs(project, state, page, rows, more, @states))
   end
 
+  def sign_in(message \\ nil), do: layout("Review", login(message))
+  def reviews(rows, page, more, csrf), do: layout("Review", review_list(rows, page, more, csrf))
+  def result(details, csrf), do: layout("Review", review_result(details, csrf))
+
+  def review_error(message),
+    do:
+      layout(
+        "Review",
+        ~s(<h1>Review</h1><p>#{h(message)}</p><a href="/review">Back to review</a>)
+      )
+
   defp page_url(project, state, page) do
     params = URI.encode_query(project: project, state: state, page: page)
     h("/runs?" <> params)
   end
+
+  defp file_type(nil), do: "Deleted"
+  defp file_type(%{"executable" => true}), do: "Executable"
+  defp file_type(_), do: "File"
 
   defp h(nil), do: "—"
   defp h(value), do: Plug.HTML.html_escape(to_string(value))
@@ -50,6 +65,9 @@ defmodule AgentTalk.View do
         layout: [:title, :body],
         summary: [:active, :stats, :rows, :groups],
         runs: [:project, :state, :page, :rows, :more, :states],
+        login: [:message],
+        review_list: [:rows, :page, :more, :csrf],
+        review_result: [:d, :csrf],
         attempts: [:rows]
       ] do
     EEx.function_from_file(:defp, name, Path.join(__DIR__, "view/#{name}.html.eex"), args,

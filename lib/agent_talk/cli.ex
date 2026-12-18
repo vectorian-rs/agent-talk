@@ -27,6 +27,11 @@ defmodule AgentTalk.CLI do
     end
   end
 
+  defp dispatch(["review"]) do
+    IO.puts(post("review-code", %{})["code"])
+    0
+  end
+
   defp dispatch([action]) when action in ~w(activate status),
     do: print(post("tasks/" <> action, project!()))
 
@@ -201,6 +206,7 @@ defmodule AgentTalk.CLI do
        agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
        agent-talk cancel ATTEMPT
        agent-talk show ATTEMPT
+       agent-talk review
        agent-talk evidence ATTEMPT < checks.txt
        agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
        agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]

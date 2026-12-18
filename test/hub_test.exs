@@ -60,7 +60,7 @@ defmodule AgentTalk.HubTest do
     auth = [{~c"authorization", ~c"Bearer #{ctx.token}"}]
 
     for route <-
-          ~w(compose start finish show evidence assess cancel tasks/status tasks/preview tasks/run tasks/activate) do
+          ~w(compose start finish show review-code evidence assess cancel tasks/status tasks/preview tasks/run tasks/activate) do
       for headers <- [[], [{~c"authorization", ~c"Bearer wrong"}]] do
         assert post(ctx, route, headers, "{") == 401
       end

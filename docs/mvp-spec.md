@@ -56,6 +56,7 @@ Reject executable paths, arguments, environment overrides, working directories a
 | `status` | `POST /tasks/status` | Inferred project and checkout → active plan revision and ordered task progress. Read only. |
 | `preview` | `POST /tasks/preview` | Inferred project and checkout, task ID → one resolved task and review pins. Create no attempt. |
 | `run-task` | `POST /tasks/run` | Same selection, reviewed pins and request ID → attempt ID. Never dispatch other tasks. |
+| `review` | `POST /review-code` | Empty JSON object → one short-lived sign-in code. Revoke any previous code or reviewer session. |
 | `show` | `GET /attempts/{id}` | Attempt ID → state, execution details, assessment and available output or its absence reason. |
 | `cancel` | `POST /cancel` | Attempt ID → cancellation status. Stop only that attempt's process group. |
 | `assess` | `POST /assess` | Finished attempt ID, decision, evidence reference and optional evaluation record → one immutable assessment. |

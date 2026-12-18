@@ -16,6 +16,7 @@ agent-talk preview TASK
 agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
 agent-talk cancel ATTEMPT
 agent-talk show ATTEMPT
+agent-talk review
 agent-talk evidence ATTEMPT < checks.txt
 agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
 ~~~
@@ -24,6 +25,7 @@ agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
 - `track` submits a registered check with empty stdin. `run` adds the reviewed prompt and a Task heading to plain UTF-8 text (1–65,536 bytes, not blank). The hub adds a final newline if needed. Do not send a complete task preview.
 - Both print the attempt ID on acceptance (HTTP 202). You can close the terminal. A zero CLI exit means acceptance, not completion. The server rejects command, directory and environment overrides.
 - `cancel` requests a stop for one active attempt ID. Success prints nothing. Use `show` to check the result. If the command finishes first, its result stands. A deadline stops the same process group.
+- `review` requests a one-time [browser review](#review-in-the-browser) code through authenticated `POST /review-code`.
 - `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. It also returns [approved private results](#retain-private-results). `evidence` saves independent checks before assessment. `assess` records one decision after completion. Success prints nothing.
 
 PROJECT selects a registration. PROFILE selects its command. For `run` and `track`, TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints and task approval pins. Check history before retrying. Preview planned tasks again and have the owner review the new pins.

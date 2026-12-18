@@ -19,7 +19,13 @@ defmodule AgentTalk.Web do
       )
 
     cond do
-      conn.host != "127.0.0.1" or not allowed_origin?(conn) ->
+      conn.host != "127.0.0.1" ->
+        send_resp(conn, 403, "Forbidden")
+
+      conn.request_path == "/review" or String.starts_with?(conn.request_path, "/review/") ->
+        AgentTalk.Review.call(conn)
+
+      not allowed_origin?(conn) ->
         send_resp(conn, 403, "Forbidden")
 
       conn.method == "GET" and conn.request_path in ["/assets/dashboard.css" | @fonts] ->
@@ -120,6 +126,9 @@ defmodule AgentTalk.Web do
       _ -> false
     end
   end
+
+  defp dispatch("/review-code", req, _) when is_map(req) and map_size(req) == 0,
+    do: {:ok, %{code: Store.review_code()}}
 
   defp dispatch("/tasks/" <> action, %{"project_id" => id, "root_digest" => digest} = req, config)
        when map_size(req) == 2 and action in ~w(status activate) do

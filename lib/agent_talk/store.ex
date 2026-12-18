@@ -20,6 +20,11 @@ defmodule AgentTalk.Store do
   def available?(bindings), do: GenServer.call(__MODULE__, {:available, bindings})
   def evidence(id, bytes), do: GenServer.call(__MODULE__, {:evidence, id, bytes})
 
+  def review_code, do: GenServer.call(__MODULE__, :review_code)
+
+  def review(key, action) when is_binary(key),
+    do: GenServer.call(__MODULE__, {:review, :crypto.hash(:sha256, key), action})
+
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
 
   def runs(project, state, page),
@@ -60,7 +65,15 @@ defmodule AgentTalk.Store do
       UPDATE requests SET state='interrupted' WHERE state IN ('accepted','running');
       """)
 
-    state = %{db: db, active: nil, config: config, otlp_port: config.otlp_port, purge_cursor: 0}
+    state = %{
+      db: db,
+      active: nil,
+      config: config,
+      otlp_port: config.otlp_port,
+      purge_cursor: 0,
+      review: nil
+    }
+
     {:ok, purge(state)}
   end
 
@@ -104,6 +117,54 @@ defmodule AgentTalk.Store do
 
   def handle_call({:cancel, _}, _, s), do: {:reply, false, s}
 
+  # Serialize code exchange, revocation and review operations with the records they protect.
+  def handle_call(:review_code, _, s) do
+    code = new_id()
+    {:reply, code, %{s | review: access(:code, code, 120)}}
+  end
+
+  def handle_call({:review, digest, op}, from, s) do
+    kind = if op == :login, do: :code, else: :session
+
+    with %{kind: ^kind, digest: expected, expires: expires} <- s.review,
+         true <-
+           expires > System.monotonic_time(:second) and :crypto.hash_equals(expected, digest) do
+      case op do
+        :login ->
+          key = new_id()
+          {:reply, {:ok, key}, %{s | review: access(:session, key, 900)}}
+
+        :logout ->
+          {:reply, :ok, %{s | review: nil}}
+
+        {:list, page} ->
+          rows =
+            query(
+              s.db,
+              "SELECT id,project,task,agent,state,outcome,datetime(started_ms/1000,'unixepoch') FROM history ORDER BY seq DESC LIMIT 101 OFFSET ?",
+              [(page - 1) * 100]
+            )
+
+          {:reply, Enum.split(rows, 100), s}
+
+        {:details, id} ->
+          {:reply, review_details(s, id), s}
+
+        {:evidence, _, _} ->
+          handle_call(op, from, s)
+
+        {:decide, id, outcome, kind} ->
+          refs =
+            if kind != "",
+              do: for(k <- [kind, "evidence"], do: get_in(artifacts(s, id, k), [k, :reference]))
+
+          handle_call({:assess, id, outcome, refs}, from, s)
+      end
+    else
+      _ -> {:reply, :unauthorized, s}
+    end
+  end
+
   def handle_call({:details, id}, _from, %{db: db} = s) do
     rows =
       query(
@@ -128,7 +189,7 @@ defmodule AgentTalk.Store do
             diagnostics
           ]
         ] ->
-          artifacts = artifacts(s, id)
+          artifacts = artifacts(s, id, :api)
 
           %{
             trace_id: id,
@@ -208,6 +269,41 @@ defmodule AgentTalk.Store do
     {:reply, {runs, rest != []}, s}
   end
 
+  # Project only reviewable fields. Do not fetch prompts, task bodies or stdin.
+  defp review_details(s, id) do
+    sql = """
+    SELECT project,task,agent,state,exit_code,elapsed_ms,outcome,json_extract(metadata,'$.commit'),summary
+    FROM history LEFT JOIN executions USING(id) LEFT JOIN diagnostics USING(id) WHERE id=?
+    """
+
+    case query(s.db, sql, [id]) do
+      [[project, task, profile, state, code, elapsed, outcome, commit, summary]] ->
+        %{
+          id: id,
+          project: project,
+          task: task,
+          profile: profile,
+          commit: commit,
+          state: state,
+          exit: code,
+          elapsed_ms: elapsed,
+          outcome: outcome,
+          artifacts: artifacts(s, id, :review),
+          diagnostics: summary && JSON.decode!(summary)
+        }
+
+      [] ->
+        nil
+    end
+  end
+
+  defp access(kind, key, lifetime),
+    do: %{
+      kind: kind,
+      digest: :crypto.hash(:sha256, key),
+      expires: System.monotonic_time(:second) + lifetime
+    }
+
   defp available?(s, bindings) do
     Enum.all?(bindings, &valid_refs?(s, &1.attempt, [&1.output, &1.evidence]))
   end
@@ -216,11 +312,15 @@ defmodule AgentTalk.Store do
     Results.valid_refs?(refs, fn kind -> artifacts(s, id, kind)[kind] end)
   end
 
-  defp artifacts(s, id, kind \\ nil) do
+  defp artifacts(s, id, scope) do
+    kind = if is_binary(scope), do: scope
+
     sql =
       "SELECT project,agent,kind,expires,pin,size FROM artifacts JOIN attempts USING(id) WHERE id=? AND (?2 IS NULL OR kind=?2)"
 
-    for [_, _, kind, expires, _, _] = row <- query(s.db, sql, [id, kind]), into: %{} do
+    for [_, _, kind, expires, _, _] = row <- query(s.db, sql, [id, kind]),
+        scope != :review or kind in ~w(output changes evidence),
+        into: %{} do
       {kind, Map.put(Results.fetch(s.config, id, row), :expires, expires)}
     end
   end
