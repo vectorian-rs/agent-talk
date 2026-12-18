@@ -12,7 +12,7 @@ defmodule AgentTalk.Runner.Fifo do
     pipes =
       for name <- streams do
         path = Path.join(dir, Atom.to_string(name))
-        {_, 0} = System.cmd("mkfifo", ["-m", "600", path], stderr_to_stdout: true)
+        :ok = AgentTalk.OS.mkfifo(path)
         # Keep both ends open across startup. After group exit, closing signals EOF.
         keeper = File.open!(path, [:raw, :binary, :read, :write])
         reader = Reader.start(name, fn -> stream(path) end, pi)

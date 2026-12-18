@@ -1,20 +1,34 @@
-defmodule Mix.Tasks.Compile.FifoReader do
+defmodule Mix.Tasks.Compile.Native do
   use Mix.Task.Compiler
 
   @impl true
   def run(args) do
-    source = "native/fifo_reader.rs"
-    target = Path.join(Mix.Project.app_path(), "native/fifo_reader")
+    dir = Path.join(Mix.Project.app_path(), "native")
+    sources = ~w(mix.exs native/Cargo.toml native/Cargo.lock native/lib.rs native/fifo_reader.rs)
+    ext = if :os.type() == {:unix, :darwin}, do: "dylib", else: "so"
 
-    if "--force" in args or Mix.Utils.stale?([source, "mix.exs"], [target]) do
-      File.mkdir_p!(Path.dirname(target))
+    artifacts = [
+      {"fifo_reader", Path.join(dir, "fifo_reader")},
+      {"libagent_talk_native." <> ext, Path.join(dir, "agent_talk_native.so")}
+    ]
 
-      case System.cmd("rustc", ["--edition=2021", "-O", source, "-o", target],
-             stderr_to_stdout: true
-           ) do
-        {_, 0} -> {:ok, []}
-        {message, _} -> Mix.raise(message)
+    targets = for {_, target} <- artifacts, do: target
+
+    if "--force" in args or Mix.Utils.stale?(sources, targets) do
+      build = Path.join(Mix.Project.build_path(), "native")
+      flags = ["build", "--release", "--locked", "--target-dir", build]
+      {output, status} = System.cmd("cargo", flags, cd: "native", stderr_to_stdout: true)
+      if status != 0, do: Mix.raise(output)
+
+      File.mkdir_p!(dir)
+
+      for {file, target} <- artifacts do
+        # Never overwrite a library mapped by a running hub.
+        File.cp!(Path.join([build, "release", file]), target <> ".new")
+        File.rename!(target <> ".new", target)
       end
+
+      {:ok, []}
     else
       {:noop, []}
     end
@@ -29,7 +43,7 @@ defmodule AgentTalk.MixProject do
       app: :agent_talk,
       version: "0.1.0",
       elixir: "~> 1.19",
-      compilers: [:fifo_reader | Mix.compilers()],
+      compilers: [:native | Mix.compilers()],
       deps: deps()
     ]
   end
