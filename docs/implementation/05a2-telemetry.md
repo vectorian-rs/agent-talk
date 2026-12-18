@@ -2,7 +2,7 @@
 
 An operator comparing two AUTH-1 attempts needs to distinguish a reported zero from an unknown cost. A lost collector reply must not cause the hub to report the same cost again.
 
-Follow the [session rules](../implementation-plan.md#session-rules) after [reliable submission](05a1-submission.md). Preserve the [telemetry allowlist](../mvp-spec.md#honeycomb-via-opentelemetry). SQLite remains authoritative. Optional traces can be missing. Do not promise exactly-once delivery by a collector.
+Follow the [session rules](../implementation-plan.md#session-rules) after the [dashboard](05a-dashboard.md). Preserve the [telemetry allowlist](../mvp-spec.md#honeycomb-via-opentelemetry). SQLite remains authoritative. Optional traces can be missing. Do not promise exactly-once delivery by a collector.
 
 ## Reproduce the two faults
 
