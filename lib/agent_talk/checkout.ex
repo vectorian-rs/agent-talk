@@ -141,15 +141,11 @@ defmodule AgentTalk.Checkout do
         if mode == "100755", do: File.chmod!(target, 0o700)
       end
 
-      run.(%{job | directory: root_path(path)})
+      directory = AgentTalk.OS.realpath(path) || raise "Cannot resolve snapshot directory"
+      run.(%{job | directory: directory})
     after
       File.rm_rf(path)
     end
-  end
-
-  defp root_path(path) do
-    {abs, 0} = System.cmd("/bin/pwd", ["-P"], cd: path)
-    String.replace_suffix(abs, "\n", "")
   end
 
   defp git!(dir, args) do

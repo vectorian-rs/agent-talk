@@ -46,6 +46,8 @@ sh examples/register-projects.sh
 - For a different location, set `AGENT_TALK_CONFIG` to the same absolute **path** in both terminals.
 - Never put the token in an environment variable or an argument.
 
+The hub and CLI compare the owner of the file and directory with the process's effective user ID. They read this ID directly from the operating system, not from an environment variable or an external command.
+
 Restart the hub after editing the configuration or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
 
 Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none). Names starting with `AGENT_TALK_`, `HONEYCOMB_` or `OTEL_` are reserved. `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.

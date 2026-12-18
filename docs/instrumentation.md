@@ -55,7 +55,7 @@ The hub starts at most two export requests with no backlog, redirect or retry. I
 
 ## Reader measurement
 
-The hub starts one Rust port per observed stream. Each credit permits one FIFO read of at most 16 KiB. The port sends each result immediately as a length-prefixed packet, without waiting to fill the buffer or use the remaining credits. Elixir grants eight credits initially and four more after consuming four replies. That limits outstanding payload to 128 KiB per stream, excluding kernel buffers and parser state. A stalled parser slows only its own stream. On EOF the reader sends an empty packet and waits for acknowledgment so a late refill cannot race its exit.
+The hub creates private named pipes (FIFOs) directly through the operating system. A Rust port reads each observed stream in a separate process. Each credit permits one FIFO read of at most 16 KiB. The port sends each result immediately as a length-prefixed packet, without waiting to fill the buffer or use the remaining credits. Elixir grants eight credits initially and four more after consuming four replies. That limits outstanding payload to 128 KiB per stream, excluding kernel buffers and parser state. A stalled parser slows only its own stream. On EOF the reader sends an empty packet and waits for acknowledgment so a late refill cannot race its exit.
 
 Run `elixir --erl '+S 2:2' -S mix test bench/runners_test.exs`. Add `RUNNER_STRESS=1` for the two largest sizes. The synthetic fixture calls the authenticated Plug routes with an in-memory Store. It times submission through terminal polling, including concurrent zero-filled stdout and stderr, one oversized stdout record for nonempty runs and a short Pi turn. This measures transport rather than realistic model traffic.
 

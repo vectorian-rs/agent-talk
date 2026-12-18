@@ -37,8 +37,7 @@ defmodule AgentTalk.Config do
 
   defp read(file) do
     with :absolute <- Path.type(file),
-         {uid, 0} <- System.cmd("/usr/bin/id", ["-u"]),
-         owner = String.to_integer(String.trim(uid)),
+         owner = AgentTalk.OS.effective_uid(),
          directory = Path.dirname(file),
          true <- private?(directory, owner, :directory),
          true <- canonical_dir?(directory, :config),
