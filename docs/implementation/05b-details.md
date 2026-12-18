@@ -1,10 +1,8 @@
-# 5b. Authenticate read-only browser details
+# 5b. Review one result in the browser
 
-**Deferred until sign-in is approved.** Private result retrieval uses the authenticated API, not the browser.
+Follow the [session rules](../implementation-plan.md#session-rules), [page map](05a-dashboard.md#page-map) and [R4](../mvp-spec.md#r4-inspect-work-and-review-results).
 
-Follow the [session rules](../implementation-plan.md#session-rules) after [accurate telemetry](05a2-telemetry.md). Use the [page map](05a-dashboard.md#page-map) and [R4](../mvp-spec.md#r4-inspect-work-in-a-read-only-browser-ui).
-
-- Agree on a local sign-in and session expiry design before enabling private routes. Never send the API credential to a browser. Use a separate, revocable read-only session with HttpOnly, SameSite cookies and no secrets in URLs. Protect session changes against cross-site requests. Preserve API authorization and host checks.
-- Show registered projects, active plan revision, ordered tasks, dependencies and independent assessment status. Handle absent plans and replaced revisions.
-- Show an attempt timeline, available usage, reported cost, safe diagnostics and assessment. Mark unavailable values unknown. Keep artifacts and private payloads out of HTML. Only authenticated navigation may include detail links.
-- Verify access before sign-in, during a session, after logout and after expiry. Try two projects, unknown IDs, forged origins and attempts to use a browser session as an API credential. Check R4.S1 without changing execution state.
+- Use the authenticated CLI to issue a single-use two-minute code. Exchange it by POST for one 15-minute, HttpOnly, SameSite=Strict review session. A new code, logout or restart revokes access. Keep secrets out of URLs and the API credential out of the browser. Require same-origin POSTs and session-bound forms.
+- List attempts privately. Inspect approved answers, named file changes and independent checks as text. Never show task bodies or stdin. Distinguish an unavailable result from an empty one.
+- Save independent checks separately from the decision. Reuse the server's validation, expiry and immutable assessment rules. Never run, retry, apply, approve or deploy from review.
+- Check the real CLI and loopback server, including rejected origins, replay, logout, expiry, escaping, missing evidence and duplicate decisions. Leave project browsing, execution controls and comparisons to separate work.

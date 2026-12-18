@@ -80,7 +80,17 @@ After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id exam
 
 [Attempts](http://127.0.0.1:4737/runs) shows up to 100 attempts per page, newest first. Enter an exact project ID, choose a state or combine both. Bookmark the resulting URL, for example [finished attempts for p1](http://127.0.0.1:4737/runs?project=p1&state=finished). Use **Refresh** to read the latest state. Times are UTC. A dash means no value was recorded.
 
-Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the authenticated CLI for individual attempt details and actions.
+Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the CLI to start or cancel work. Open **Review** for private results.
+
+### Review in the browser
+
+1. Enable [retention](#retain-private-results) before running the task. For code, select output, changes, the paths to inspect and evidence. The hub cannot recover deleted snapshots.
+2. Run `agent-talk review` in a private terminal. Paste the one-time code into [Review](http://127.0.0.1:4737/review) within two minutes. Never enter the API credential. Issuing another code invalidates the previous code and session.
+3. Select an attempt. Read the answer and changed files. Compare the resulting text with the displayed source commit. A deletion is explicit. Unlisted paths were not captured. The hub does not apply changes or run checks for you.
+4. Check the exact result independently. If evidence retention is enabled, save your observations once, without secrets. For a prerequisite, select the reviewed result to link it to these checks. Use the [CLI](#record-independent-checks) for external references.
+5. Choose **Verified** or **Failed** and record the decision once. Leave the decision open if you lack evidence. It does not approve or start anything. Sign out when finished.
+
+Review grants access to approved results and assessment across the hub for 15 minutes or until sign-out or restart. Use a trusted local browser and host: HTTP cookies are not isolated by port. Do not share the code, session or screen. Task bodies and stdin remain CLI/API-only. Both review and the public dashboard work without scripts.
 
 ## Activate a reviewed plan
 

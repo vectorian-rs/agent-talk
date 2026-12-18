@@ -1,6 +1,6 @@
 # 5a. Build the read-only dashboard
 
-Follow the [session rules](../implementation-plan.md#session-rules). Require steps 1–4 on main. Implement only the public portion of [R4](../mvp-spec.md#r4-inspect-work-in-a-read-only-browser-ui).
+Follow the [session rules](../implementation-plan.md#session-rules). Require steps 1–4 on main. Implement only the public portion of [R4](../mvp-spec.md#r4-inspect-work-and-review-results).
 
 ## Stack decision
 
@@ -16,10 +16,11 @@ Adapt the OpexOpt workspace style: Source Serif 4 headings, IBM Plex Sans body, 
 |---|---|---|---|
 | 5a | `/` | What is running? What finished and what was verified? | Loopback summary |
 | 5a | `/runs` | Which attempts match a project and execution state? | Loopback summary |
-| 5b | `/projects` | Which registered projects have active plans? | Authenticated |
-| 5b | `/projects/:id` | Which tasks depend on others and which are verified? | Authenticated |
-| 5b | `/runs/:id` | What happened during this attempt? | Authenticated |
-| 5d | `/comparisons` | How do comparable profiles and prompt versions perform? | Authenticated |
+| Later | `/projects` | Which registered projects have active plans? | Authenticated |
+| Later | `/projects/:id` | Which tasks depend on others and which are verified? | Authenticated |
+| 5b | `/review` | Which attempt should I inspect? | Sign-in or private list |
+| 5b | `/review/:id` | What did it produce and what did I verify? | Authenticated |
+| Later | `/comparisons` | How do comparable profiles and prompt versions perform? | Authenticated |
 
 ## Change and verify
 

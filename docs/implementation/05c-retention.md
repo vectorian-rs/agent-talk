@@ -1,6 +1,6 @@
 # 5c. Retain approved local artifacts
 
-Follow the [session rules](../implementation-plan.md#session-rules) after [accurate telemetry](05a2-telemetry.md). Use the [authenticated API and CLI](../hub.md#retain-private-results) without enabling private browser routes. Read [R3](../mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) and [input identity](../instrumentation.md#input-identity).
+Follow the [session rules](../implementation-plan.md#session-rules) for the [authenticated API and CLI](../hub.md#retain-private-results) and [private review](05b-details.md). Read [R3](../mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) and [input identity](../instrumentation.md#input-identity).
 
 ## Result
 
@@ -12,7 +12,7 @@ A reviewer can close the CLI, restart the hub and inspect what AUTH-1 changed, w
 - Default to metadata only. Require explicit project approval, size limits and expiry per artifact type. Store approved task input, exact stdin, answer or command output, diffs and verification evidence locally. Keep large artifacts in owner-only local files. Delete expired content.
 - Capture approved changes before the temporary snapshot is deleted. Test added, edited and deleted regular files. Reject path escapes and symlinks. Do not retain the entire tree or apply changes to the checkout.
 - Keep capture bounded, including temporary files and pending writes. On collection failure, keep draining, preserve the exit and mark evidence incomplete. Never retain raw events, stderr, credentials or private reasoning.
-- Link each artifact to its project, attempt, type, content identity, size and expiry. Through authenticated `show`, distinguish available, not retained, incomplete, missing and expired. Recheck access, expiry and content identity on retrieval. Return no private paths. Keep artifacts out of HTML, logs and telemetry.
+- Link each artifact to its project, attempt, type, content identity, size and expiry. Through authenticated `show`, distinguish available, not retained, incomplete, missing and expired. Recheck access, expiry and content identity on retrieval. Return no private paths. Keep artifacts out of public HTML, logs and telemetry. Never render task bodies or stdin.
 
 ## Verify
 
