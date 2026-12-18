@@ -48,7 +48,7 @@ defmodule AgentTalk.MixProject do
   end
 
   def application do
-    [extra_applications: [:crypto, :inets], mod: {AgentTalk.Application, []}]
+    [extra_applications: [:crypto, :eex, :inets], mod: {AgentTalk.Application, []}]
   end
 
   defp deps do

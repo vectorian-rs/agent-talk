@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · Agent Talk</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+          <path d="M1 3h19v12H9l-5 5v-5H1zM22 9h5v12h-3v5l-5-5h-8v-4h11z"/>
+        </svg>Agent Talk
+      </a>
+      <nav aria-label="Main">
+        <%= for {name, path} <- [{"Overview", "/"}, {"Attempts", "/runs"}] do %>
+          <a href="<%= path %>"<%= if name == title, do: ~s( aria-current="page") %>><%= name %></a>
+        <% end %>
+      </nav>
+      <a class="refresh" href="" aria-label="Refresh page">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M17 8a7.3 7.3 0 1 0 0 4M17 2v6h-6"/>
+        </svg><span>Refresh</span>
+      </a>
+    </div>
+  </header>
+  <main class="wrap"><%= body %></main>
+</body>
+</html>

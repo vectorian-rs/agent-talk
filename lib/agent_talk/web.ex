@@ -3,6 +3,8 @@ defmodule AgentTalk.Web do
   import Plug.Conn
   alias AgentTalk.{Execution, Checkout, Config, Plan, Prompts, Store}
 
+  @fonts ~w(/assets/fonts/ibm-plex-mono.woff2 /assets/fonts/ibm-plex-sans.woff2 /assets/fonts/source-serif-4.woff2)
+
   @impl true
   def init(config), do: config
 
@@ -13,17 +15,32 @@ defmodule AgentTalk.Web do
       |> put_resp_header("cache-control", "no-store")
       |> put_resp_header(
         "content-security-policy",
-        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
+        "default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
       )
 
     cond do
-      conn.host != "127.0.0.1" or get_req_header(conn, "origin") != [] ->
+      conn.host != "127.0.0.1" or not allowed_origin?(conn) ->
         send_resp(conn, 403, "Forbidden")
 
-      conn.method == "GET" and conn.request_path == "/" ->
+      conn.method == "GET" and conn.request_path in ["/assets/dashboard.css" | @fonts] ->
+        "/assets/" <> file = conn.request_path
+        type = if conn.request_path in @fonts, do: "font/woff2", else: "text/css"
+
         conn
-        |> put_resp_content_type("text/html")
-        |> send_resp(200, AgentTalk.View.render(Store.snapshot()))
+        |> put_resp_content_type(type, nil)
+        |> send_file(200, Application.app_dir(:agent_talk, "priv/static/" <> file))
+
+      conn.method == "GET" and conn.request_path == "/" ->
+        html(conn, AgentTalk.View.overview(Store.snapshot()))
+
+      conn.method == "GET" and conn.request_path == "/runs" ->
+        case AgentTalk.View.filters(conn.query_string) do
+          {project, state, page} = filters ->
+            html(conn, AgentTalk.View.history(filters, Store.runs(project, state, page)))
+
+          :error ->
+            send_resp(conn, 400, "Invalid filters")
+        end
 
       not authorized?(conn, config) ->
         send_resp(conn, 401, "Unauthorized")
@@ -51,6 +68,22 @@ defmodule AgentTalk.Web do
         send_resp(conn, 404, "Not found")
     end
   end
+
+  # Browsers send Origin even for same-origin font requests. Never accept it on the API.
+  defp allowed_origin?(conn) do
+    case get_req_header(conn, "origin") do
+      [] ->
+        true
+
+      [origin] when conn.method == "GET" and conn.request_path in @fonts ->
+        origin == "http://127.0.0.1:#{conn.port}"
+
+      _ ->
+        false
+    end
+  end
+
+  defp html(conn, body), do: conn |> put_resp_content_type("text/html") |> send_resp(200, body)
 
   defp get(conn, "/attempts/" <> id) when byte_size(id) == 32 do
     case Store.details(id) do

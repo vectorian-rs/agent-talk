@@ -1,0 +1,32 @@
+<h1>Attempts</h1>
+<form action="/runs" method="get">
+  <label>Project
+    <input name="project" value="<%= h(project) %>" placeholder="All projects" maxlength="40" pattern="[a-zA-Z0-9_\-]+">
+  </label>
+  <label>State
+    <select name="state">
+      <option value="">All states</option>
+      <%= for option <- states do %>
+        <option value="<%= option %>"<%= if option == state, do: " selected" %>><%= label(option) %></option>
+      <% end %>
+    </select>
+  </label>
+  <button>Filter</button>
+  <a href="/runs">Clear</a>
+</form>
+<%= if rows == [] do %>
+  <p class="empty"><%= if {project, state, page} == {"", "", 1}, do: "No attempts yet.", else: "No matching attempts." %></p>
+<% else %>
+  <%= attempts(rows) %>
+<% end %>
+<%= if page > 1 or more do %>
+  <nav class="pages" aria-label="History pages">
+    <%= if page > 1 do %>
+      <a href="<%= page_url(project, state, page - 1) %>">← Newer</a>
+    <% end %>
+    Page <%= page %>
+    <%= if more do %>
+      <a href="<%= page_url(project, state, page + 1) %>">Older →</a>
+    <% end %>
+  </nav>
+<% end %>

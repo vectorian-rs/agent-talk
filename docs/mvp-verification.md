@@ -15,7 +15,7 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 | R2.S2 | Covered | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. See [slow storage measurements](instrumentation.md#reader-measurement) and [local trace checks](#local-trace-checks). Production budgets remain open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |
 | R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, cases, rubric scores and feedback. |
-| R4.S1 | Partial | The original hub renders two summary tables at `/`. Multi-page navigation and authenticated details remain open. |
+| R4.S1 | Partial | [Dashboard tests](../test/dashboard_test.exs) cover loopback navigation, local assets, summary totals, escaping, filters and pagination. [Hub tests](../test/hub_test.exs) check active work and hidden identifiers. Authenticated browser details and session checks remain open. |
 
 ## Baseline checks
 
