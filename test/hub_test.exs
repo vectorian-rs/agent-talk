@@ -492,19 +492,18 @@ defmodule AgentTalk.HubTest do
     import Plug.Conn
     def init(opts), do: opts
 
-    def call(conn, {owner, delay}) do
+    def call(conn, {owner, reply}) do
       {:ok, body, conn} = read_body(conn)
       send(owner, {:export, conn.method, conn.request_path, conn.req_headers, body})
-      Process.sleep(delay)
-      send_resp(conn, 200, "{}")
+      reply.(conn)
     end
   end
 
-  defp collector(ctx, delay) do
+  defp collector(ctx, reply \\ &Plug.Conn.send_resp(&1, 200, "{}")) do
     server =
       start_supervised!(
         {Bandit,
-         plug: {Collector, {self(), delay}}, ip: {127, 0, 0, 1}, port: 0, startup_log: false},
+         plug: {Collector, {self(), reply}}, ip: {127, 0, 0, 1}, port: 0, startup_log: false},
         id: Collector
       )
 
@@ -616,7 +615,7 @@ defmodule AgentTalk.HubTest do
 
   test "OTLP links sanitized attempt, aggregate usage, observed calls and later assessment",
        ctx do
-    db = collector(ctx, 0)
+    db = collector(ctx)
 
     {ctx, req} =
       trace_fixture(ctx, ["read"], """
@@ -702,21 +701,73 @@ defmodule AgentTalk.HubTest do
     refute html =~ ctx.token
   end
 
-  test "slow, disconnected or absent exporter never blocks the next attempt or repeats a launch",
-       ctx do
-    collector(ctx, 2000)
+  defp export(port, id, result) do
+    {:ok, pid} = AgentTalk.OTLP.export(port, id, result)
+    ref = Process.monitor(pid)
+    assert_receive {:DOWN, ^ref, :process, ^pid, _}, 2500
+  end
+
+  test "a lost reply, redirect and 503 do not replay a trace POST", ctx do
+    counter = :atomics.new(1, [])
+
+    {_, port} =
+      collector(ctx, fn conn ->
+        import Plug.Conn
+
+        case :atomics.add_get(counter, 1, 1) do
+          2 ->
+            Process.exit(self(), :kill)
+
+          3 ->
+            conn
+            |> put_resp_header("location", "http://127.0.0.1:#{conn.port}/other")
+            |> send_resp(307, "")
+
+          4 ->
+            conn |> put_resp_header("retry-after", "1") |> send_resp(503, "")
+
+          _ ->
+            send_resp(conn, 200, "{}")
+        end
+      end)
+
+    for i <- 1..4 do
+      id = String.duplicate(to_string(i), 32)
+      export(port, id, {:assessment, "failed"})
+      assert [%{"traceId" => ^id}] = spans(ctx)
+      assert :atomics.get(counter, 1) == i
+    end
+  end
+
+  test "saturated, disconnected or absent exporter never blocks work or repeats a launch", ctx do
+    collector(ctx)
     dir = ctx.config.projects["p1"].directory
     id = accepted(ctx, @track)
     assert %{exit: 7} = wait(id, "finished")
     [attempt] = spans(ctx)
     refute Map.has_key?(fields(attempt), "agent_talk.prompt.digest")
-    assert Store.assess(id, "failed")
-    [_review] = spans(ctx)
-    assert length(Task.Supervisor.children(AgentTalk.OTLP)) == 2
+    eventually(fn -> Task.Supervisor.children(AgentTalk.OTLP) == [] end)
+
+    slots =
+      for _ <- 1..2 do
+        {:ok, pid} =
+          Task.Supervisor.start_child(AgentTalk.OTLP, fn ->
+            receive do
+              :release -> :ok
+            end
+          end)
+
+        pid
+      end
+
     second = accepted(ctx, %{@track | request_id: "second"})
     assert %{exit: 7} = wait(second, "finished")
-    assert length(Task.Supervisor.children(AgentTalk.OTLP)) == 2
+    assert {body, 0} = cli(ctx, ["show", second])
+    assert %{"exit" => 7} = JSON.decode!(body)
+    for pid <- slots, do: send(pid, :release)
     eventually(fn -> Task.Supervisor.children(AgentTalk.OTLP) == [] end)
+    assert Store.assess(id, "failed")
+    assert [%{"name" => "agent_talk.assessment", "traceId" => ^id}] = spans(ctx)
     refute_receive {:export, _, _, _, _}
     stop_supervised!(Collector)
 
@@ -734,8 +785,29 @@ defmodule AgentTalk.HubTest do
     assert File.read!(Path.join(dir, "launches")) == String.duplicate("launch\n", 4)
   end
 
+  test "OTLP costs are doubles, and token counts fit signed int64", ctx do
+    {_, port} = collector(ctx)
+    max = 9_223_372_036_854_775_807
+
+    for {cost, expected} <- [{0, 0.0}, {2, 2.0}, {0.125, 0.125}] do
+      msg = %{role: "assistant", usage: %{cost: %{total: cost}}}
+      event = JSON.encode!(%{type: "message_end", message: msg}) <> "\n"
+      {metrics, _} = AgentTalk.Pi.read([event], %{"tools" => []})
+      metrics = %{metrics | "input" => max, "cacheRead" => 1, "cacheWrite" => 0, "output" => max}
+      result = {:attempt, [0, 1, "plan", "-"], 1, "finished", 0, metrics}
+      export(port, String.duplicate("a", 32), result)
+      [attempt, agent] = spans(ctx)
+      refute Map.has_key?(fields(attempt), "agent_talk.cost")
+      attrs = Map.new(agent["attributes"], &{&1["key"], &1["value"]})
+      assert attrs["agent_talk.cost"] === %{"doubleValue" => expected}
+      assert attrs["agent_talk.currency"] == %{"stringValue" => "USD"}
+      assert attrs["gen_ai.usage.output_tokens"] == %{"intValue" => to_string(max)}
+      refute Map.has_key?(attrs, "gen_ai.usage.input_tokens")
+    end
+  end
+
   test "missing usage and unapproved Pi identifiers stay out of traces and logs", ctx do
-    collector(ctx, 0)
+    collector(ctx)
 
     {ctx, req} =
       trace_fixture(ctx, [], """
