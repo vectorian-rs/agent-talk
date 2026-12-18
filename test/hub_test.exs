@@ -253,6 +253,7 @@ defmodule AgentTalk.HubTest do
     ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
     id = accepted(ctx, @track)
     wait(id, "running")
+    eventually(fn -> File.exists?(Path.join(dir, "child")) end)
     assert {"", 0} = cli(ctx, ["cancel", id])
     wait(id, "cancelled")
     refute Store.assess(id, "verified")
@@ -325,6 +326,24 @@ defmodule AgentTalk.HubTest do
     assert Store.details(id) == result
   end
 
+  test "show distinguishes diagnostic hints from process status without retaining stderr", ctx do
+    script = "printf 'private-secret: Invalid API key\\nrate limit' >&2; exit 0"
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    id = accepted(ctx, @track)
+    assert %{exit: 0, pi: nil} = wait(id, "finished")
+    {body, 0} = cli(ctx, ["show", id])
+
+    assert %{
+             "diagnostics" => %{
+               "complete" => true,
+               "lines" => 2,
+               "categories" => ["authentication_failed", "rate_limited"]
+             }
+           } = JSON.decode!(body)
+
+    refute body =~ "private-secret"
+  end
+
   test "Pi stdout is bounded and counted once; stderr, unknown tool names and answers stay private",
        ctx do
     dir = ctx.config.projects["p1"].directory
@@ -361,6 +380,7 @@ defmodule AgentTalk.HubTest do
     id = accepted(ctx, req)
     row = wait(id, "finished", 600)
     assert row.exit == 7
+    assert %{"complete" => true, "bytes" => 104_857_614, "lines" => 1} = row.diagnostics
 
     assert %{
              "complete" => false,
@@ -401,10 +421,16 @@ defmodule AgentTalk.HubTest do
     wait(lost, "running")
     [worker] = Task.Supervisor.children(AgentTalk.Workers)
     {:monitors, monitors} = Process.info(worker, :monitors)
-    [{:process, reader}] = List.delete(monitors, {:process, Process.whereis(Store)})
+
+    [reader] =
+      for {:process, pid} <- monitors, :proc_lib.get_label(pid) == {:agent_talk, :stdout}, do: pid
+
     Process.exit(reader, :kill)
     File.rm!(hold)
-    assert %{exit: 7, pi: %{"complete" => false}} = wait(lost, "finished")
+
+    assert %{exit: 7, pi: %{"complete" => false}, diagnostics: %{"complete" => true}} =
+             wait(lost, "finished", 600)
+
     assert request(ctx, %{@track | request_id: "missing"}).status == 400
 
     # Fail the optional summary write, not the terminal-state transaction.
@@ -417,7 +443,7 @@ defmodule AgentTalk.HubTest do
     log =
       ExUnit.CaptureLog.capture_log(fn ->
         next = accepted(ctx, %{req | request_id: "loss"})
-        assert %{exit: 7, pi: %{"complete" => false}} = wait(next, "finished")
+        assert %{exit: 7, pi: %{"complete" => false}} = wait(next, "finished", 600)
       end)
 
     assert log =~ "Attempt metrics unavailable"
@@ -500,6 +526,56 @@ defmodule AgentTalk.HubTest do
     {ctx, req}
   end
 
+  test "both pipes drain while stdin is full, even if the diagnostic parser dies", ctx do
+    {ctx, req} =
+      trace_fixture(ctx, [], """
+      #!/bin/sh
+      while [ -e hold ]; do /bin/sleep .02; done
+      (/bin/dd if=/dev/zero bs=16384 count=80 >&2 2>/dev/null; echo done > drained) &
+      /bin/dd if=/dev/zero bs=16384 count=80 2>/dev/null
+      echo
+      /bin/cat > input
+      wait
+      echo '{"type":"turn_start"}'
+      echo '{"type":"turn_end"}'
+      exit 9
+      """)
+
+    dir = ctx.config.projects["p1"].directory
+    hold = Path.join(dir, "hold")
+    File.touch!(hold)
+    input = String.duplicate("x", 65_536)
+    id = accepted(ctx, %{req | input: input})
+    wait(id, "running")
+    [worker] = Task.Supervisor.children(AgentTalk.Workers)
+    {:monitors, monitors} = Process.info(worker, :monitors)
+
+    [reader] =
+      for {:process, pid} <- monitors, :proc_lib.get_label(pid) == {:agent_talk, :stderr}, do: pid
+
+    # The parser can hold one chunk. Its port owner must stop after one window.
+    eventually(fn -> match?({:monitors, [{:process, _}]}, Process.info(reader, :monitors)) end)
+    {:monitors, [{:process, source}]} = Process.info(reader, :monitors)
+    :erlang.suspend_process(reader)
+    File.rm!(hold)
+    eventually(fn -> File.exists?(Path.join(dir, "input")) end)
+    Process.sleep(100)
+    refute File.exists?(Path.join(dir, "drained"))
+    assert {:message_queue_len, n} = Process.info(reader, :message_queue_len)
+    assert n <= 1
+    assert {:message_queue_len, queued} = Process.info(source, :message_queue_len)
+    assert queued in 1..8
+    Process.exit(reader, :kill)
+
+    assert %{
+             exit: 9,
+             pi: %{"activity" => [%{"kind" => "turn"}], "discarded" => 1},
+             diagnostics: %{"complete" => false}
+           } = wait(id, "finished")
+
+    assert String.ends_with?(File.read!(Path.join(dir, "input")), input <> "\n")
+  end
+
   test "OTLP links sanitized attempt, aggregate usage, observed calls and later assessment",
        ctx do
     db = collector(ctx, 0)
@@ -510,7 +586,7 @@ defmodule AgentTalk.HubTest do
       echo private-stderr >&2
       echo '{"type":"turn_start"}'
       echo '{"type":"tool_execution_start","toolCallId":"private-id","toolName":"read","args":"private-path"}'
-      /bin/sleep .02
+      /bin/sleep .1
       echo '{"type":"tool_execution_end","toolCallId":"private-id","result":"private-result","isError":true}'
       echo '{"type":"message_end","message":{"role":"assistant","model":"fixture","provider":"local","usage":{"input":4,"output":2,"cacheRead":3,"cacheWrite":5,"cost":{"total":0.125}},"content":[{"type":"text","text":"private-answer"},{"type":"thinking","thinking":"private-reason"}]}}'
       echo '{"type":"turn_end"}'
@@ -533,7 +609,10 @@ defmodule AgentTalk.HubTest do
     assert agent["parentSpanId"] == attempt["spanId"]
     assert turn["parentSpanId"] == agent["spanId"]
     assert tool["parentSpanId"] == agent["spanId"]
-    assert tool["endTimeUnixNano"] > tool["startTimeUnixNano"]
+
+    assert String.to_integer(tool["endTimeUnixNano"]) -
+             String.to_integer(tool["startTimeUnixNano"]) >= 25_000_000
+
     assert attempt["status"]["code"] == 2
     assert agent["status"]["code"] == 2
     assert fields(agent)["gen_ai.agent.version"] == "1"

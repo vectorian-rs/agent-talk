@@ -31,6 +31,7 @@ defmodule AgentTalk.Store do
         digest TEXT, started_ms INTEGER, elapsed_ms INTEGER, exit_code INTEGER, outcome TEXT
       );
       CREATE TABLE IF NOT EXISTS details (id TEXT PRIMARY KEY, manifest TEXT, metrics TEXT);
+      CREATE TABLE IF NOT EXISTS diagnostics (id TEXT PRIMARY KEY, summary TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS requests (
         id TEXT PRIMARY KEY, request_id TEXT UNIQUE, fingerprint TEXT, state TEXT NOT NULL
       );
@@ -88,13 +89,26 @@ defmodule AgentTalk.Store do
     rows =
       query(
         db,
-        "SELECT manifest,metrics,exit_code,elapsed_ms,outcome,state,metadata,output,reference FROM details JOIN history USING(id) LEFT JOIN executions USING(id) LEFT JOIN evidence USING(id) WHERE id=?",
+        "SELECT manifest,metrics,exit_code,elapsed_ms,outcome,state,metadata,output,reference,summary FROM details JOIN history USING(id) LEFT JOIN executions USING(id) LEFT JOIN evidence USING(id) LEFT JOIN diagnostics USING(id) WHERE id=?",
         [id]
       )
 
     details =
       case rows do
-        [[manifest, metrics, code, elapsed_ms, outcome, state, metadata, output, reference]] ->
+        [
+          [
+            manifest,
+            metrics,
+            code,
+            elapsed_ms,
+            outcome,
+            state,
+            metadata,
+            output,
+            reference,
+            diagnostics
+          ]
+        ] ->
           %{
             trace_id: id,
             state: state,
@@ -105,6 +119,7 @@ defmodule AgentTalk.Store do
             manifest: JSON.decode!(manifest),
             model_input: "unknown",
             pi: metrics && JSON.decode!(metrics),
+            diagnostics: diagnostics && JSON.decode!(diagnostics),
             exit: code,
             elapsed_ms: elapsed_ms,
             outcome: outcome
@@ -248,9 +263,9 @@ defmodule AgentTalk.Store do
   def handle_info({:DOWN, ref, _, _, _}, %{active: {id, %Task{ref: ref}}} = s),
     do: finish(s, id, {"interrupted", nil})
 
-  defp finish(s, id, {state, code}), do: finish(s, id, {state, code, nil})
+  defp finish(s, id, {state, code}), do: finish(s, id, {state, code, nil, nil})
 
-  defp finish(%{db: db} = s, id, {state, code, metrics}) do
+  defp finish(%{db: db} = s, id, {state, code, metrics, diagnostics}) do
     now = System.system_time(:nanosecond)
 
     [timing] =
@@ -264,14 +279,19 @@ defmodule AgentTalk.Store do
         )
       end)
 
-    metrics = if metrics, do: save_metrics(db, id, metrics)
+    if diagnostics,
+      do: save_summary(db, "INSERT INTO diagnostics (summary, id) VALUES (?,?)", id, diagnostics)
+
+    metrics =
+      if metrics, do: save_summary(db, "UPDATE details SET metrics=? WHERE id=?", id, metrics)
+
     AgentTalk.OTLP.export(s.otlp_port, id, {:attempt, timing, now, state, code, metrics})
     {:noreply, %{s | active: nil}}
   end
 
   # Terminal state is already committed. Leave the incomplete marker on failure.
-  defp save_metrics(db, id, metrics) do
-    query(db, "UPDATE details SET metrics=? WHERE id=?", [JSON.encode!(metrics), id])
+  defp save_summary(db, sql, id, metrics) do
+    query(db, sql, [JSON.encode!(metrics), id])
     metrics
   rescue
     _ ->

@@ -25,7 +25,7 @@ agent-talk assess ATTEMPT verified|failed [--output DIGEST --evidence DIGEST]
 - `cancel` requests a stop for one active attempt ID. Success prints nothing. Use `show` to check the result. If the command finishes first, its result stands. A deadline stops the same process group.
 - `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. `assess` records one decision after completion. Success prints nothing.
 
-PROJECT selects a registration. PROFILE selects its command. For `run` and `track`, TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints; check history before retrying.
+PROJECT selects a registration. PROFILE selects its command. For `run` and `track`, TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints and task approval pins. Check history before retrying. Preview planned tasks again and have the owner review the new pins.
 
 ## Start the hub
 
@@ -69,7 +69,7 @@ id=$("$AT" track p1 a1 t1 --request-id example-1)
 "$AT" show "$id"
 ~~~
 
-After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id example-2`. The second command exits with status 1. Neither needs a model.
+After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id example-2`. The CLI returns an attempt ID on acceptance. Once it finishes, `show` reports `"exit": 1` for that attempt. Neither needs a model.
 
 ## Activate a reviewed plan
 
@@ -88,7 +88,7 @@ From that checkout or a subdirectory:
 "$AT" status
 ~~~
 
-`activate` checks only the listed files in the given order, not working copies. Each definition and the specification must be a regular file of at most 64 KiB. List 1–100 tasks. Activation returns the active revision and task order. Repeating the same activation keeps progress. Replacing the plan starts a new revision without deleting history. A rejected activation leaves the current plan intact.
+`activate` checks the pinned project ID, specification, listed tasks in order and their declared context files. It ignores unrelated files and working copies. Preview and execution still check the entire snapshot. Each definition and the specification must be a regular file of at most 64 KiB. List 1–100 tasks. Activation returns the active revision and task order. Repeating the same activation keeps progress. While any attempt runs, activation returns HTTP 409, even for the same plan. Replacing the plan starts a new revision without deleting history. A rejected activation leaves the current plan intact.
 
 `status` reads the active plan, dependencies and attempts from SQLite through the API. Before activation it returns `{"plan":null}`. Neither command starts work. Do not write progress files in the repository.
 
@@ -138,7 +138,7 @@ Preview the instructions, tool policy and digest for a planning task:
 "$AT" compose --text @plan
 ~~~
 
-Paste the value after `Digest:`. The pin covers the prompt, not private task text. The registered command reads stdin. The hub discards its output.
+Paste the value after `Digest:`. The pin covers the prompt, not private task text. The registered command reads stdin. The hub discards raw output. Inspect `diagnostics` in `show` for stderr counts and error hints.
 
 ~~~sh
 printf 'Reviewed digest: '
@@ -175,6 +175,8 @@ Use a separate profile with a trusted Pi executable, `args: []` and the followin
 Use `run-task` with the reviewed plan, or `run` for a separate, unplanned profile. Do not grant the latter equivalent authority. Use an empty tool list for planning from supplied facts. The server selects print mode, JSONL, a fresh ephemeral session and only the listed tools. It disables automatic extension, skill, template and instruction discovery. Keep credentials and isolation under operator control. Obtain explicit model and budget approval before live use.
 
 Inspect `pi` in `show` for [measurements](instrumentation.md#what-the-hub-records-today). Incomplete measurements do not change the child exit or verify the task.
+
+The hub supervises the command group with erlexec. A separate Rust reader drains each observed stream through a private named pipe. See [reader limits and measurements](instrumentation.md#reader-measurement).
 
 ## Current limits
 

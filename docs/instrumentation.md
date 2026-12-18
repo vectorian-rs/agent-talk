@@ -21,7 +21,9 @@ Count failures, returned bytes where available, model usage, time to verificatio
 
 ## What the hub records today
 
-The hub discards plain output and stderr at the source. For [Pi profiles](hub.md#observe-a-pi-session), the worker reads stdout through a private FIFO in 16 KiB chunks. The pipe slows the writer when the reader falls behind. Records over 1 MiB are discarded through the next newline. The hub stores only the summary, not the answer.
+The hub discards plain stdout and parses only [Pi stdout](hub.md#observe-a-pi-session) as JSONL. It reads up to 16 KiB at a time without waiting for a full block or EOF. Each stream has independent backpressure. Records over 1 MiB are discarded through the next newline. If a parser dies, its pipe keeps draining and its summary is incomplete.
+
+The hub reads stderr separately for every command. The `diagnostics` field records byte and line counts, first and last observed byte times in milliseconds since the stderr reader started, completeness and fixed error categories. A final unterminated line counts. Empty streams have null times. Missing diagnostics mean no summary was saved. Categories are case-insensitive hints, not proof of failure. Neither raw stderr nor the answer is stored or exported.
 
 Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
 A composed attempt records the configuration filename, full SHA-256, renderer ID, ordered prompt paths and composition digest.
@@ -32,7 +34,7 @@ The harness supplies the cost estimate. Missing costs remain null. Use only non-
 The reader counts tool starts and reported failures. The summary includes up to 256 ordered turns and tool calls, with observed start and end times in Unix nanoseconds. These are receipt times, not provider timings. Only configured tool, model and provider names can appear. The version comes from registration. The summary excludes tool arguments and results.
 The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded. Unmatched operations, excess activity, lost collection or a failed summary write leave it incomplete.
 Check task success and token coverage separately.
-Use one reader at a time. The hub admits one attempt. The owner controls retries.
+The hub admits one attempt with independent stdout and stderr readers. The owner controls retries.
 
 The reader keeps one fingerprint of the last assistant message. It ignores identical repeated completions within that turn.
 An agent, turn or assistant message start clears the fingerprint and the answer. Earlier usage remains in the totals.
@@ -53,11 +55,29 @@ The hub starts at most two export requests with no backlog, redirect or retry. I
 
 ## Reader measurement
 
+The hub starts one Rust port per observed stream. Each credit permits one FIFO read of at most 16 KiB. The port sends each result immediately as a length-prefixed packet, without waiting to fill the buffer or use the remaining credits. Elixir grants eight credits initially and four more after consuming four replies. That limits outstanding payload to 128 KiB per stream, excluding kernel buffers and parser state. A stalled parser slows only its own stream. On EOF the reader sends an empty packet and waits for acknowledgment so a late refill cannot race its exit.
+
+Run `elixir --erl '+S 2:2' -S mix test bench/runners_test.exs`. Add `RUNNER_STRESS=1` for the two largest sizes. The synthetic fixture calls the authenticated Plug routes with an in-memory Store. It times submission through terminal polling, including concurrent zero-filled stdout and stderr, one oversized stdout record for nonempty runs and a short Pi turn. This measures transport rather than realistic model traffic.
+
+| Bytes per stream | Trials | One credit, split writes | Eight credits, combined writes |
+| --- | ---: | ---: | ---: |
+| No bulk bytes | 21 | 22 ms | 24 ms |
+| 8 MiB | 5 | 60 ms | 42 ms |
+| 64 MiB | 3 | 282 ms | 174 ms |
+| 100 MiB | 1 | 515 ms | 246 ms |
+| 10 GiB | 1 | 39.83 s | 23.32 s |
+
+Local medians on macOS arm64, OTP 28, two schedulers, measured in separate runs. At 10 GiB per stream the optimized reader drained 878 MiB/s combined. Peak sampled VM binary allocations were 4.92 MiB. This excludes native process memory and can miss peaks.
+
+In a separate tuning trial at 128 MiB per stream, combined writes with 1, 2, 4, 8, 16 and 32 credits took 486, 384, 336, 307, 306 and 307 ms respectively (three-run medians). Eight credits reached the plateau without the additional buffering of larger windows. Split writes took 510 ms with one credit and 319 ms with eight.
+
+### Earlier measurements
+
 A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate VMs with two schedulers.
 Sampling every 2 MiB gave peak sampled VM totals of 56,506,892 bytes for 100 MiB and 56,413,780 bytes for 10 GiB.
 These results cover only the reducer.
 
-A separate synthetic server trial suspended the Store during one command in each two-scheduler VM. The command wrote one oversized record and exited 7. After resuming the Store, both attempts showed exit 7 and one discarded record. Samples about 10 ms apart gave these peaks:
+Before the switch to short reads, a separate synthetic server trial suspended the Store during one command in each two-scheduler VM. The command wrote one oversized record and exited 7. After resuming the Store, both attempts showed exit 7 and one discarded record. Samples about 10 ms apart gave these peaks:
 
 | Stream | VM bytes | Binary bytes | Largest sampled mailbox | Worker time | Throughput |
 |---|---:|---:|---:|---:|---:|

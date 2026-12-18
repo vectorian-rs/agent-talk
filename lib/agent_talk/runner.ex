@@ -1,6 +1,7 @@
 defmodule AgentTalk.Runner do
-  @moduledoc "One server-owned command. The registered executable receives literal arguments."
-  alias AgentTalk.{Checkout, Config, Pi, Store}
+  @moduledoc "Supervise one registered command and its process group."
+  alias AgentTalk.{Checkout, Config, Store}
+  alias AgentTalk.Runner.{Fifo, Reader}
 
   def run(owner, id, job) do
     Process.flag(:trap_exit, true)
@@ -12,10 +13,11 @@ defmodule AgentTalk.Runner do
 
   defp execute(id, job) do
     profile = job.command
+    exe = profile["executable"]
+    true = Config.canonical_dir?(job.directory, :project) and System.find_executable(exe) == exe
     env = for key <- profile["env"], value = System.get_env(key), do: {key, value}
 
     opts = [
-      :stdin,
       :kill_group,
       :notify_group_exit,
       group: 0,
@@ -24,20 +26,43 @@ defmodule AgentTalk.Runner do
       env: [:clear | env]
     ]
 
-    exe = profile["executable"]
+    args = if profile["pi"], do: args(profile["pi"]), else: profile["args"]
 
-    if Config.canonical_dir?(job.directory, :project) and System.find_executable(exe) == exe do
-      case profile["pi"] do
-        nil ->
-          launch(id, job, [exe | profile["args"]], opts, {nil, nil})
+    # A separate monitor removes the private FIFOs even if the worker is killed.
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "agent-talk-" <> Base.url_encode64(:crypto.strong_rand_bytes(16))
+      )
 
-        pi ->
-          collect(pi, fn path, reader ->
-            launch(id, job, [exe | args(pi)], [{:stdout, path} | opts], reader)
-          end)
+    File.mkdir!(dir)
+    File.chmod!(dir, 0o700)
+    worker = self()
+
+    Task.start(fn ->
+      ref = Process.monitor(worker)
+
+      receive do
+        {:DOWN, ^ref, _, _, _} -> File.rm_rf(dir)
       end
-    else
-      {"launch_failed", nil}
+    end)
+
+    receive do
+      :cancel -> {"cancelled", nil}
+      {:owner_down, _, :process, _, _} -> {"interrupted", nil}
+      {:EXIT, _, :shutdown} -> {"interrupted", nil}
+    after
+      0 ->
+        {{state, code}, readers} =
+          Fifo.run(
+            dir,
+            [exe | args],
+            opts,
+            job,
+            &supervise(id, profile["timeout_ms"], &1, &2)
+          )
+
+        {state, code, Reader.finish(readers[:stdout]), Reader.finish(readers.stderr)}
     end
   end
 
@@ -49,57 +74,10 @@ defmodule AgentTalk.Runner do
       ["--provider", pi["provider"], "--model", pi["model"]] ++ tools
   end
 
-  # A private FIFO provides kernel backpressure, not one mailbox message per chunk.
-  # The keeper lets either side open first. Closing it after group exit signals EOF.
-  defp collect(pi, launch) do
-    path =
-      Path.join(System.tmp_dir!(), "agent-talk-" <> Base.encode16(:crypto.strong_rand_bytes(16)))
-
-    {_, 0} = System.cmd("mkfifo", ["-m", "600", path], stderr_to_stdout: true)
-
-    try do
-      {:ok, keeper} = File.open(path, [:raw, :binary, :read, :write])
-      {:ok, file} = File.open(path, [:binary, :read])
-      chunks = IO.binstream(file, 16_384)
-
-      reader =
-        Task.async(fn ->
-          {summary, _answer} = Pi.read(chunks, pi)
-          summary
-        end)
-
-      {state, code} = launch.(path, {reader.pid, chunks})
-      File.close(keeper)
-
-      case Task.yield(reader, 2000) || Task.shutdown(reader, :brutal_kill) do
-        {:ok, metrics} -> {state, code, metrics}
-        _ -> {state, code, %{"complete" => false}}
-      end
-    after
-      File.rm(path)
-    end
-  end
-
-  defp launch(id, job, cmd, opts, reader) do
-    receive do
-      :cancel -> {"cancelled", nil}
-      {:owner_down, _, :process, _, _} -> {"interrupted", nil}
-      {:EXIT, _, :shutdown} -> {"interrupted", nil}
-    after
-      0 ->
-        case :exec.run_link(cmd, opts) do
-          {:ok, pid, os} -> supervise(id, job, pid, os, reader)
-          _ -> {"launch_failed", nil}
-        end
-    end
-  end
-
-  defp supervise(id, job, pid, os, reader) do
-    timer = Process.send_after(self(), :deadline, job.command["timeout_ms"])
+  defp supervise(id, timeout, pid, os) do
+    timer = Process.send_after(self(), :deadline, timeout)
     Store.running(id)
-    if job.input != "", do: :exec.send(pid, job.input)
-    :exec.send(pid, :eof)
-    result = wait(pid, nil, reader)
+    result = wait(pid, nil)
     Process.cancel_timer(timer)
 
     receive do
@@ -110,7 +88,7 @@ defmodule AgentTalk.Runner do
     end
   end
 
-  defp wait(pid, reason, {reader_pid, chunks} = reader) do
+  defp wait(pid, reason) do
     receive do
       {:EXIT, ^pid, :normal} ->
         {reason || "finished", 0}
@@ -127,27 +105,22 @@ defmodule AgentTalk.Runner do
       {:EXIT, ^pid, _} ->
         {"interrupted", nil}
 
-      {:EXIT, ^reader_pid, _} ->
-        # Keep draining if the parser dies while the command is still writing.
-        Task.start_link(fn -> Stream.run(chunks) end)
-        wait(pid, reason, {nil, nil})
-
       :deadline when is_nil(reason) ->
-        stop(pid, "timed_out", reader)
+        stop(pid, "timed_out")
 
       :cancel when is_nil(reason) ->
-        stop(pid, "cancelled", reader)
+        stop(pid, "cancelled")
 
       {:owner_down, _, :process, _, _} when is_nil(reason) ->
-        stop(pid, "interrupted", reader)
+        stop(pid, "interrupted")
 
       {:EXIT, _, :shutdown} when is_nil(reason) ->
-        stop(pid, "interrupted", reader)
+        stop(pid, "interrupted")
     end
   end
 
-  defp stop(pid, reason, reader) do
+  defp stop(pid, reason) do
     :exec.stop(pid)
-    wait(pid, reason, reader)
+    wait(pid, reason)
   end
 end
