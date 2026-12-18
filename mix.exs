@@ -7,14 +7,12 @@ defmodule Mix.Tasks.Compile.Native do
     sources = ~w(mix.exs native/Cargo.toml native/Cargo.lock native/lib.rs native/fifo_reader.rs)
     ext = if :os.type() == {:unix, :darwin}, do: "dylib", else: "so"
 
-    artifacts = [
-      {"fifo_reader", Path.join(dir, "fifo_reader")},
-      {"libagent_talk_native." <> ext, Path.join(dir, "agent_talk_native.so")}
-    ]
+    artifacts = %{
+      "fifo_reader" => Path.join(dir, "fifo_reader"),
+      "libagent_talk_native.#{ext}" => Path.join(dir, "agent_talk_native.so")
+    }
 
-    targets = for {_, target} <- artifacts, do: target
-
-    if "--force" in args or Mix.Utils.stale?(sources, targets) do
+    if "--force" in args or Mix.Utils.stale?(sources, Map.values(artifacts)) do
       build = Path.join(Mix.Project.build_path(), "native")
       flags = ["build", "--release", "--locked", "--target-dir", build]
       {output, status} = System.cmd("cargo", flags, cd: "native", stderr_to_stdout: true)
@@ -24,8 +22,9 @@ defmodule Mix.Tasks.Compile.Native do
 
       for {file, target} <- artifacts do
         # Never overwrite a library mapped by a running hub.
-        File.cp!(Path.join([build, "release", file]), target <> ".new")
-        File.rename!(target <> ".new", target)
+        temporary = target <> ".new"
+        File.cp!(Path.join([build, "release", file]), temporary)
+        File.rename!(temporary, target)
       end
 
       {:ok, []}
