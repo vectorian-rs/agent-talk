@@ -2,7 +2,7 @@
 
 A faster answer can cost more to verify. A better prompt for one model can make another model worse. The unit we want to compare is **the cost of meeting the same requirement**, including failed attempts, human review and corrections.
 
-This is a focused review, not a systematic survey. We searched OpenAlex and Hugging Face Papers for work on AI slop, code review, task verification, instructions, skills, models and harnesses. We selected seven studies that inform different project decisions. Links identify the paper versions we read. Some are preprints. None evaluated Agent Talk.
+This is a focused review, not a systematic survey. We searched OpenAlex and Hugging Face Papers for work on AI slop, code review, task verification, instructions, skills, models and harnesses. We grouped the studies around seven project decisions. Links identify the paper versions we read. Some are preprints. None evaluated Agent Talk.
 
 ## What the evidence says
 
@@ -40,7 +40,7 @@ A different study, [On the Impact of AGENTS.md Files](https://arxiv.org/abs/2601
 
 [Freehand](https://arxiv.org/abs/2612.02442v2) ([Microsoft repository](https://github.com/microsoft/FreeHand)), Table 2 and Figure 5, compared a minimal harness with vendor harnesses. Across 11 settings with the authors’ frontier models, Freehand averaged 5.1 percentage points higher scores and 45% lower execution cost at common list prices. On Terminal-Bench 4 the direction reversed for all three lower-tier models: the vendor harnesses led by 5.1–6.7 points.
 
-This comparison changed several harness behaviors together. It does not isolate prompt length, tool count or context management. The price comparison excludes human review. Freehand itself does not provide a sandbox.
+Freehand exposed one `bash` tool. On Terminal-Bench 4 another shell-only harness, mini-swe-agent, scored 53.7% against Freehand’s 57.1% (p. 9). The harnesses also differed in instructions and timeouts. Tool count alone does not explain the result. The price comparison excludes human review. Freehand itself does not provide a sandbox.
 
 **Project decision:** Test the model and harness together. Keep the same external permissions, isolation and budget. A simpler harness must not gain access to more resources merely to make the comparison possible.
 
@@ -58,13 +58,43 @@ This comparison changed several harness behaviors together. It does not isolate 
 
 ## What to test beyond prompts
 
-These engineering reports and tutorials suggest experiments. They do not establish which tools or methods will work for our projects.
+### Measure tool failures before changing the tools
+
+Start with a pilot of 20–50 representative tasks from our own work, including failures. This is a starting point for finding problems, not a sample size that establishes an improvement. Reserve some tasks before inspecting failures. Keep the starting revision, model, permissions, budget and acceptance checks fixed for each pair of runs.
+
+| Question | What to count |
+| --- | --- |
+| Did the call fail? | Divide failed calls by calls with a known outcome. Group failures by invalid input, missing path, rejected edit or timeout. A test that correctly reports a defect is not a tool failure. Report missing outcomes separately. |
+| Was the tool a poor choice? | Review a sample against the tools available at that step. Count avoidable calls out of reviewed calls. Reading through a shell is not inherently wrong. A text search and a symbol lookup answer different questions. |
+| Did the agent get stuck? | Flag three consecutive failures with the same tool, equivalent inputs and the same error in unchanged state. Count each run once. Three is a review threshold, not a proven cutoff. |
+| What did success cost? | Report calls and tokens separately per verified task. Include failed attempts in both totals. Report coverage, time and reviewer effort. If none pass, report totals only. |
+| What reached the model? | Separate bytes produced, bytes returned after filtering and tool-result tokens present in each model request. Count the last only when observable. A result can be omitted, summarized or sent again. |
+
+[Agent Talk’s measurements](../instrumentation.md#would-a-new-tool-save-work) cannot establish that two calls had identical inputs or why the agent chose a tool. Use approved local observation or reproduce the sequence on a test repository. Keep only counts and reviewed categories, not transcripts, arguments, paths or tool results. Mark unobservable values unknown.
 
 ### Give each task only the tools it needs
 
 [Vercel removed most of its agent’s specialized tools](https://vercel.com/blog/we-removed-80-percent-of-our-agents-tools). Its replacement used a sandbox and well-documented files. It took fewer steps on five internal data queries. The team changed more than the tool count. One shell can also expose more capabilities than several narrow tools.
 
 Start with no tools for a plan based on supplied facts. For a code search, offer only approved read and search operations. Do not give the agent edit or release access. Compare a small selection with a larger one under the same permissions. Count wrong tool choices, missing capabilities and failed tasks. A prompt cannot enforce these limits.
+
+For a large catalog, compare loading all definitions with keeping common tools visible and finding the rest on demand. [Anthropic’s Tool Search tests](https://www.anthropic.com/engineering/advanced-tool-use) reported higher accuracy on internal MCP evaluations with large catalogs. Measure definition tokens saved against extra discovery calls, latency and missed tools. Check what the harness actually sends. MCP alone does not specify which definitions the model sees.
+
+### Make each call easier to recover from
+
+Suppose an edit fails three times. Before replacing the editor, test whether the agent can tell why the first call failed. [Anthropic’s tool design guide](https://www.anthropic.com/engineering/writing-tools-for-agents) recommends actionable errors, precise descriptions and bounded responses. Try [controlled English](https://www.asd-ste100.org/) to remove ambiguity. Test the wording against the same examples rather than assuming it prevents retries.
+
+| Change one thing | Example | Check for regressions |
+| --- | --- | --- |
+| Explain the failure | Instead of “Edit failed”, return “Two matches at lines 42 and 86. Nothing changed. Read the surrounding lines and include a unique anchor.” Report only facts the tool checked. | Did the next call fix the problem? Did it edit the right location? |
+| Clarify the description | “Use `read` for a known workspace file. Use `search` to find text. Paths are workspace-relative. Lines start at 1. Example: `read(path='src/util.ts', offset=38, limit=13)`.” | Test confusing alternatives and invalid inputs. Count extra definition tokens. |
+| Limit output | Show the first and last lines, preserve original line numbers, state what was omitted and give a valid next offset. Remove progress bars, not distinct warnings. | Count follow-up reads and errors missed in the omitted section. |
+| Accept harmless variations | Map an unambiguous parameter alias before validation. For an indentation mismatch, suggest a location rather than silently changing the match. | Reject conflicting inputs, stale or ambiguous edits and paths that escape the workspace. Never infer permission for a destructive action. |
+| Return scoped checks | After an edit, include bounded diagnostics from an authorized check. Label errors “new” only with a comparable pre-edit result. Distinguish a failed check from one that did not run. | Compare time to correction against check latency and extra output. Keep independent verification separate. |
+
+**Test edit formats per model version.** [OpenAI’s GPT-5.1 guide](https://developers.openai.com/cookbook/examples/gpt-5/gpt-5-1_prompting_guide/) reports a 35% reduction in the `apply_patch` failure rate with its named tool. That result does not compare patches with string replacement. [Anthropic’s editor contract](https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool) requires one exact match for `str_replace`.
+
+[OpenCode v1.2.27 selects tools by model ID](https://github.com/anomalyco/opencode/blob/v1.2.27/packages/opencode/src/tool/registry.ts#L149-L152), [selects prompts](https://github.com/anomalyco/opencode/blob/v1.2.27/packages/opencode/src/session/system.ts#L23-L27) and [returns diagnostics after edits](https://github.com/anomalyco/opencode/blob/v1.2.27/packages/opencode/src/tool/edit.ts#L145-L156). These examples do not establish how every model was trained. Compare both rejected edits and incorrect edits that applied successfully.
 
 ### Make each call faster or more useful
 
@@ -80,6 +110,12 @@ The [prompt catalog](../prompts.md) includes guidance for `fd`, `rg` and Hashlin
 - **Engineering methods.** [Ponytail](https://ponytail.dev/) asks whether existing behavior or a standard tool already solves the problem. Compare the same task with and without [our reusable guidance](../../prompts/base/8843e07b0273-ponytail.md). For sign-in, check whether the agent reuses the session check. Compare unnecessary dependencies, defects and review time, not just lines added.
 - **Agents and harnesses.** [Philipp Schmid’s harness article](https://www.philschmid.de/agent-harness-2026) argues for replaceable components. [AgentsPulse’s harness review](https://agentspulse.github.io/tutorials/unhobbling-agent-harnesses/) distinguishes unnecessary steps from safeguards. Try removing one redundant handoff or repeated lookup at a time. Repeat for each model version. Keep independent verification, permission checks and stale-edit protection.
 - **Learning from attempts.** The [AgentsPulse review of self-evolving agents](https://agentspulse.github.io/tutorials/self-evolving-agents-review-en/) asks what changes persist after feedback. For Agent Talk, propose one versioned change to a tool, prompt or working method. Test it on unseen tasks. Keep the previous version available. Only the owner can approve adoption. Logs do not authorize an agent to change its own rules.
+
+### Retest the change on unseen tasks
+
+[Harness²](https://arxiv.org/abs/2610.14224v1) proposes changes, runs candidates on the same task under matched conditions and combines useful changes. The authors explicitly distinguish this comparison from verifying correctness. A change that repairs one example may fail elsewhere.
+
+For Agent Talk, group failures by cause. Propose one versioned change and reproduce the original failure. Then use the [paired comparison below](#a-comparison-agent-talk-should-support) on the reserved tasks. Reject changes that hide failures or weaken a check, even if they reduce retries. The owner chooses which trials to run and whether to adopt a change. Do not retry tasks or change the harness automatically.
 
 ## The rebuild test
 
