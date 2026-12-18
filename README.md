@@ -32,7 +32,7 @@ The next developer still has to connect those records. Which instructions did th
 
 Agent Talk should connect each requirement to the work, the checks and the reviewer’s decision. We want to do this in **a few thousand lines of code at most**. One application should coordinate the work without a separate workflow for every model or provider.
 
-The design separates four things:
+The [design summary](docs/design.md) follows the work from specification to independent assessment. To run one task, Agent Talk separates four responsibilities:
 
 - A **task** describes one result and how to check it. It is **atomic** if a reviewer can accept or reject that result independently.
 - A **prompt** gives the agent reusable instructions. A **skill** packages instructions and sometimes tools for a particular activity.
