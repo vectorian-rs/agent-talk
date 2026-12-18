@@ -701,6 +701,12 @@ defmodule AgentTalk.HubTest do
     refute html =~ ctx.token
   end
 
+  defp export(port, id, result) do
+    {:ok, pid} = AgentTalk.OTLP.export(port, id, result)
+    ref = Process.monitor(pid)
+    assert_receive {:DOWN, ^ref, :process, ^pid, _}, 2500
+  end
+
   test "a lost reply, redirect and 503 do not replay a trace POST", ctx do
     counter = :atomics.new(1, [])
 
@@ -727,9 +733,7 @@ defmodule AgentTalk.HubTest do
 
     for i <- 1..4 do
       id = String.duplicate(to_string(i), 32)
-      {:ok, pid} = AgentTalk.OTLP.export(port, id, {:assessment, "failed"})
-      ref = Process.monitor(pid)
-      assert_receive {:DOWN, ^ref, :process, ^pid, _}, 2500
+      export(port, id, {:assessment, "failed"})
       assert [%{"traceId" => ^id}] = spans(ctx)
       assert :atomics.get(counter, 1) == i
     end
@@ -779,6 +783,27 @@ defmodule AgentTalk.HubTest do
     end
 
     assert File.read!(Path.join(dir, "launches")) == String.duplicate("launch\n", 4)
+  end
+
+  test "OTLP costs are doubles, and token counts fit signed int64", ctx do
+    {_, port} = collector(ctx)
+    max = 9_223_372_036_854_775_807
+
+    for {cost, expected} <- [{0, 0.0}, {2, 2.0}, {0.125, 0.125}] do
+      msg = %{role: "assistant", usage: %{cost: %{total: cost}}}
+      event = JSON.encode!(%{type: "message_end", message: msg}) <> "\n"
+      {metrics, _} = AgentTalk.Pi.read([event], %{"tools" => []})
+      metrics = %{metrics | "input" => max, "cacheRead" => 1, "cacheWrite" => 0, "output" => max}
+      result = {:attempt, [0, 1, "plan", "-"], 1, "finished", 0, metrics}
+      export(port, String.duplicate("a", 32), result)
+      [attempt, agent] = spans(ctx)
+      refute Map.has_key?(fields(attempt), "agent_talk.cost")
+      attrs = Map.new(agent["attributes"], &{&1["key"], &1["value"]})
+      assert attrs["agent_talk.cost"] === %{"doubleValue" => expected}
+      assert attrs["agent_talk.currency"] == %{"stringValue" => "USD"}
+      assert attrs["gen_ai.usage.output_tokens"] == %{"intValue" => to_string(max)}
+      refute Map.has_key?(attrs, "gen_ai.usage.input_tokens")
+    end
   end
 
   test "missing usage and unapproved Pi identifiers stay out of traces and logs", ctx do

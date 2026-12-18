@@ -66,6 +66,7 @@ defmodule AgentTalk.OTLP do
   defp agent(id, %{"activity" => activity} = pi, error) do
     # Pi reports uncached input separately. GenAI input includes both cache counts.
     counts = [pi["input"], pi["cacheRead"], pi["cacheWrite"]]
+    cost = if is_number(pi["cost"]), do: :erlang.float(pi["cost"])
 
     fields = %{
       "gen_ai.operation.name" => "invoke_agent",
@@ -77,8 +78,8 @@ defmodule AgentTalk.OTLP do
       "gen_ai.usage.output_tokens" => pi["output"],
       "gen_ai.usage.cache_read.input_tokens" => pi["cacheRead"],
       "gen_ai.usage.cache_creation.input_tokens" => pi["cacheWrite"],
-      "agent_talk.cost" => pi["cost"],
-      "agent_talk.currency" => if(is_number(pi["cost"]), do: "USD")
+      "agent_talk.cost" => cost,
+      "agent_talk.currency" => cost && "USD"
     }
 
     agent = span(id, root(id), "invoke_agent pi", pi["start_ns"], pi["end_ns"], fields, error)
