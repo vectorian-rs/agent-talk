@@ -18,7 +18,7 @@ AUTH-4 requires AUTH-1 and AUTH-3. If a reviewer omits evidence for AUTH-1, expl
 
 - Require the owner to select exactly one finished, verified attempt per dependency from the active project and revision. Verify both references at preview and admission. Refuse unavailable local evidence. Bind the selected attempts and references into the task pin. Changing a selection requires fresh approval.
 - Pass references, not private artifact contents or sibling tasks. Do not copy changes into a later snapshot. Require a separate explicit request for AUTH-4.
-- Group similar attempts by project, agent, profile, model and prompt version on the authenticated comparisons page. Show sample sizes, assessment coverage, duration and reported cost separately from verified outcomes. Do not infer success from exit 0. Keep missing values unknown.
+- Group similar attempts by project, agent, profile, model and prompt version on the authenticated comparisons page. Show sample sizes, assessment coverage, duration and reported cost separately from verified outcomes. Do not infer success from exit 0. Keep missing values unknown. These summaries describe history. They are not [controlled comparisons](07-comparisons.md).
 
 ## Verify
 

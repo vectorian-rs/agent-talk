@@ -22,6 +22,14 @@ Build the read-only dashboard before retaining private evidence. Use one fresh s
 
 See the [UI stack decision and page map](implementation/05a-dashboard.md#stack-decision) before changing any browser route.
 
+## After the server MVP
+
+These plans measure delivery, not server acceptance. They add no MVP release gates. Use the same session rules for implementation. Start with synthetic cases. Each live trial requires separate approval.
+
+| Order | Plan | Result to verify |
+|---|---|---|
+| 7 | [Controlled comparisons](implementation/07-comparisons.md) | Compare matched work across configurations. Include failed attempts, review and correction. |
+
 ## Start a session
 
 Use a clean checkout of `vectorian-rs/agent-talk`. Record the approved main commit after the preceding merge.
