@@ -15,7 +15,7 @@
         </svg>Agent Talk
       </a>
       <nav aria-label="Main">
-        <%= for {name, path} <- [{"Overview", "/"}, {"Attempts", "/runs"}] do %>
+        <%= for {name, path} <- [{"Overview", "/"}, {"Attempts", "/runs"}, {"Review", "/review"}] do %>
           <a href="<%= path %>"<%= if name == title, do: ~s( aria-current="page") %>><%= name %></a>
         <% end %>
       </nav>

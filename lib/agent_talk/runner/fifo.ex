@@ -7,7 +7,9 @@ defmodule AgentTalk.Runner.Fifo do
 
   def run(dir, job, launch, supervise) do
     pi = job.command["pi"]
-    streams = if pi, do: [:stdout, :stderr], else: [:stderr]
+
+    streams =
+      if pi || "output" in (job.command["retain"] || []), do: [:stdout, :stderr], else: [:stderr]
 
     pipes =
       for name <- streams do

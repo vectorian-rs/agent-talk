@@ -19,7 +19,7 @@ flowchart LR
     Worker -->|Status and usage| SQLite
     Worker -->|Approved content| Artifacts[Local artifacts]
     Artifacts -->|Authorized retrieval| API
-    SQLite --> UI[Read-only dashboard]
+    SQLite --> UI[Dashboard and private review]
   end
   Catalog[Prompt catalog and project settings] --> API
   Worker -->|Task on stdin| Child[Pi or registered command]
@@ -32,7 +32,7 @@ flowchart LR
 |---|---|
 | CLI | Read user input, call the API and print the response. Never start a harness or parse its output. |
 | API | Authenticate, validate, resolve prompts, persist attempts and supervise workers. Only the server records execution results. |
-| UI | Render read-only HTML from server queries. Keep private details behind browser authentication. |
+| UI | Render public summaries. Require a separate reviewer session for results, independent checks and decisions. |
 
 ## R1. Submit and control one attempt
 
@@ -56,6 +56,7 @@ Reject executable paths, arguments, environment overrides, working directories a
 | `status` | `POST /tasks/status` | Inferred project and checkout → active plan revision and ordered task progress. Read only. |
 | `preview` | `POST /tasks/preview` | Inferred project and checkout, task ID → one resolved task and review pins. Create no attempt. |
 | `run-task` | `POST /tasks/run` | Same selection, reviewed pins and request ID → attempt ID. Never dispatch other tasks. |
+| `review` | `POST /review-code` | Empty JSON object → one short-lived sign-in code. Revoke any previous code or reviewer session. |
 | `show` | `GET /attempts/{id}` | Attempt ID → state, execution details, assessment and available output or its absence reason. |
 | `cancel` | `POST /cancel` | Attempt ID → cancellation status. Stop only that attempt's process group. |
 | `assess` | `POST /assess` | Finished attempt ID, decision, evidence reference and optional evaluation record → one immutable assessment. |
@@ -137,7 +138,7 @@ Create one trace per attempt. Link its trace ID to SQLite. Use [GenAI convention
 
 Use `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.response.model`, `gen_ai.usage.*` and `error.type` when known.
 Use `agent_talk.*` for attempt fields. Report aggregate usage when request boundaries remain unknown. Never infer model calls from message counts.
-Keep identifiers off metric dimensions. Exclude payloads, paths, credentials, raw errors and feedback from telemetry, logs and HTML.
+Keep identifiers off metric dimensions. Exclude payloads, paths, credentials, raw errors and feedback from telemetry, logs and public HTML.
 Bound exporter retries. Export failure must leave local execution, assessment and retrieval available.
 
 ## R3. Keep local evidence for verification and GEPA
@@ -163,15 +164,16 @@ For [GEPA](gepa.md), recover the candidate text, case input, generated result, n
 Score all required checks passing as 1 and demonstrated failure as 0. Leave infrastructure failures and missing evidence unscored.
 Exclude incomplete cases from export. Keep validation and test cases out of reflection. Require approval before any GEPA export.
 
-## R4. Inspect work in a read-only browser UI
+## R4. Inspect work and review results
 
 Serve complete HTML pages from the same loopback hub. Use [Plug, EEx and local CSS](implementation/05a-dashboard.md#stack-decision).
 Navigation, filters and pagination must work by URL with scripts disabled and no external network access.
 
 - Show active attempts, the newest 100 attempts and totals by project, profile, stage and prompt digest. Show duration, exit and assessment separately. Exclude unfinished attempts from mean duration.
 - Allow only existing non-sensitive summary fields on public loopback pages. Never put task labels, attempt IDs, private text or credentials in those pages.
-- Require authenticated browser access for project plans, attempt details and detailed comparisons. Browser access grants no API or execution authority.
-- Keep retained artifacts in the authenticated API, not HTML. No browser controls for execution, cancellation, assessment, approval or deployment.
+- The operator explicitly opens review access with the authenticated CLI. Exchange a short-lived, single-use code for one revocable local session. Never send the API credential to the browser. Require an exact same-origin POST and a session-bound form token for changes after sign-in. No credentials in URLs.
+- Private review may show attempt labels, state, exit, diagnostics, approved output, named changes and independent evidence. Revalidate permission and expiry on every read. Escape all content. Never render task bodies, stdin, private instructions or raw streams.
+- Allow only explicit independent checks and one irreversible decision through the existing assessment rules. Browser access grants no API, execution, cancellation, approval or deployment authority. Keep submission on the CLI for this increment.
 
 ## Acceptance scenarios
 
@@ -184,7 +186,7 @@ Navigation, filters and pagination must work by URL with scripts disabled and no
 | R2.S2 | Stream split, duplicate, malformed and oversized Pi records alongside stderr. Slow storage and disconnect Honeycomb. | Bound memory, drain both streams, preserve exit, flag loss and verify exported fields against a local collector. |
 | R3.S1 | Run two projects, restart, replay one manifest and race two assessments. | Preserve history, match exact bytes, reject altered files and accept one decision. Show correct totals and newest 100. |
 | R3.S2 | Evaluate passing, failing and incomplete synthetic cases with retention enabled and disabled. | Recover approved examples locally. Score 1, 0 or unset. Exclude private markers from exports and respect expiry. |
-| R4.S1 | Open the overview and filtered history directly without scripts. Try protected routes before sign-in, after sign-in and after expiry. | Show accurate summaries and stable navigation. Restrict details to authorized sessions. Never expose private artifacts or change execution state. |
+| R4.S1 | Open the overview and filtered history directly without scripts. Try protected routes before sign-in, after sign-in and after expiry. | Show accurate summaries and stable navigation. Restrict details to authorized sessions. Keep summaries public and private results session-only. Reject forged writes. Record one explicit assessment without changing execution state. |
 
 ## Scope and release
 

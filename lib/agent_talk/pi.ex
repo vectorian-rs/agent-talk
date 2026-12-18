@@ -1,5 +1,5 @@
 defmodule AgentTalk.Pi do
-  @moduledoc "Bounded Pi JSONL accounting. Never persist raw events or answer text."
+  @moduledoc "Bounded Pi JSONL accounting. Keep final answer text separate from metrics."
   @limit 1_048_576
   @tokens ~w(input output cacheRead cacheWrite)
   @counts ~w(messages tools errors discarded)
@@ -168,8 +168,8 @@ defmodule AgentTalk.Pi do
     m = if msg["stopReason"] in ["error", "aborted"], do: increment(m, "errors"), else: m
 
     answer =
-      case msg["content"] do
-        blocks when is_list(blocks) ->
+      case {msg["stopReason"], msg["content"]} do
+        {reason, blocks} when reason in [nil, "stop"] and is_list(blocks) ->
           for %{"type" => "text", "text" => text} <- blocks, is_binary(text), into: "", do: text
 
         _ ->

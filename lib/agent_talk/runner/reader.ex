@@ -66,7 +66,18 @@ defmodule AgentTalk.Runner.Reader do
   end
 
   defp parse(:stderr, chunks, _), do: Diagnostics.read(chunks)
-  defp parse(:stdout, chunks, pi), do: elem(Pi.read(chunks, pi), 0)
+
+  defp parse(:stdout, chunks, nil) do
+    output =
+      Enum.reduce(chunks, "", fn
+        chunk, acc when byte_size(acc) + byte_size(chunk) <= 65_536 -> acc <> chunk
+        _, _ -> nil
+      end)
+
+    {nil, output}
+  end
+
+  defp parse(:stdout, chunks, pi), do: Pi.read(chunks, pi)
 
   def finish(nil), do: nil
 

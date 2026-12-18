@@ -135,6 +135,42 @@ defmodule AgentTalk.ConfigTest do
     end
   end
 
+  test "only planned profiles can retain named snapshot files", ctx do
+    profile = %{"retention_days" => 1, "retain" => ["changes"], "change_paths" => ["src/file"]}
+
+    task = %{
+      "harness" => "test",
+      "version" => "1",
+      "model" => "test",
+      "target" => "api",
+      "tools" => []
+    }
+
+    write = fn policy ->
+      raw = update_in(ctx.raw, ["projects", "p1", "profiles", "a1"], &Map.merge(&1, policy))
+      File.write!(ctx.path, JSON.encode!(raw))
+    end
+
+    write.(profile)
+    reject(ctx)
+    planned = Map.put(profile, "task", task)
+    write.(planned)
+    Config.load!(ctx.catalog, ctx.path)
+
+    for paths <- [
+          [],
+          ["/absolute"],
+          ["../escape"],
+          ["src/../file"],
+          ["a", "a"],
+          ["a/./b"],
+          [".git/config"]
+        ] do
+      write.(%{planned | "change_paths" => paths})
+      reject(ctx)
+    end
+  end
+
   test "validate fixed command, allowlist and limits", ctx do
     for {key, value} <- [
           {"executable", "cat"},
@@ -152,6 +188,9 @@ defmodule AgentTalk.ConfigTest do
           {"timeout_ms", 86_400_001},
           {"retention_days", -1},
           {"retention_days", 366},
+          {"retain", ["output"]},
+          {"change_paths", ["../escape"]},
+          {"report", "v1"},
           {"shell", true}
         ] do
       bad = put_in(ctx.raw, ["projects", "p1", "profiles", "a1", key], value)

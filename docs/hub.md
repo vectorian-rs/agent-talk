@@ -16,14 +16,17 @@ agent-talk preview TASK
 agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
 agent-talk cancel ATTEMPT
 agent-talk show ATTEMPT
-agent-talk assess ATTEMPT verified|failed [--output DIGEST --evidence DIGEST]
+agent-talk review
+agent-talk evidence ATTEMPT < checks.txt
+agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
 ~~~
 
 - `compose` previews [instructions](prompts.md#profiles) as JSON or readable text. It creates no attempt.
 - `track` submits a registered check with empty stdin. `run` adds the reviewed prompt and a Task heading to plain UTF-8 text (1–65,536 bytes, not blank). The hub adds a final newline if needed. Do not send a complete task preview.
 - Both print the attempt ID on acceptance (HTTP 202). You can close the terminal. A zero CLI exit means acceptance, not completion. The server rejects command, directory and environment overrides.
 - `cancel` requests a stop for one active attempt ID. Success prints nothing. Use `show` to check the result. If the command finishes first, its result stands. A deadline stops the same process group.
-- `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. `assess` records one decision after completion. Success prints nothing.
+- `review` requests a one-time [browser review](#review-in-the-browser) code through authenticated `POST /review-code`.
+- `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. It also returns [approved private results](#retain-private-results). `evidence` saves independent checks before assessment. `assess` records one decision after completion. Success prints nothing.
 
 PROJECT selects a registration. PROFILE selects its command. For `run` and `track`, TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints and task approval pins. Check history before retrying. Preview planned tasks again and have the owner review the new pins.
 
@@ -79,7 +82,17 @@ After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id exam
 
 [Attempts](http://127.0.0.1:4737/runs) shows up to 100 attempts per page, newest first. Enter an exact project ID, choose a state or combine both. Bookmark the resulting URL, for example [finished attempts for p1](http://127.0.0.1:4737/runs?project=p1&state=finished). Use **Refresh** to read the latest state. Times are UTC. A dash means no value was recorded.
 
-Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the authenticated CLI for individual attempt details and actions.
+Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the CLI to start or cancel work. Open **Review** for private results.
+
+### Review in the browser
+
+1. Enable [retention](#retain-private-results) before running the task. For code, select output, changes, the paths to inspect and evidence. The hub cannot recover deleted snapshots.
+2. Run `agent-talk review` in a private terminal. Paste the one-time code into [Review](http://127.0.0.1:4737/review) within two minutes. Never enter the API credential. Issuing another code invalidates the previous code and session.
+3. Select an attempt. Read the answer and changed files. Compare the resulting text with the displayed source commit. A deletion is explicit. Unlisted paths were not captured. The hub does not apply changes or run checks for you.
+4. Check the exact result independently. If evidence retention is enabled, save your observations once, without secrets. For a prerequisite, select the reviewed result to link it to these checks. Use the [CLI](#record-independent-checks) for external references.
+5. Choose **Verified** or **Failed** and record the decision once. Leave the decision open if you lack evidence. It does not approve or start anything. Sign out when finished.
+
+Review grants access to approved results and assessment across the hub for 15 minutes or until sign-out or restart. Use a trusted local browser and host: HTTP cookies are not isolated by port. Do not share the code, session or screen. Task bodies and stdin remain CLI/API-only. Both review and the public dashboard work without scripts.
 
 ## Activate a reviewed plan
 
@@ -124,9 +137,9 @@ If the owner approves **this execution**, add a project field `"approvals":{"AUT
 "$AT" run-task AUTH-1 --prompt-pin PROMPT_PIN --task-pin TASK_PIN --request-id account-1
 ~~~
 
-The result is an attempt ID. The worker runs in a temporary copy of the pinned tree without Git history or task definitions. It deletes the copy on normal cleanup. Changes do **not** go back to your checkout. Use a command with an independently reviewable external result. The hub does not retain files or answers.
+The result is an attempt ID. The worker runs in a temporary copy of the pinned tree without Git history or task definitions. It deletes the copy on normal cleanup. Changes do **not** go back to your checkout. Before submission, [enable retention](#retain-private-results) or arrange to save results outside the hub.
 
-After independent checks, `assess ATTEMPT verified --output DIGEST --evidence DIGEST` records two lowercase SHA-256 references to the external result and evidence. The owner verifies the actual content. To use this result in AUTH-4, explicitly select both verified attempts in the project registration:
+After [independent checks](#record-independent-checks), record the decision with references to both the result and the evidence. To use this result in AUTH-4, explicitly select both verified attempts in the project registration:
 
 ~~~json
 "bindings":{"AUTH-4":{"AUTH-1":"ATTEMPT_ID_1","AUTH-3":"ATTEMPT_ID_3"}}
@@ -148,7 +161,7 @@ Preview the instructions, tool policy and digest for a planning task:
 "$AT" compose --text @plan
 ~~~
 
-Paste the value after `Digest:`. The pin covers the prompt, not private task text. The registered command reads stdin. The hub discards raw output. Inspect `diagnostics` in `show` for stderr counts and error hints.
+Paste the value after `Digest:`. The pin covers the prompt, not private task text. The registered command reads stdin. The example profile discards stdout. Inspect `diagnostics` in `show` for stderr counts and error hints.
 
 ~~~sh
 printf 'Reviewed digest: '
@@ -166,13 +179,64 @@ read -r id
 "$AT" show "${id:?}"
 ~~~
 
-Compare the actual effects with acceptance criteria. A successful cat command cannot prove that sign-in works. Record `verified` only for independently checked results.
+Compare the actual effects with acceptance criteria. A successful cat command cannot prove that sign-in works. Record `verified` only for independently checked results. For a standalone attempt:
 
 ~~~sh
 "$AT" assess "$id" verified
 ~~~
 
 Use `failed` instead for a demonstrated failure. Leave missing evidence unassessed. Each completed attempt accepts one decision.
+
+## Retain private results
+
+By default, the hub keeps metadata only. To review a result after the snapshot is gone, the owner must select what to keep **before submission**. Add these fields to the private planned profile for AUTH-1, using the actual project paths:
+
+~~~json
+"retain": ["output", "changes", "evidence"],
+"change_paths": ["lib/account.ex", "test/account_test.exs"],
+"retention_days": 7
+~~~
+
+Restart the hub. Preview the task again and review its new pin. For an answer only, use `"retain": ["output"]` and set `retention_days`. Do not include `change_paths` in that case.
+
+| Kind | What the hub can keep |
+|---|---|
+| `task` | Task text from `run` or the selected task as JSON from `run-task`. A tracked command has no task body. |
+| `stdin` | Exact input prepared for the command, including instructions. This is not a record of what the model saw. |
+| `output` | Plain stdout or the final text of a complete Pi reply. Add `"report": "v1"` to require a [structured report](contracts.md#4-result). |
+| `changes` | Planned tasks only. A JSON list of changed paths with new text and executable flag, or `file: null` for deletion. Compare with the pinned commit. |
+| `evidence` | Independent check results submitted once by the reviewer, not the agent's report. |
+
+Select at most 16 distinct relative file paths, each up to 256 bytes. Use letters, digits, underscores, hyphens and non-leading dots in each component. The hub rejects links and unsupported files. An empty change list means **no changes at those paths**. It says nothing about other files.
+
+Use authenticated `show` (`GET /attempts/{id}`). An available entry in `artifacts` includes `content`, byte count, expiry in Unix seconds and a `local:KIND:PIN` reference. An absent kind or `not_retained` means retention was not enabled or is no longer permitted. `incomplete` means no usable result yet, failed capture or failed validation. `missing` means a recorded file is gone. `expired` means its time has elapsed. Do not interpret these states as an empty result.
+
+Keep the response private. Do not select content that can include secrets. The hub does not redact arbitrary text. It keeps UTF-8 without NUL, up to 64 KiB per artifact. It reserves up to 1,024 slots per database, one per selected kind. If the full request does not fit, the command still runs without capture. Missing evidence does not justify verification.
+
+Files are owner-only beside the private configuration, outside Git. Keep that directory with the database. Expiry starts at admission (1–365 days). The hub refuses expired reads immediately and attempts deletion at startup and once a minute, up to 100 files per pass. It checks current permission and a project-keyed fingerprint on each read. Rotating the credential invalidates local references. Use external storage for results that must outlast these limits.
+
+### Record independent checks
+
+Review the exact candidate. For AUTH-1, check account access with no cookie, an invalid cookie and a valid session. Save the observations without credentials in `checks.txt`. Use the [attempt ID](#review-an-attempt) in `id`. Wait for `finished`. Inspect the result, then upload the checks before assessment:
+
+~~~sh
+"$AT" show "$id"
+"$AT" evidence "$id" < checks.txt
+~~~
+
+`evidence` sends `{"id":"ATTEMPT","content":"..."}` to `POST /evidence`. It returns a JSON `reference`. It does not record a decision. If all required checks passed, enter the complete `changes` reference from `show` and the evidence reference:
+
+~~~sh
+printf 'Output reference: '
+read -r output
+printf 'Evidence reference: '
+read -r evidence
+"$AT" assess "$id" verified --output "$output" --evidence "$evidence"
+~~~
+
+For an answer rather than a code change, use its `output` reference. Either reference can instead be the lowercase SHA-256 digest of an independently stored result. The reviewer must check external content. The hub cannot verify its availability or the reviewer's independence.
+
+A verified task that supplies another task in its original plan needs both references. Without them the hub returns HTTP 422 and leaves the decision open. A malformed or partial pair is invalid. The hub checks local references against that attempt at assessment, dependent preview and submission. Expiry prevents a new handoff but does not erase the decision.
 
 ## Observe a Pi session
 

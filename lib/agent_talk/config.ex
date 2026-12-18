@@ -19,6 +19,7 @@ defmodule AgentTalk.Config do
 
       %{
         catalog: catalog,
+        private_dir: Path.dirname(file),
         token_hash: :crypto.hash(:sha256, token),
         projects: registry,
         otlp_port: config["otlp_port"]
@@ -53,7 +54,7 @@ defmodule AgentTalk.Config do
     end
   end
 
-  defp private?(path, owner, type) do
+  def private?(path, owner, type) do
     case File.lstat(path) do
       {:ok, %{type: ^type, uid: ^owner, mode: mode}} -> Bitwise.band(mode, 0o077) == 0
       _ -> false
@@ -149,7 +150,10 @@ defmodule AgentTalk.Config do
     env = Map.get(profile, "env", [])
     retention = Map.get(profile, "retention_days", 0)
 
-    unless Map.keys(profile) -- ~w(executable args env timeout_ms retention_days task pi) == [] and
+    unless Map.keys(profile) --
+             ~w(executable args env timeout_ms retention_days task pi retain change_paths report) ==
+             [] and
+             AgentTalk.Results.valid_policy?(profile) and
              (not Map.has_key?(profile, "task") or policy?(profile["task"])) and pi?(profile) and
              absolute?(exe) and File.regular?(exe) and System.find_executable(exe) == exe and
              is_list(args) and Enum.all?(args, &string?/1) and

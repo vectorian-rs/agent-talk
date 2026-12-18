@@ -85,9 +85,16 @@ select { min-width: 11rem; }
 button { cursor: pointer; color: var(--paper); background: var(--ink); border-color: var(--ink); padding-inline: 1.5rem; }
 form a { line-height: 2.625rem; }
 .pages { margin-top: 1.5rem; justify-content: center; }
+.heading form { margin: 0; }
+main, dl { overflow-wrap: anywhere; }
+pre, textarea { font: .9rem/1.6 var(--mono); background: var(--surface); padding: 1rem; border: 1px solid var(--line); }
+pre { overflow: auto; max-height: 32rem; tab-size: 4; }
+.checks { flex: 1 1 30rem; min-width: 0; }
+textarea { display: block; width: 100%; margin-top: .4rem; border-color: var(--stroke); border-radius: .25rem; color: var(--ink); resize: vertical; }
 
 @media (width < 42em) {
   .bar, .bar nav { gap: 1rem; }
+  dd { font-size: 1.6rem; }
   .brand { font-size: 1.25rem; }
   .refresh span { display: none; }
   main { padding-block: 2rem; }
@@ -97,7 +104,7 @@ form a { line-height: 2.625rem; }
   label { flex: 1 1 11rem; min-width: 0; }
   th, td { padding-inline: .5rem; }
 }
-@media (width < 28em) {
+@media (width < 32em) {
   .bar { flex-wrap: wrap; height: auto; padding-top: 1rem; gap: .25rem; }
   .bar nav { order: 1; width: 100%; height: 2.75rem; }
   label { flex-basis: 100%; }

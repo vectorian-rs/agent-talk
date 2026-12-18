@@ -27,6 +27,11 @@ defmodule AgentTalk.CLI do
     end
   end
 
+  defp dispatch(["review"]) do
+    IO.puts(post("review-code", %{})["code"])
+    0
+  end
+
   defp dispatch([action]) when action in ~w(activate status),
     do: print(post("tasks/" <> action, project!()))
 
@@ -76,6 +81,11 @@ defmodule AgentTalk.CLI do
 
   defp dispatch(["compose" | parts]), do: print(compose(parts))
 
+  defp dispatch(["evidence", id]) do
+    unless attempt_id?(id), do: usage()
+    print(post("evidence", %{id: id, content: read_text()}))
+  end
+
   defp dispatch(["assess", id, outcome | args]) do
     unless attempt_id?(id) and outcome in ~w(verified failed), do: usage()
 
@@ -102,7 +112,7 @@ defmodule AgentTalk.CLI do
 
         {"run", _, ["--pin", pin, "--request-id", key]} ->
           validate_parts!(parts)
-          %{request_id: key, parts: parts, pin: pin, input: read_task()}
+          %{request_id: key, parts: parts, pin: pin, input: read_text()}
 
         _ ->
           usage()
@@ -144,7 +154,7 @@ defmodule AgentTalk.CLI do
     0
   end
 
-  defp read_task do
+  defp read_text do
     :ok = :io.setopts(encoding: :latin1)
     text = IO.binread(:stdio, 65_537)
 
@@ -175,7 +185,11 @@ defmodule AgentTalk.CLI do
          {:ok, response} when is_map(response) <- JSON.decode(body) do
       response
     else
-      _ -> throw({:stop, 1, "Hub request failed: #{path}"})
+      {:ok, {{_, 422, _}, _, _}} when path == "assess" ->
+        throw({:stop, 1, "This task supplies another task. Provide --output and --evidence."})
+
+      _ ->
+        throw({:stop, 1, "Hub request failed: #{path}"})
     end
   catch
     :exit, _ -> throw({:stop, 1, "Hub request failed: #{path}"})
@@ -192,7 +206,9 @@ defmodule AgentTalk.CLI do
        agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
        agent-talk cancel ATTEMPT
        agent-talk show ATTEMPT
-       agent-talk assess ATTEMPT verified|failed [--output DIGEST --evidence DIGEST]
+       agent-talk review
+       agent-talk evidence ATTEMPT < checks.txt
+       agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
        agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]
        agent-talk run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] --pin DIGEST --request-id ID < task.md
        """}

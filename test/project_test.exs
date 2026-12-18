@@ -31,7 +31,6 @@ defmodule AgentTalk.ProjectTest do
     commit = commit(root)
     db = Path.join(dir, "history.sqlite3")
     start_supervised!(AgentTalk.Runner.Group)
-    start_supervised!({Store, db})
     start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
 
     ctx = %{
@@ -65,6 +64,7 @@ defmodule AgentTalk.ProjectTest do
   defp serve(ctx, raw) do
     File.write!(ctx.config_file, JSON.encode!(raw))
     config = Config.load!(ctx.catalog, ctx.config_file)
+    start_supervised!({Store, {ctx.db, config}})
 
     server =
       start_supervised!(
@@ -82,6 +82,7 @@ defmodule AgentTalk.ProjectTest do
 
   defp review(ctx, ids \\ ~w(B1 B2)) do
     stop_supervised!(:http)
+    stop_supervised!(Store)
     plan = %{"commit" => ctx.commit, "tasks" => ids, "spec" => "auth"}
     serve(ctx, put_in(ctx.raw, ["projects", "p1", "plan"], plan))
   end
@@ -92,6 +93,17 @@ defmodule AgentTalk.ProjectTest do
   defp json(ctx, args) do
     {result, 0} = cli(ctx, args)
     JSON.decode!(result)
+  end
+
+  defp finished(ctx, id, tries \\ 10) do
+    result = json(ctx, ["show", id])
+
+    if result["state"] in ~w(accepted running) and tries > 0 do
+      finished(ctx, id, tries - 1)
+    else
+      assert result["state"] == "finished"
+      result
+    end
   end
 
   defp policy(ctx) do
@@ -158,10 +170,14 @@ defmodule AgentTalk.ProjectTest do
     {out, 0} = cli(sub, run_args(p, "req"))
     assert {^out, 0} = cli(ctx, run_args(p, "req"))
     id = String.trim(out)
-    assert %{"exit" => 0, "execution" => %{"approval" => "review-1"}} = json(ctx, ["show", id])
+    assert %{"exit" => 0, "execution" => %{"approval" => "review-1"}} = finished(ctx, id)
     path = Path.join(ctx.tmp_dir, "received")
     assert File.read!(path) == p["input"]
     assert {_, 1} = cli(ctx, ~w(preview B2))
+    assert {message, 1} = cli(ctx, ["assess", id, "verified"])
+    assert message =~ "--output"
+    assert message =~ "--evidence"
+    assert %{"outcome" => nil, "evidence" => nil} = json(ctx, ["show", id])
     evidence = Prompts.hash("checks")
     output = Prompts.hash("revision")
 
@@ -183,14 +199,315 @@ defmodule AgentTalk.ProjectTest do
     assert b["input"] =~ output
     refute b["input"] =~ "# Task B1"
     ctx = approve(ctx, b)
+    {retry, 0} = cli(ctx, run_args(p, "retry"))
+    retry = String.trim(retry)
+    assert retry != id
+    assert finished(ctx, retry)["exit"] == 0
+    newer = put_in(ctx.raw, ["projects", "p1", "bindings", "B2", "B1"], retry)
+    ctx = review(%{ctx | raw: newer})
+    assert {_, 1} = cli(ctx, ~w(preview B2))
+
+    assert {"", 0} =
+             cli(ctx, ["assess", retry, "verified", "--output", output, "--evidence", evidence])
+
+    assert {_, 1} = cli(ctx, run_args(b, "changed-binding"))
+    assert json(ctx, ~w(preview B2))["task_pin"] != b["task_pin"]
+    ctx = review(%{ctx | raw: put_in(newer, ["projects", "p1", "bindings", "B2", "B1"], id)})
+    assert json(ctx, ~w(preview B2))["input"] =~ id
     {second, 0} = cli(ctx, run_args(b, "second"))
-    assert json(ctx, ["show", String.trim(second)])["exit"] == 0
-    assert File.read!(path) == p["input"] <> b["input"]
+    assert finished(ctx, String.trim(second))["exit"] == 0
+    assert File.read!(path) == p["input"] <> p["input"] <> b["input"]
+    assert {"", 0} = cli(ctx, ["assess", String.trim(second), "verified"])
     ctx = review(ctx, ["B1"])
     plan = json(ctx, ["activate"])
     assert hd(plan["plan"]["tasks"])["attempts"] == []
     assert {_, 1} = cli(ctx, run_args(p, "stale"))
     assert {^out, 0} = cli(ctx, run_args(p, "req"))
+  end
+
+  defp browser(ctx, path, cookie \\ "", form \\ nil, origin \\ :local) do
+    url = "http://127.0.0.1:" <> Map.fetch!(Map.new(ctx.env), "AGENT_TALK_PORT")
+    target = to_charlist(url <> path)
+    headers = if cookie == "", do: [], else: [{~c"cookie", to_charlist(cookie)}]
+    origin = if origin == :local, do: url, else: origin
+
+    {method, request} =
+      if form do
+        headers = if origin, do: [{~c"origin", to_charlist(origin)} | headers], else: headers
+        {:post, {target, headers, ~c"application/x-www-form-urlencoded", URI.encode_query(form)}}
+      else
+        {:get, {target, headers}}
+      end
+
+    {:ok, {{_, code, _}, headers, body}} =
+      :httpc.request(method, request, [autoredirect: false], body_format: :binary)
+
+    {code, Map.new(headers), body}
+  end
+
+  defp sign_in(ctx) do
+    {out, 0} = cli(ctx, ["review"])
+    code = String.trim(out)
+
+    for origin <- [nil, "http://127.0.0.1:1", "null"] do
+      assert {403, _, _} = browser(ctx, "/review", "", %{code: code}, origin)
+    end
+
+    assert {303, headers, _} = browser(ctx, "/review", "", %{code: code})
+    assert headers[~c"location"] == ~c"/review"
+    header = to_string(headers[~c"set-cookie"])
+    for attr <- ["HttpOnly", "SameSite=Strict", "path=/review"], do: assert(header =~ attr)
+    assert {403, _, _} = browser(ctx, "/review", "", %{code: code})
+    hd(String.split(header, ";"))
+  end
+
+  defp csrf(page) do
+    [_, token] = Regex.run(~r/name="csrf" value="([^"]+)"/, page)
+    token
+  end
+
+  test "private review checks the signed-in result and records one decision", ctx do
+    ctx = policy(ctx)
+
+    raw =
+      update_in(
+        ctx.raw,
+        ["projects", "p1", "profiles", "planned"],
+        &Map.merge(&1, %{
+          "args" => ["-c", "printf '<script>code</script>' > added; printf '<b>answer</b>'"],
+          "retain" => ~w(output task stdin changes evidence),
+          "change_paths" => ["added"],
+          "retention_days" => 1
+        })
+      )
+
+    ctx = review(%{ctx | raw: raw})
+    json(ctx, ["activate"])
+    p = json(ctx, ~w(preview B1))
+    ctx = approve(ctx, p)
+    {out, 0} = cli(ctx, run_args(p, "browser"))
+    id = String.trim(out)
+    details = finished(ctx, id)
+    path = "/review/" <> id
+    assert {200, _, login} = browser(ctx, "/review")
+    assert login =~ "agent-talk review"
+    assert {401, _, _} = browser(ctx, path)
+    assert {401, _, _} = browser(ctx, "/review-code", "", %{}, nil)
+    cookie = sign_in(ctx)
+    assert {401, _, _} = browser(ctx, "/attempts/" <> id, cookie)
+
+    for public <- ["/", "/runs"] do
+      assert {200, _, page} = browser(ctx, public, cookie)
+      refute page =~ id
+      refute page =~ "answer"
+    end
+
+    assert {200, _, list} = browser(ctx, "/review", cookie)
+    assert list =~ path and list =~ "B1"
+    assert {200, headers, page} = browser(ctx, path, cookie)
+    assert headers[~c"cache-control"] == ~c"no-store"
+    assert page =~ "&lt;b&gt;answer&lt;/b&gt;"
+    assert page =~ "&lt;script&gt;code&lt;/script&gt;"
+    assert page =~ "added" and page =~ ctx.commit
+
+    for secret <- [
+          "<script>",
+          "# Task B1",
+          ctx.raw["token"],
+          ctx.root,
+          "Sign in once.",
+          p["task_pin"]
+        ],
+        do: refute(page =~ secret)
+
+    form = %{csrf: csrf(page), outcome: "verified", result: ""}
+    assert {403, _, _} = browser(ctx, path, cookie, %{form | csrf: csrf(list)})
+    assert {403, _, _} = browser(ctx, path, cookie, %{form | result: "stdin"})
+
+    assert {403, _, _} =
+             browser(ctx, path, cookie, %{csrf: csrf(page), checks: String.duplicate("x", 65_537)})
+
+    assert {403, _, _} = browser(ctx, path, cookie, form, "https://example.test")
+    assert {403, _, _} = browser(ctx, path, cookie, form, nil)
+    assert {422, _, _} = browser(ctx, path, cookie, form)
+    assert {303, _, _} = browser(ctx, path, cookie, %{csrf: csrf(page), checks: "<independent>"})
+    assert {409, _, _} = browser(ctx, path, cookie, %{csrf: csrf(page), checks: "overwrite"})
+    assert {200, _, page} = browser(ctx, path, cookie)
+    assert page =~ "&lt;independent&gt;"
+    # Revalidate the selected file on submission, not just when rendering the form.
+    file = Path.join(Path.dirname(ctx.config_file), "result-#{id}-changes")
+    File.rename!(file, file <> ".held")
+    assert {409, _, _} = browser(ctx, path, cookie, %{form | result: "changes"})
+    assert {200, _, missing} = browser(ctx, path, cookie)
+    assert missing =~ "Missing"
+    refute missing =~ "&lt;script&gt;code"
+    File.rename!(file <> ".held", file)
+    assert {303, _, _} = browser(ctx, path, cookie, %{form | result: "changes"})
+    assert {409, _, _} = browser(ctx, path, cookie, %{form | outcome: "failed"})
+    result = json(ctx, ["show", id])
+    assert result["outcome"] == "verified"
+    assert result["output_digest"] == details["artifacts"]["changes"]["reference"]
+    assert result["evidence"] == result["artifacts"]["evidence"]["reference"]
+    assert {200, _, decided} = browser(ctx, path, cookie)
+    assert decided =~ "Verified"
+    refute decided =~ "Record decision"
+    assert {303, _, _} = browser(ctx, "/review", cookie, %{csrf: csrf(list), logout: "1"})
+    assert {401, _, _} = browser(ctx, path, cookie)
+    assert {401, _, _} = browser(ctx, path, cookie, form)
+  end
+
+  test "review access expires, rotates and cannot survive restart", ctx do
+    {code, 0} = cli(ctx, ["review"])
+    :sys.replace_state(Store, &put_in(&1.review.expires, System.monotonic_time(:second) - 1))
+    assert {403, _, _} = browser(ctx, "/review", "", %{code: String.trim(code)})
+    cookie = sign_in(ctx)
+    assert {404, _, _} = browser(ctx, "/review/" <> String.duplicate("0", 32), cookie)
+    newer = sign_in(ctx)
+    assert {200, _, page} = browser(ctx, "/review", cookie)
+    assert page =~ "agent-talk review"
+    :sys.replace_state(Store, &put_in(&1.review.expires, System.monotonic_time(:second) - 1))
+    assert {200, _, expired} = browser(ctx, "/review", newer)
+    assert expired =~ "agent-talk review"
+    cookie = sign_in(ctx)
+    ctx = review(ctx)
+    assert {200, _, restarted} = browser(ctx, "/review", cookie)
+    assert restarted =~ "agent-talk review"
+  end
+
+  test "inspect a reviewed change and bind only available local results", ctx do
+    File.write!(Path.join(ctx.root, "edit"), "before")
+    File.write!(Path.join(ctx.root, "remove"), "old")
+    ctx = policy(%{ctx | commit: commit(ctx.root)})
+    report = File.read!("examples/checkout/report.json")
+
+    script =
+      """
+      /bin/cat >/dev/null
+      printf new > added
+      /bin/chmod +x added
+      printf 'after ✓' > edit
+      /bin/rm remove
+      printf private-unlisted > unlisted
+      printf '%s' '$REPORT'
+      """
+      |> String.replace("$REPORT", report)
+
+    raw =
+      update_in(
+        ctx.raw,
+        ["projects", "p1", "profiles", "planned"],
+        &Map.merge(&1, %{
+          "args" => ["-c", script],
+          "retention_days" => 1,
+          "retain" => ~w(task stdin output changes evidence),
+          "report" => "v1",
+          "change_paths" => ~w(added edit remove agent-talk.toml)
+        })
+      )
+
+    ctx = review(%{ctx | raw: raw})
+    json(ctx, ["activate"])
+    p = json(ctx, ~w(preview B1))
+    ctx = approve(ctx, p)
+    {out, 0} = cli(ctx, run_args(p, "edit"))
+    id = String.trim(out)
+    result = finished(ctx, id)
+    assert result["exit"] == 0
+    assert result["outcome"] == nil
+    artifacts = result["artifacts"]
+    assert JSON.decode!(artifacts["task"]["content"]) == p["task"]
+    assert artifacts["stdin"]["content"] == p["input"]
+    assert artifacts["output"]["content"] == report
+
+    assert JSON.decode!(artifacts["changes"]["content"]) == [
+             %{"path" => "added", "file" => %{"text" => "new", "executable" => true}},
+             %{"path" => "edit", "file" => %{"text" => "after ✓", "executable" => false}},
+             %{"path" => "remove", "file" => nil}
+           ]
+
+    assert git(ctx.root, ~w(status --porcelain)) == ""
+    assert artifacts["evidence"]["status"] == "incomplete"
+    output = artifacts["changes"]["reference"]
+
+    {body, 0} =
+      System.cmd(
+        "/bin/sh",
+        ["-c", ~s(printf private-checks | "$1" evidence "$2"), "fixture", @cli, id],
+        env: ctx.env
+      )
+
+    evidence = JSON.decode!(body)["reference"]
+    assert evidence =~ "local:evidence:"
+
+    assert {_, 1} =
+             cli(ctx, ["assess", id, "verified", "--output", evidence, "--evidence", output])
+
+    args = ["assess", id, "verified", "--output", output, "--evidence", evidence]
+
+    assert [0, 1] ==
+             1..2
+             |> Task.async_stream(fn _ -> cli(ctx, args) end)
+             |> Enum.map(fn {:ok, {_, code}} -> code end)
+             |> Enum.sort()
+
+    raw = put_in(ctx.raw, ["projects", "p1", "bindings"], %{"B2" => %{"B1" => id}})
+    ctx = review(%{ctx | raw: raw})
+    assert json(ctx, ["show", id])["artifacts"]["evidence"]["content"] == "private-checks"
+    b = json(ctx, ~w(preview B2))
+    assert b["input"] =~ output and b["input"] =~ evidence
+    refute b["input"] =~ "private-checks"
+    refute b["input"] =~ "after ✓"
+    ctx = approve(ctx, b)
+
+    :ok =
+      Exqlite.Sqlite3.execute(
+        :sys.get_state(Store).db,
+        "UPDATE artifacts SET expires=0 WHERE kind='evidence'"
+      )
+
+    assert {_, 1} = cli(ctx, ~w(preview B2))
+    assert {_, 1} = cli(ctx, run_args(b, "expired"))
+    assert json(ctx, ["show", id])["outcome"] == "verified"
+
+    for private <- ["private-checks", "private-unlisted", "after ✓", report],
+        do: refute(File.read!(ctx.db) =~ private)
+  end
+
+  test "unsupported changes and an invalid report do not hide the command result", ctx do
+    ctx = policy(ctx)
+    script = "/bin/cat >/dev/null; /bin/ln -s . alias; echo private-invalid; exit 7"
+
+    raw =
+      update_in(
+        ctx.raw,
+        ["projects", "p1", "profiles", "planned"],
+        &Map.merge(&1, %{
+          "args" => ["-c", script],
+          "retention_days" => 1,
+          "retain" => ~w(output changes),
+          "report" => "v1",
+          "change_paths" => ["alias/agent-talk.toml"]
+        })
+      )
+
+    ctx = review(%{ctx | raw: raw})
+    json(ctx, ["activate"])
+    p = json(ctx, ~w(preview B1))
+    ctx = approve(ctx, p)
+    {out, 0} = cli(ctx, run_args(p, "unsupported"))
+    id = String.trim(out)
+    result = finished(ctx, id)
+    assert result["exit"] == 7
+
+    for kind <- ~w(changes output),
+        do: assert(result["artifacts"][kind]["status"] == "incomplete")
+
+    assert File.ls!(Path.dirname(ctx.config_file)) == ["config.json"]
+    ctx = review(ctx, ["B1"])
+    json(ctx, ["activate"])
+    assert {msg, 1} = cli(ctx, ["assess", id, "verified"])
+    assert msg =~ "--evidence"
+    assert {"", 0} = cli(ctx, ["assess", id, "failed"])
   end
 
   test "pinned context and instructions, changed permissions, source and target", ctx do

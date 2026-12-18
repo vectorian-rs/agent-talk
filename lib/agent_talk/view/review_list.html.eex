@@ -1,0 +1,29 @@
+<div class="heading">
+  <h1>Private review</h1>
+  <form method="post" action="/review">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <button name="logout" value="1">Sign out</button>
+  </form>
+</div>
+<p>Choose an attempt to inspect its results and record an independent decision.</p>
+<%= if rows == [] do %><p class="empty">No attempts on this page.</p><% else %>
+<div class="scroll" tabindex="0" role="region" aria-label="Private attempts">
+  <table>
+    <thead><tr><th>Project / task</th><th>State</th><th>Assessment</th><th>Profile</th><th>Started · UTC</th><th>Attempt</th></tr></thead>
+    <tbody>
+      <%= for [id, project, task, profile, state, outcome, started] <- rows do %>
+        <tr>
+          <td><a href="/review/<%= h(id) %>"><%= h(project) %> / <%= h(task) %></a></td>
+          <td><span class="status" data-state="<%= h(state) %>"><%= label(state) %></span></td>
+          <td data-outcome="<%= h(outcome) %>"><%= label(outcome) %></td>
+          <td><%= h(profile) %></td><td><code><%= h(started) %></code></td><td><code><%= h(id) %></code></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>
+<% end %>
+<nav class="pages" aria-label="Review pages">
+  <%= if page > 1 do %><a href="/review?page=<%= page - 1 %>">Previous</a><% end %>
+  <%= if more do %><a href="/review?page=<%= page + 1 %>">Next</a><% end %>
+</nav>
