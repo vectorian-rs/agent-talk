@@ -30,6 +30,7 @@ defmodule AgentTalk.ProjectTest do
 
     commit = commit(root)
     db = Path.join(dir, "history.sqlite3")
+    start_supervised!(AgentTalk.Runner.Group)
     start_supervised!({Store, db})
     start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
 

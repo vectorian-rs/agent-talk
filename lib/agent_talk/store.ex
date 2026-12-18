@@ -68,8 +68,11 @@ defmodule AgentTalk.Store do
         {:reply, {:accepted, id}, s}
 
       [] when is_nil(s.active) ->
-        case resolve.(fn project -> status(db, project) end) do
-          {:ok, job} -> admit(s, key, fingerprint, job)
+        with true <- AgentTalk.Runner.Group.available?(),
+             {:ok, job} <- resolve.(fn project -> status(db, project) end) do
+          admit(s, key, fingerprint, job)
+        else
+          false -> {:reply, :conflict, s}
           _ -> {:reply, :error, s}
         end
 

@@ -5,7 +5,7 @@ defmodule AgentTalk.Runner.Fifo do
   @window 8
   @refill max(1, div(@window, 2))
 
-  def run(dir, cmd, opts, job, supervise) do
+  def run(dir, job, launch, supervise) do
     pi = job.command["pi"]
     streams = if pi, do: [:stdout, :stderr], else: [:stderr]
 
@@ -24,7 +24,7 @@ defmodule AgentTalk.Runner.Fifo do
     readers = Map.new(pipes, fn {name, _, _, task} -> {name, task} end)
 
     try do
-      {:ok, pid, os} = :exec.run_link(cmd, [:stdin | outputs ++ opts])
+      {:ok, pid, os} = launch.(outputs)
       # Send in bounded packets. An early stdin close is not a launch failure.
       Task.start_link(fn -> write(pid, job.input) end)
       {supervise.(pid, os), readers}

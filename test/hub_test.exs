@@ -6,6 +6,7 @@ defmodule AgentTalk.HubTest do
 
   setup %{tmp_dir: dir} do
     {file, raw} = AgentTalk.TestConfig.create(dir)
+    start_supervised!(AgentTalk.Runner.Group)
     start_supervised!({Store, ":memory:"})
     catalog = Prompts.load("prompts")
     start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
@@ -266,18 +267,20 @@ defmodule AgentTalk.HubTest do
     assert id == accepted(ctx, @track)
   end
 
-  test "a crashed worker or restarted store cannot launch the attempt again", ctx do
+  test "worker crash and Store restart block new work until cleanup without relaunch", ctx do
     db = Path.join(ctx.tmp_dir, "crash.db")
     stop_supervised!(Store)
     start_supervised!({Store, db})
     dir = ctx.config.projects["p1"].directory
-    script = "/bin/sleep 30 & echo $! > child; wait"
-    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    # The leader and its child ignore TERM, leaving time to submit during cleanup.
+    script = "trap '' TERM; /bin/sleep 15 & echo $! > child; wait"
+    slow = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
     marker = Path.join(dir, "child")
 
     for key <- ["crash", "restart"] do
       req = %{@track | request_id: key}
-      id = accepted(ctx, req)
+      next = %{@track | request_id: key <> "-next"}
+      id = accepted(slow, req)
       wait(id, "running")
       eventually(fn -> File.exists?(marker) and File.read!(marker) != "" end)
       child = String.trim(File.read!(marker))
@@ -292,15 +295,41 @@ defmodule AgentTalk.HubTest do
         start_supervised!({Store, db})
       end
 
-      assert_receive {:DOWN, ^ref, _, _, _}, 2000
-      wait(id, "interrupted")
+      assert %{exit: nil} = wait(id, "interrupted")
+      assert id == accepted(slow, req)
+      assert {_, 0} = System.cmd("/bin/kill", ["-0", child], stderr_to_stdout: true)
+      assert request(ctx, next).status == 409
+      assert_receive {:DOWN, ^ref, _, _, _}, 3000
 
       eventually(fn ->
         match?({_, 1}, System.cmd("/bin/kill", ["-0", child], stderr_to_stdout: true))
       end)
 
-      assert id == accepted(ctx, req)
+      # A vanished child alone does not confirm that the group is empty.
+      eventually(fn -> request(ctx, next).status == 202 end)
+      assert %{exit: 7} = wait(accepted(ctx, next), "finished")
+      assert id == accepted(slow, req)
     end
+  end
+
+  test "losing the group owner interrupts execution and leaves admission closed", ctx do
+    dir = ctx.config.projects["p1"].directory
+    marker = Path.join(dir, "leader")
+    script = "echo $$ > leader; exec /bin/sleep 15"
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    id = accepted(ctx, @track)
+    wait(id, "running")
+    eventually(fn -> File.exists?(marker) and File.read!(marker) != "" end)
+    leader = String.trim(File.read!(marker))
+    Process.exit(Process.whereis(AgentTalk.Runner.Group), :kill)
+    assert %{exit: nil} = wait(id, "interrupted")
+
+    eventually(fn ->
+      match?({_, 1}, System.cmd("/bin/kill", ["-0", leader], stderr_to_stdout: true))
+    end)
+
+    assert id == accepted(ctx, @track)
+    assert request(ctx, %{@track | request_id: "next"}).status == 409
   end
 
   defp eventually(check) do

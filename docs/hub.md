@@ -181,6 +181,7 @@ The hub supervises the command group with erlexec. A separate Rust reader drains
 ## Current limits
 
 - Use trusted foreground commands. They inherit your permissions. Prompt instructions cannot enforce tool restrictions.
-- After an interruption, check whether the command is still running before you retry.
+- An interrupted attempt does not free capacity until erlexec confirms that the process group is empty. During cleanup, new requests return HTTP 409. An identical request still returns the original attempt ID.
+- If cleanup times out or the group owner dies, the hub refuses new work. Check for surviving processes and stop them before restarting the hub. A full hub restart cannot confirm cleanup from the previous runtime.
 - Local users can see dashboard summaries, not task labels or API details. Use opaque labels.
 - SQLite stores metadata in `data/attempts.sqlite3`, not task text or command output. Optional [OpenTelemetry traces](instrumentation.md#trace-an-attempt) go to a trusted local collector. Export is off by default.

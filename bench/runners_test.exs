@@ -19,6 +19,7 @@ defmodule AgentTalk.RunnerBenchmark do
     File.write!(file, JSON.encode!(raw))
     File.write!(exe, "#!/bin/sh\nexit 0\n")
     File.chmod!(exe, 0o700)
+    start_supervised!(AgentTalk.Runner.Group)
     start_supervised!({Store, ":memory:"})
     start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
     catalog = Prompts.load("prompts")
