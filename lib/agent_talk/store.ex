@@ -19,7 +19,9 @@ defmodule AgentTalk.Store do
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
 
   @impl true
-  def init(path) do
+  def init(path) when is_binary(path), do: init({path, nil})
+
+  def init({path, port}) do
     {:ok, db} = DB.open(path)
 
     :ok =
@@ -43,7 +45,7 @@ defmodule AgentTalk.Store do
       UPDATE requests SET state='interrupted' WHERE state IN ('accepted','running');
       """)
 
-    {:ok, %{db: db, active: nil}}
+    {:ok, %{db: db, active: nil, otlp_port: port}}
   end
 
   @impl true
@@ -94,6 +96,7 @@ defmodule AgentTalk.Store do
       case rows do
         [[manifest, metrics, code, elapsed_ms, outcome, state, metadata, output, reference]] ->
           %{
+            trace_id: id,
             state: state,
             execution: metadata && JSON.decode!(metadata),
             output_digest: output,
@@ -126,6 +129,7 @@ defmodule AgentTalk.Store do
         count == 1
       end)
 
+    if changed, do: AgentTalk.OTLP.export(s.otlp_port, id, {:assessment, outcome})
     {:reply, changed, s}
   end
 
@@ -247,27 +251,33 @@ defmodule AgentTalk.Store do
   defp finish(s, id, {state, code}), do: finish(s, id, {state, code, nil})
 
   defp finish(%{db: db} = s, id, {state, code, metrics}) do
-    transaction(db, fn ->
-      query(db, "UPDATE requests SET state=? WHERE id=?", [state, id])
+    now = System.system_time(:nanosecond)
 
-      query(db, "UPDATE attempts SET elapsed_ms=max(0,?-started_ms),exit_code=? WHERE id=?", [
-        System.system_time(:millisecond),
-        code,
-        id
-      ])
-    end)
+    [timing] =
+      transaction(db, fn ->
+        query(db, "UPDATE requests SET state=? WHERE id=?", [state, id])
 
-    if metrics, do: save_metrics(db, id, metrics)
+        query(
+          db,
+          "UPDATE attempts SET elapsed_ms=max(0,?-started_ms),exit_code=? WHERE id=? RETURNING started_ms,elapsed_ms,stage,digest",
+          [div(now, 1_000_000), code, id]
+        )
+      end)
+
+    metrics = if metrics, do: save_metrics(db, id, metrics)
+    AgentTalk.OTLP.export(s.otlp_port, id, {:attempt, timing, now, state, code, metrics})
     {:noreply, %{s | active: nil}}
   end
 
   # Terminal state is already committed. Leave the incomplete marker on failure.
   defp save_metrics(db, id, metrics) do
     query(db, "UPDATE details SET metrics=? WHERE id=?", [JSON.encode!(metrics), id])
+    metrics
   rescue
     _ ->
       require Logger
       Logger.warning("Attempt metrics unavailable")
+      %{"complete" => false}
   end
 
   defp transaction(db, fun) do

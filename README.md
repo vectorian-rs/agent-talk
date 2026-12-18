@@ -113,6 +113,7 @@ The current Elixir application lets you:
 - [Run one approved task](docs/hub.md#run-one-planned-task) from a pinned Git snapshot.
 - Submit a registered command to the local server with a reviewed prompt and record an independent assessment.
 - Look up the prompt version, duration, command status and assessment later.
+- [Trace one attempt](docs/instrumentation.md#trace-an-attempt) through its tool calls and review with OpenTelemetry.
 - Close the client while a command runs and inspect the result from a new terminal.
 
 Keep the plan and review notes with the project. The hub (local server) does not store command output. For Pi, it records usage, reported costs and observed turns and tools. It does not optimize prompts automatically.

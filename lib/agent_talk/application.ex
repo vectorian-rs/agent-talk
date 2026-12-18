@@ -11,9 +11,10 @@ defmodule AgentTalk.Application do
     File.mkdir_p!("data")
 
     [
-      {AgentTalk.Store, "data/attempts.sqlite3"},
+      {AgentTalk.Store, {"data/attempts.sqlite3", config.otlp_port}},
       {Task.Supervisor, name: AgentTalk.Workers},
-      {Bandit, plug: {AgentTalk.Web, config}, ip: {127, 0, 0, 1}, port: 4737}
+      {Bandit, plug: {AgentTalk.Web, config}, ip: {127, 0, 0, 1}, port: 4737},
+      AgentTalk.OTLP.supervisor()
     ]
   end
 end

@@ -1,4 +1,4 @@
-# JSONL instrumentation
+# Execution measurements and traces
 
 ## Which changes improve delivery?
 
@@ -10,7 +10,7 @@ See the [comparison design](research/agent-workflows.md#a-comparison-agent-talk-
 
 ## Would a new tool save work?
 
-The current Pi summary can tell us that a task took 20 tool calls. It cannot tell us whether the agent repeated the same search. We propose recording the order, approved tool name, duration and outcome of each observed call. Record the tool versions offered to the agent separately from the tools it used. Mark gaps as unknown. Do not retain arguments, file paths or results in these events.
+The current Pi summary can tell us that a task took 20 tool calls. It cannot tell us whether the agent repeated the same search. It records the order, approved tool name, duration and outcome of observed calls up to the activity limit. Record the tool versions offered to the agent separately from the tools it used. Mark gaps as unknown. Do not retain arguments, file paths or results in these events.
 
 Suppose many attempts contain `search → read → search → read`. That pattern suggests a question, not a diagnosis. Reproduce the task on a test repository. Check whether the agent is looking for a definition and its callers. Compare two changes separately:
 
@@ -37,6 +37,19 @@ Use one reader at a time. The hub admits one attempt. The owner controls retries
 The reader keeps one fingerprint of the last assistant message. It ignores identical repeated completions within that turn.
 An agent, turn or assistant message start clears the fingerprint and the answer. Earlier usage remains in the totals.
 Identical replies in distinct turns count separately. The reader cannot identify replayed turns without stable event IDs.
+
+## Trace an attempt
+
+A trace connects timed operations called spans. Use it to answer questions such as “Did a failing tool delay this attempt?” SQLite remains the execution record. Traces are optional and can be missing.
+
+1. Choose a trusted local [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/configuration/) that accepts OTLP/HTTP JSON. For a local check, use a traces pipeline with only a local debug exporter. Check that the listener belongs to you. The loopback connection does not authenticate it.
+2. In the [private hub configuration](hub.md#register-two-example-projects), add `"otlp_port": 4318` beside `token` and `projects`. Use the actual port. Restart the hub. It posts only to `http://127.0.0.1:PORT/v1/traces`. Remove the field and restart to disable export.
+3. Run the [no-model example](hub.md#run-the-hub-and-cli). Use `agent-talk show ATTEMPT` to find `trace_id`. It is the same random 128-bit value as the SQLite attempt ID. Look for an `agent_talk.attempt` span with that ID. A later assessment adds an event on a separate child span. A decision does not change the process status or imply a numeric score.
+4. Only after approval, configure the collector to [forward traces to Honeycomb](https://docs.honeycomb.io/send-data/otel-collector/). Select the account region and supply the ingest key as the collector's `x-honeycomb-team` header from its private secret store. Keep keys out of Git, the hub, command environments and logs. Review all processors and destinations. Do not enrich traces with host, user or file data.
+
+For Pi, the agent span covers stream observation. Child spans show completed turns and tools, not inferred model requests. Only matching provider and model names and approved tool names can appear. Aggregate usage appears once on the agent span. GenAI input tokens include Pi's uncached input, cache reads and cache writes. Do not add the cache counts again. Missing components leave the total unknown. The Pi cost is a reported USD estimate, not a bill. Missing fields are omitted, not converted to zero.
+
+The hub starts at most two export requests with no backlog, redirect or retry. It allows 250 ms to connect and one second per request. A full exporter drops the new trace batch. Delivery is not guaranteed, including during shutdown. Use `show` for the authoritative result. The hub never reruns a command to recover a trace.
 
 ## Reader measurement
 

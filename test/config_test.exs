@@ -84,6 +84,9 @@ defmodule AgentTalk.ConfigTest do
 
     for bad <- [
           Map.put(ctx.raw, "unexpected", true),
+          Map.put(ctx.raw, "otlp_port", "http://example.test"),
+          Map.put(ctx.raw, "otlp_port", 0),
+          Map.put(ctx.raw, "otlp_port", 65536),
           %{ctx.raw | "token" => "short"},
           %{ctx.raw | "projects" => %{}},
           put_in(ctx.raw, ["projects", "bad/id"], project),
@@ -142,6 +145,8 @@ defmodule AgentTalk.ConfigTest do
           {"env", ["NAME=value"]},
           {"env", ["PATH", "PATH"]},
           {"env", ["AGENT_TALK_CONFIG"]},
+          {"env", ["OTEL_EXPORTER_OTLP_HEADERS"]},
+          {"env", ["HONEYCOMB_API_KEY"]},
           {"timeout_ms", 0},
           {"timeout_ms", 1.5},
           {"timeout_ms", 86_400_001},

@@ -12,7 +12,7 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 | R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check credentials, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
 | R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. They also check pinned execution, explicit verified handoff, target changes and stale approvals. External artifact review remains manual. |
 | R2.S1 | Covered | Hub tests check exit 7, launch refusal, cancellation racing completion, timeout, worker crash, process-group cleanup and Store restart without relaunch. Hard host failure remains untested. |
-| R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. Export remains open. |
+| R2.S2 | Covered | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. See [slow storage measurements](instrumentation.md#reader-measurement) and [local trace checks](#local-trace-checks). Production budgets remain open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |
 | R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, cases, rubric scores and feedback. |
 
@@ -26,6 +26,12 @@ mix compile --warnings-as-errors
 mix test --warnings-as-errors --seed 27
 mix hex.audit
 ~~~
+
+### Local trace checks
+
+The [hub tests](../test/hub_test.exs) capture OTLP/HTTP JSON on loopback. They check trace and parent IDs, receipt times, status, usage, missing counts, reported cost, tool errors, a later decision and private markers. Two slow responses occupy both export slots. The next attempt still finishes. Stopping the collector or export supervisor does not change the stored exit, assessment, lookup or launch count.
+
+A separate loopback check decoded the five synthetic spans with OpenTelemetry Collector's Go `ptraceotlp` v1.30.0. A temporary hub with the example registrations also sent two local requests for one CLI submission and assessment. No vendor received data. Delivery after a crash, sustained collector load and external forwarding are not verified.
 
 ### Step 1 checks
 

@@ -48,7 +48,7 @@ sh examples/register-projects.sh
 
 Restart the hub after editing the configuration or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
 
-Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none); `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
+Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none). Names starting with `AGENT_TALK_`, `HONEYCOMB_` or `OTEL_` are reserved. `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
 
 Register only trusted foreground commands. They run with the hub user's permissions in the registered directory, with only the listed environment variables. Do not register interpreters that execute arbitrary stdin. A profile is not a sandbox.
 
@@ -181,4 +181,4 @@ Inspect `pi` in `show` for [measurements](instrumentation.md#what-the-hub-record
 - Use trusted foreground commands. They inherit your permissions. Prompt instructions cannot enforce tool restrictions.
 - After an interruption, check whether the command is still running before you retry.
 - Local users can see dashboard summaries, not task labels or API details. Use opaque labels.
-- SQLite stores metadata in `data/attempts.sqlite3`, not task text or command output. Telemetry export is not active.
+- SQLite stores metadata in `data/attempts.sqlite3`, not task text or command output. Optional [OpenTelemetry traces](instrumentation.md#trace-an-attempt) go to a trusted local collector. Export is off by default.

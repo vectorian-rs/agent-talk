@@ -424,6 +424,233 @@ defmodule AgentTalk.HubTest do
     refute log =~ "private-"
   end
 
+  defmodule Collector do
+    import Plug.Conn
+    def init(opts), do: opts
+
+    def call(conn, {owner, delay}) do
+      {:ok, body, conn} = read_body(conn)
+      send(owner, {:export, conn.method, conn.request_path, conn.req_headers, body})
+      Process.sleep(delay)
+      send_resp(conn, 200, "{}")
+    end
+  end
+
+  defp collector(ctx, delay) do
+    server =
+      start_supervised!(
+        {Bandit,
+         plug: {Collector, {self(), delay}}, ip: {127, 0, 0, 1}, port: 0, startup_log: false},
+        id: Collector
+      )
+
+    {:ok, {_, port}} = ThousandIsland.listener_info(server)
+    path = ctx.env |> List.keyfind("AGENT_TALK_CONFIG", 0) |> elem(1)
+    raw = File.read!(path) |> JSON.decode!()
+    File.write!(path, JSON.encode!(Map.put(raw, "otlp_port", port)))
+    config = AgentTalk.Config.load!(ctx.catalog, path)
+    stop_supervised!(Store)
+    db = {Path.join(ctx.tmp_dir, "trace.db"), config.otlp_port}
+    start_supervised!({Store, db})
+    start_supervised!(AgentTalk.OTLP.supervisor())
+    db
+  end
+
+  defp spans(ctx) do
+    assert_receive {:export, "POST", "/v1/traces", headers, bytes}, 1500
+    assert {"content-type", "application/json"} in headers
+
+    for marker <- [ctx.token, "private", ctx.tmp_dir, "# Task", "AGENTS.md", "# Implement"] do
+      refute bytes =~ marker
+      refute inspect(headers) =~ marker
+    end
+
+    assert %{
+             "resourceSpans" => [%{"resource" => resource, "scopeSpans" => [%{"spans" => spans}]}]
+           } = JSON.decode!(bytes)
+
+    assert fields(resource) == %{"service.name" => "agent-talk"}
+    spans
+  end
+
+  defp fields(map) do
+    Map.new(map["attributes"], fn %{"key" => key, "value" => value} ->
+      [{_, v}] = Map.to_list(value)
+      {key, v}
+    end)
+  end
+
+  defp trace_fixture(ctx, tools, script) do
+    exe = Path.join(ctx.config.projects["p1"].directory, "private-executable")
+    File.write!(exe, script)
+    File.chmod!(exe, 0o700)
+    pi = %{"version" => "1", "provider" => "local", "model" => "fixture", "tools" => tools}
+    profile = %{"executable" => exe, "args" => [], "env" => [], "timeout_ms" => 5000, "pi" => pi}
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"], profile)
+    {:ok, pack} = Prompts.compose(ctx.catalog, ["@plan"])
+
+    req = %{
+      request_id: "private-id",
+      labels: ~w(p1 a1 private-task),
+      parts: ["@plan"],
+      pin: pack.digest,
+      input: "private-prompt"
+    }
+
+    {ctx, req}
+  end
+
+  test "OTLP links sanitized attempt, aggregate usage, observed calls and later assessment",
+       ctx do
+    db = collector(ctx, 0)
+
+    {ctx, req} =
+      trace_fixture(ctx, ["read"], """
+      #!/bin/sh
+      echo private-stderr >&2
+      echo '{"type":"turn_start"}'
+      echo '{"type":"tool_execution_start","toolCallId":"private-id","toolName":"read","args":"private-path"}'
+      /bin/sleep .02
+      echo '{"type":"tool_execution_end","toolCallId":"private-id","result":"private-result","isError":true}'
+      echo '{"type":"message_end","message":{"role":"assistant","model":"fixture","provider":"local","usage":{"input":4,"output":2,"cacheRead":3,"cacheWrite":5,"cost":{"total":0.125}},"content":[{"type":"text","text":"private-answer"},{"type":"thinking","thinking":"private-reason"}]}}'
+      echo '{"type":"turn_end"}'
+      echo '{"type":"agent_settled"}'
+      exit 7
+      """)
+
+    id = accepted(ctx, req)
+    assert %{trace_id: ^id, exit: 7, pi: %{"complete" => true}} = wait(id, "finished")
+    [attempt, agent, turn, tool] = spans(ctx)
+
+    for span <- [attempt, agent, turn, tool] do
+      assert span["traceId"] == id
+      assert span["spanId"] =~ ~r/^[0-9a-f]{16}$/
+
+      assert String.to_integer(span["endTimeUnixNano"]) >=
+               String.to_integer(span["startTimeUnixNano"])
+    end
+
+    assert agent["parentSpanId"] == attempt["spanId"]
+    assert turn["parentSpanId"] == agent["spanId"]
+    assert tool["parentSpanId"] == agent["spanId"]
+    assert tool["endTimeUnixNano"] > tool["startTimeUnixNano"]
+    assert attempt["status"]["code"] == 2
+    assert agent["status"]["code"] == 2
+    assert fields(agent)["gen_ai.agent.version"] == "1"
+    assert fields(attempt)["agent_talk.prompt.digest"] == req.pin
+
+    assert %{
+             "agent_talk.exit_code" => "7",
+             "error.type" => "nonzero_exit",
+             "agent_talk.complete" => true
+           } = fields(attempt)
+
+    assert %{
+             "gen_ai.operation.name" => "invoke_agent",
+             "gen_ai.provider.name" => "local",
+             "gen_ai.response.model" => "fixture",
+             "gen_ai.usage.input_tokens" => "12",
+             "gen_ai.usage.output_tokens" => "2",
+             "gen_ai.usage.cache_read.input_tokens" => "3",
+             "gen_ai.usage.cache_creation.input_tokens" => "5",
+             "agent_talk.cost" => 0.125,
+             "agent_talk.currency" => "USD"
+           } = fields(agent)
+
+    assert %{
+             "gen_ai.operation.name" => "execute_tool",
+             "gen_ai.tool.name" => "read",
+             "error.type" => "tool_error"
+           } = fields(tool)
+
+    refute Map.has_key?(fields(turn), "gen_ai.usage.input_tokens")
+    stop_supervised!(Store)
+    start_supervised!({Store, db})
+    assert {body, 0} = cli(ctx, ["show", id])
+    assert %{"trace_id" => ^id, "exit" => 7} = JSON.decode!(body)
+    assert {"", 0} = cli(ctx, ["assess", id, "failed"])
+    [review] = spans(ctx)
+    assert review["traceId"] == id
+    assert review["parentSpanId"] == attempt["spanId"]
+    assert [event] = review["events"]
+    assert %{"agent_talk.attempt.id" => ^id, "agent_talk.outcome" => "failed"} = fields(event)
+    refute Store.assess(id, "verified")
+    assert id == accepted(ctx, req)
+    refute_receive {:export, _, _, _, _}
+
+    assert %{status: 200, resp_body: html} =
+             Web.call(Plug.Test.conn(:get, "http://127.0.0.1/"), ctx.config)
+
+    refute html =~ "private"
+    refute html =~ ctx.token
+  end
+
+  test "slow, disconnected or absent exporter never blocks the next attempt or repeats a launch",
+       ctx do
+    collector(ctx, 2000)
+    dir = ctx.config.projects["p1"].directory
+    id = accepted(ctx, @track)
+    assert %{exit: 7} = wait(id, "finished")
+    [attempt] = spans(ctx)
+    refute Map.has_key?(fields(attempt), "agent_talk.prompt.digest")
+    assert Store.assess(id, "failed")
+    [_review] = spans(ctx)
+    assert length(Task.Supervisor.children(AgentTalk.OTLP)) == 2
+    second = accepted(ctx, %{@track | request_id: "second"})
+    assert %{exit: 7} = wait(second, "finished")
+    assert length(Task.Supervisor.children(AgentTalk.OTLP)) == 2
+    eventually(fn -> Task.Supervisor.children(AgentTalk.OTLP) == [] end)
+    refute_receive {:export, _, _, _, _}
+    stop_supervised!(Collector)
+
+    for key <- ["offline", "absent"] do
+      if key == "absent", do: stop_supervised!(AgentTalk.OTLP)
+      req = %{@track | request_id: key}
+      next = accepted(ctx, req)
+      assert %{exit: 7} = wait(next, "finished")
+      assert next == accepted(ctx, req)
+      assert {"", 0} = cli(ctx, ["assess", next, "failed"])
+      assert {body, 0} = cli(ctx, ["show", next])
+      assert %{"trace_id" => ^next, "outcome" => "failed", "exit" => 7} = JSON.decode!(body)
+    end
+
+    assert File.read!(Path.join(dir, "launches")) == String.duplicate("launch\n", 4)
+  end
+
+  test "missing usage and unapproved Pi identifiers stay out of traces and logs", ctx do
+    collector(ctx, 0)
+
+    {ctx, req} =
+      trace_fixture(ctx, [], """
+      #!/bin/sh
+      echo 'private-malformed'
+      echo '{"type":"tool_execution_start","toolName":"private-tool","toolCallId":"private-id"}'
+      echo '{"type":"tool_execution_end","toolCallId":"private-id","isError":false}'
+      echo '{"type":"message_end","message":{"role":"assistant","model":"private-model","provider":"private-provider","stopReason":"error","errorMessage":"private-failure"}}'
+      echo '{"type":"agent_settled"}'
+      exit 0
+      """)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        id = accepted(ctx, req)
+        assert %{exit: 0} = wait(id, "finished")
+        [attempt, agent, tool] = spans(ctx)
+        assert fields(attempt)["agent_talk.complete"] == false
+        assert attempt["status"]["code"] == 0
+
+        for key <-
+              ~w(gen_ai.usage.input_tokens gen_ai.usage.output_tokens gen_ai.provider.name gen_ai.response.model agent_talk.cost agent_talk.currency) do
+          refute Map.has_key?(fields(agent), key)
+        end
+
+        refute Map.has_key?(fields(tool), "gen_ai.tool.name")
+      end)
+
+    refute log =~ "private"
+    refute log =~ ctx.token
+  end
+
   test "launch failure is terminal", ctx do
     {id, 0} = cli(ctx, ~w(track p2 a2 test --request-id missing))
     assert %{exit: nil} = wait(String.trim(id), "launch_failed")
