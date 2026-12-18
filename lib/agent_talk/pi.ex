@@ -10,7 +10,17 @@ defmodule AgentTalk.Pi do
       Map.new(@tokens ++ @counts, &{&1, 0})
       |> Map.merge(%{"provider" => nil, "model" => nil, "cost" => 0, "complete" => false})
 
-    totals = if profile, do: Map.merge(totals, %{profile: profile, activity: []}), else: totals
+    totals =
+      if profile do
+        Map.merge(totals, %{
+          "start_ns" => System.system_time(:nanosecond),
+          profile: profile,
+          activity: []
+        })
+      else
+        totals
+      end
+
     {tail, {metrics, answer}} = Enum.reduce(chunks, {"", {totals, ""}}, &consume/2)
     {metrics, answer} = if tail == "", do: {metrics, answer}, else: discard({metrics, answer})
     {last, metrics} = Map.pop(metrics, :last)
@@ -37,6 +47,7 @@ defmodule AgentTalk.Pi do
 
     Map.merge(metrics, %{
       "activity" => entries,
+      "end_ns" => System.system_time(:nanosecond),
       "version" => pi["version"],
       "complete" => metrics["complete"] and Enum.all?(entries, & &1["end_ns"])
     })

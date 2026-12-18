@@ -30,6 +30,7 @@ defmodule AgentTalk.ProjectTest do
 
     commit = commit(root)
     db = Path.join(dir, "history.sqlite3")
+    start_supervised!(AgentTalk.Runner.Group)
     start_supervised!({Store, db})
     start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
 
@@ -238,6 +239,13 @@ defmodule AgentTalk.ProjectTest do
     assert {[], []} = Store.snapshot()
   end
 
+  test "activation ignores unrelated symlinks but preview rejects an unsafe snapshot", ctx do
+    File.ln_s!("agent-talk.toml", Path.join(ctx.root, "unrelated"))
+    ctx = policy(%{ctx | commit: commit(ctx.root)})
+    assert %{"plan" => %{"revision" => _}} = json(ctx, ["activate"])
+    assert {_, 1} = cli(ctx, ["preview", "B1"])
+  end
+
   test "status discovers the worktree and recovers the explicit order after restart", ctx do
     assert %{"plan" => nil} = json(ctx, ["status"])
     assert {_, 1} = cli(ctx, ["activate"])
@@ -268,15 +276,18 @@ defmodule AgentTalk.ProjectTest do
     child = Path.join(ctx.root, "child")
     File.mkdir!(child)
     git(child, ~w(init -q))
-    ctx = %{ctx | root: child}
-    assert {_, 1} = cli(ctx, ["status"])
-    file = Path.join(child, "agent-talk.toml")
-    File.ln_s!("../agent-talk.toml", file)
+    nested = %{ctx | root: child}
+    assert {_, 1} = cli(nested, ["status"])
+    file = Path.join(ctx.root, "agent-talk.toml")
+    File.cp!(file, Path.join(child, "agent-talk.toml"))
+    assert {_, 1} = cli(nested, ["status"])
+    File.rm!(file)
+    File.ln_s!("child/agent-talk.toml", file)
     assert {_, 1} = cli(ctx, ["status"])
     File.rm!(file)
 
     for content <- [
-          ~s(project_id="p1"),
+          ~s(project_id="unknown"),
           ~s(project_id="p1"\nother=1),
           ~s(project_id="p1"\nproject_id="p1"),
           "bad"
@@ -298,8 +309,8 @@ defmodule AgentTalk.ProjectTest do
     end
 
     path = Path.join(ctx.root, ".agent-talk/tasks/B2.json")
-    File.rm!(path)
-    File.ln_s!("B1.json", path)
+    File.rename!(path, path <> ".source")
+    File.ln_s!("B2.json.source", path)
     bad = review(%{ctx | commit: commit(ctx.root)})
     assert {_, 1} = cli(bad, ["activate"])
     assert json(bad, ["status"]) == plan
