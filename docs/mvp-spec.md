@@ -32,12 +32,12 @@ flowchart LR
 |---|---|
 | CLI | Read user input, call the API and print the response. Never start a harness or parse its output. |
 | API | Authenticate, validate, resolve prompts, persist attempts and supervise workers. Only the server records execution results. |
-| UI | Show active attempts, the latest 100 attempts and totals by project, agent, stage and prompt digest. |
+| UI | Render read-only HTML from server queries. Keep private details behind browser authentication. |
 
 ## R1. Submit and control one attempt
 
 Bind to `127.0.0.1:4737`. Reject foreign hosts and browser origins on API requests. Require a local credential for every API operation.
-Keep the API credential outside Git, command arguments, child environments and telemetry. Expose only non-sensitive summaries on the dashboard.
+Keep the API credential outside Git, command arguments, child environments and telemetry. Expose only non-sensitive summaries without browser authentication.
 
 Register each project once on the server. Map its opaque ID to a trusted directory and permitted execution profiles.
 For [planned tasks](tasks.md#runtask-contract), register project targets, stacks and tools once. Resolve one task per explicit request.
@@ -163,6 +163,16 @@ For [GEPA](gepa.md), recover the candidate text, case input, generated result, n
 Score all required checks passing as 1 and demonstrated failure as 0. Leave infrastructure failures and missing evidence unscored.
 Exclude incomplete cases from export. Keep validation and test cases out of reflection. Require approval before any GEPA export.
 
+## R4. Inspect work in a read-only browser UI
+
+Serve complete HTML pages from the same loopback hub. Use [Plug, EEx and local CSS](implementation/05a-dashboard.md#stack-decision).
+Navigation, filters and pagination must work by URL with scripts disabled and no external network access.
+
+- Show active attempts, the newest 100 attempts and totals by project, profile, stage and prompt digest. Show duration, exit and assessment separately. Exclude unfinished attempts from mean duration.
+- Allow only existing non-sensitive summary fields on public loopback pages. Never put task labels, attempt IDs, private text or credentials in those pages.
+- Require authenticated browser access for project plans, attempt details and detailed comparisons. Browser access grants no API or execution authority.
+- Keep retained artifacts in the authenticated API, not HTML. No browser controls for execution, cancellation, assessment, approval or deployment.
+
 ## Acceptance scenarios
 
 | ID | Exercise | Required result |
@@ -174,8 +184,9 @@ Exclude incomplete cases from export. Keep validation and test cases out of refl
 | R2.S2 | Stream split, duplicate, malformed and oversized Pi records alongside stderr. Slow storage and disconnect Honeycomb. | Bound memory, drain both streams, preserve exit, flag loss and verify exported fields against a local collector. |
 | R3.S1 | Run two projects, restart, replay one manifest and race two assessments. | Preserve history, match exact bytes, reject altered files and accept one decision. Show correct totals and newest 100. |
 | R3.S2 | Evaluate passing, failing and incomplete synthetic cases with retention enabled and disabled. | Recover approved examples locally. Score 1, 0 or unset. Exclude private markers from exports and respect expiry. |
+| R4.S1 | Open the overview and filtered history directly without scripts. Try protected routes before sign-in, after sign-in and after expiry. | Show accurate summaries and stable navigation. Restrict details to authorized sessions. Never expose private artifacts or change execution state. |
 
 ## Scope and release
 
-Follow the [implementation plan](implementation-plan.md). Require all seven scenarios, [release gates](mvp-verification.md#release-gates) and owner review before releasing the server MVP.
+Follow the [implementation plan](implementation-plan.md). Require all acceptance scenarios, [release gates](mvp-verification.md#release-gates) and owner review before releasing the server MVP.
 Defer automated GEPA, Parquet, LiveView, additional harness adapters and distributed scheduling. Never automate approval, deployment or candidate promotion.
