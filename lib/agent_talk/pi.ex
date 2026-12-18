@@ -1,14 +1,25 @@
 defmodule AgentTalk.Pi do
-  @moduledoc "Read one Pi JSONL stream locally. Only bounded counters and model identifiers leave the client."
+  @moduledoc "Bounded Pi JSONL accounting. Never persist raw events or answer text."
   @limit 1_048_576
   @tokens ~w(input output cacheRead cacheWrite)
   @counts ~w(messages tools errors discarded)
   @identity ~w(provider model)
 
-  def read(chunks) do
+  def read(chunks, profile \\ nil) do
     totals =
       Map.new(@tokens ++ @counts, &{&1, 0})
       |> Map.merge(%{"provider" => nil, "model" => nil, "cost" => 0, "complete" => false})
+
+    totals =
+      if profile do
+        Map.merge(totals, %{
+          "start_ns" => System.system_time(:nanosecond),
+          profile: profile,
+          activity: []
+        })
+      else
+        totals
+      end
 
     {tail, {metrics, answer}} = Enum.reduce(chunks, {"", {totals, ""}}, &consume/2)
     {metrics, answer} = if tail == "", do: {metrics, answer}, else: discard({metrics, answer})
@@ -20,7 +31,26 @@ defmodule AgentTalk.Pi do
         do: Map.merge(metrics, Map.new(["cost" | @tokens], &{&1, nil})),
         else: metrics
 
-    {Map.put(metrics, "complete", complete), answer}
+    {summary(Map.put(metrics, "complete", complete), profile), answer}
+  end
+
+  defp summary(metrics, nil), do: metrics
+
+  defp summary(metrics, pi) do
+    entries = Enum.reverse(metrics.activity) |> Enum.map(&Map.delete(&1, :key))
+    metrics = Map.drop(metrics, [:profile, :activity])
+
+    metrics =
+      Enum.reduce(@identity, metrics, fn key, m ->
+        if m[key] == pi[key], do: m, else: Map.put(m, key, nil)
+      end)
+
+    Map.merge(metrics, %{
+      "activity" => entries,
+      "end_ns" => System.system_time(:nanosecond),
+      "version" => pi["version"],
+      "complete" => metrics["complete"] and Enum.all?(entries, & &1["end_ns"])
+    })
   end
 
   defp consume(chunk, {tail, state}) do
@@ -38,8 +68,54 @@ defmodule AgentTalk.Pi do
 
   defp record(line, state) do
     case JSON.decode(line) do
-      {:ok, %{"type" => type} = event} when is_binary(type) -> event(event, state)
+      {:ok, %{"type" => type} = event} when is_binary(type) -> event(event, observe(event, state))
       _ -> discard(state)
+    end
+  rescue
+    _ -> discard(state)
+  end
+
+  defp observe(%{"type" => type} = event, {%{activity: entries} = m, a})
+       when type in ~w(turn_start tool_execution_start tool_execution_end turn_end) do
+    tool = String.starts_with?(type, "tool")
+
+    key =
+      if tool, do: :crypto.hash(:sha256, :erlang.term_to_binary(event["toolCallId"])), else: :turn
+
+    now = System.system_time(:nanosecond)
+
+    cond do
+      String.ends_with?(type, "_end") ->
+        finish_activity({m, a}, key, %{"end_ns" => now, "error" => event["isError"] == true})
+
+      length(entries) >= 256 ->
+        discard({m, a})
+
+      true ->
+        name =
+          if tool and event["toolName"] in m.profile["tools"], do: :binary.copy(event["toolName"])
+
+        entry = %{
+          "kind" => if(tool, do: "tool", else: "turn"),
+          "start_ns" => now,
+          "name" => name,
+          key: key
+        }
+
+        {%{m | activity: [entry | entries]}, a}
+    end
+  end
+
+  defp observe(_, state), do: state
+
+  defp finish_activity({m, answer} = state, key, result) do
+    case Enum.find_index(m.activity, &(&1.key == key and is_nil(&1["end_ns"]))) do
+      nil ->
+        discard(state)
+
+      index ->
+        entries = List.update_at(m.activity, index, &Map.merge(&1, result))
+        {%{m | activity: entries}, answer}
     end
   end
 

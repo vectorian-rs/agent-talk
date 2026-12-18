@@ -1,12 +1,26 @@
 defmodule AgentTalk.Runner do
-  @moduledoc "One server-owned command. The registered executable receives literal arguments."
-  def run(id, job) do
+  @moduledoc "Supervise one registered command and its process group."
+  alias AgentTalk.{Checkout, Config, Store}
+  alias AgentTalk.Runner.{Fifo, Group, Reader}
+
+  def run(owner, id, job) do
     Process.flag(:trap_exit, true)
+    :erlang.monitor(:process, owner, tag: :owner_down)
+
+    if job[:tree],
+      do: Checkout.snapshot(job, &execute(owner, id, &1)),
+      else: execute(owner, id, job)
+  rescue
+    _ -> {"launch_failed", nil}
+  end
+
+  defp execute(owner, id, job) do
     profile = job.command
+    exe = profile["executable"]
+    true = Config.canonical_dir?(job.directory, :project) and System.find_executable(exe) == exe
     env = for key <- profile["env"], value = System.get_env(key), do: {key, value}
 
     opts = [
-      :stdin,
       :kill_group,
       :notify_group_exit,
       group: 0,
@@ -15,44 +29,76 @@ defmodule AgentTalk.Runner do
       env: [:clear | env]
     ]
 
-    cmd = [profile["executable"] | profile["args"]]
+    args = if profile["pi"], do: args(profile["pi"]), else: profile["args"]
 
-    with true <- AgentTalk.Config.canonical_dir?(job.directory, :project),
-         true <- System.find_executable(hd(cmd)) == hd(cmd) do
-      launch(id, cmd, opts, job.input, profile["timeout_ms"])
-    else
-      _ -> {"launch_failed", nil}
+    # A separate monitor removes the private FIFOs even if the worker is killed.
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "agent-talk-" <> Base.url_encode64(:crypto.strong_rand_bytes(16))
+      )
+
+    File.mkdir!(dir)
+    File.chmod!(dir, 0o700)
+    worker = self()
+
+    Task.start(fn ->
+      ref = Process.monitor(worker)
+
+      receive do
+        {:DOWN, ^ref, _, _, _} -> File.rm_rf(dir)
+      end
+    end)
+
+    receive do
+      :cancel -> {"cancelled", nil}
+      {:owner_down, _, :process, _, _} -> {"interrupted", nil}
+      {:EXIT, _, :shutdown} -> {"interrupted", nil}
+    after
+      0 ->
+        launch = fn outputs -> Group.launch(owner, [exe | args], [:stdin | outputs ++ opts]) end
+
+        {{state, code}, readers} =
+          Fifo.run(dir, job, launch, &supervise(id, profile["timeout_ms"], &1, &2))
+
+        {state, code, Reader.finish(readers[:stdout]), Reader.finish(readers.stderr)}
     end
   end
 
-  defp launch(id, cmd, opts, input, timeout) do
-    case :exec.run_link(cmd, opts) do
-      {:ok, pid, os} ->
-        timer = Process.send_after(self(), :deadline, timeout)
-        AgentTalk.Store.running(id)
-        if input != "", do: :exec.send(pid, input)
-        :exec.send(pid, :eof)
-        result = wait(pid, nil)
-        Process.cancel_timer(timer)
+  defp args(pi) do
+    tools =
+      if pi["tools"] == [], do: ["--no-tools"], else: ["--tools", Enum.join(pi["tools"], ",")]
 
-        receive do
-          {:group_exit, ^os, :ok} -> result
-          {:group_exit, ^os, :timeout} -> {"interrupted", nil}
-        after
-          3000 -> {"interrupted", nil}
-        end
+    ~w(-p --mode json --no-session --no-context-files --no-extensions --no-skills --no-prompt-templates) ++
+      ["--provider", pi["provider"], "--model", pi["model"]] ++ tools
+  end
 
-      _ ->
-        {"launch_failed", nil}
+  defp supervise(id, timeout, pid, os) do
+    timer = Process.send_after(self(), :deadline, timeout)
+    Store.running(id)
+    result = wait(pid, nil)
+    Process.cancel_timer(timer)
+    confirm_exit(os, result)
+  end
+
+  defp confirm_exit(_, :group_down), do: {"interrupted", nil}
+
+  defp confirm_exit(os, result) do
+    receive do
+      {:group_exit, ^os, :ok} -> result
+      {:group_down, _, _, _, _} -> {"interrupted", nil}
+      {:group_exit, ^os, :timeout} -> {"interrupted", nil}
+    after
+      3000 -> {"interrupted", nil}
     end
   end
 
   defp wait(pid, reason) do
     receive do
-      {:EXIT, ^pid, :normal} ->
+      {:command_exit, ^pid, :normal} ->
         {reason || "finished", 0}
 
-      {:EXIT, ^pid, {:exit_status, status}} ->
+      {:command_exit, ^pid, {:exit_status, status}} ->
         code =
           case :exec.status(status) do
             {:status, code} -> code
@@ -61,12 +107,28 @@ defmodule AgentTalk.Runner do
 
         {reason || "finished", code}
 
-      {:EXIT, ^pid, _} ->
+      {:command_exit, ^pid, _} ->
         {"interrupted", nil}
 
-      :deadline ->
-        :exec.stop(pid)
-        wait(pid, "timed_out")
+      {:group_down, _, _, _, _} ->
+        :group_down
+
+      :deadline when is_nil(reason) ->
+        stop(pid, "timed_out")
+
+      :cancel when is_nil(reason) ->
+        stop(pid, "cancelled")
+
+      {:owner_down, _, :process, _, _} when is_nil(reason) ->
+        stop(pid, "interrupted")
+
+      {:EXIT, _, :shutdown} when is_nil(reason) ->
+        stop(pid, "interrupted")
     end
+  end
+
+  defp stop(pid, reason) do
+    :exec.stop(pid)
+    wait(pid, reason)
   end
 end

@@ -105,10 +105,7 @@ mix plan.preview examples/project.json examples/plan.json B1
 
 ## RunTask contract
 
-**Planned server behavior.** The [planned-task API](mvp-spec.md#planned-task-api) is not available today. Use local preview for task files.
-The planned CLI infers the project from [`agent-talk.toml` at the Git worktree root](mvp-spec.md#project-discovery).
-The file identifies the project only. The server will store one active plan per project and its progress in SQLite.
-The proposed `agent-talk status` command reads progress through the API. `agent-talk preview B1` would inspect B1 from the active plan. Neither needs a state file.
+[Activate a plan and read status](hub.md#activate-a-reviewed-plan) from the worktree. The CLI infers the project from [`agent-talk.toml`](mvp-spec.md#project-discovery). The server stores one active plan per project and its progress in SQLite. [Run one planned task](hub.md#run-one-planned-task) after owner approval.
 
 Keep two human checks:
 

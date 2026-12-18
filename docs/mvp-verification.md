@@ -8,13 +8,13 @@ The scenarios below test the server. They do not tell us whether teams deliver s
 
 | Scenario | Status | Current evidence and remaining gaps |
 |---|---|---|
-| R1.S1 | Partial | [Hub tests](../test/hub_test.exs) close the CLI before release, check exact pinned stdin and retrieve exit 7. Pi and approved answer retention remain open. |
+| R1.S1 | Partial | [Hub tests](../test/hub_test.exs) close the CLI before release, check exact pinned stdin and retrieve exit 7. A synthetic Pi command runs. Approved answer retention remains open. |
 | R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check credentials, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
-| R1.S3 | Missing | No authenticated planned-task submission, input resolution or approval enforcement. |
-| R2.S1 | Partial | Hub tests cover server exit and failed launch. Cancellation and interruption checks remain open. |
-| R2.S2 | Partial | [Pi tests](../test/pi_test.exs) cover reader accounting. Server collection and export remain open. |
+| R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. They also check pinned execution, explicit verified handoff, target changes and stale approvals. External artifact review remains manual. |
+| R2.S1 | Covered | Hub tests check exit 7, launch refusal, cancellation racing completion, timeout, worker crash, process-group cleanup and Store restart without relaunch. They check that new work stays blocked during cleanup and after loss of the group owner. Hard host failure remains untested. |
+| R2.S2 | Covered | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. See [slow storage measurements](instrumentation.md#reader-measurement) and [local trace checks](#local-trace-checks). Production budgets remain open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. Concurrent decisions remain untested. |
-| R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, turns, cases, rubric scores and feedback. |
+| R3.S2 | Missing | [SQLite](../lib/agent_talk/store.ex) stores attempts, manifests and summaries. It lacks artifacts, cases, rubric scores and feedback. |
 
 ## Baseline checks
 
@@ -26,6 +26,12 @@ mix compile --warnings-as-errors
 mix test --warnings-as-errors --seed 27
 mix hex.audit
 ~~~
+
+### Local trace checks
+
+The [hub tests](../test/hub_test.exs) capture OTLP/HTTP JSON on loopback. They check trace and parent IDs, receipt times, status, usage, missing counts, reported cost, tool errors, a later decision and private markers. Two slow responses occupy both export slots. The next attempt still finishes. Stopping the collector or export supervisor does not change the stored exit, assessment, lookup or launch count.
+
+A separate loopback check decoded the five synthetic spans with OpenTelemetry Collector's Go `ptraceotlp` v1.30.0. A temporary hub with the example registrations also sent two local requests for one CLI submission and assessment. No vendor received data. Delivery after a crash, sustained collector load and external forwarding are not verified.
 
 ### Step 1 checks
 
@@ -42,7 +48,7 @@ Additional checks used [Plug.Test](../test/hub_test.exs) and an isolated in-memo
 
 | Probe | Observed result |
 |---|---|
-| Preview `@plan`. Change the pin or add a task body to `/start`. | Preview created no attempt. Both requests returned 400. The API cannot receive task text yet. |
+| Preview `@plan`. Change the pin or add a task body to `/start`. | Preview created no attempt. Both requests returned 400. That baseline did not accept task text. |
 | Start without credentials using an empty pin. Submit a client completion. | Both returned 200. Early assessment and repeated completion returned 400. |
 | Read the attempt and request cancellation. | `/show` returned exit, manifest, model input status, outcome and Pi summary. `/cancel` returned 400. |
 | Insert 100 more attempts across a second project. Finish half with exit 7. | The [snapshot](../lib/agent_talk/store.ex) returned the newest 100 rows. Both groups retained correct attempt and completion counts. |

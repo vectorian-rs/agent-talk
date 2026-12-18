@@ -2,15 +2,23 @@ defmodule AgentTalk.TaskDefinition do
   @moduledoc "Local v1 task previews and report validation. No authority or execution."
   alias AgentTalk.{Plan, Prompts}
 
-  def preview!(catalog, project, tasks, id) do
+  def validate_set!(catalog, project, tasks) do
+    select!(catalog, project, tasks, hd(tasks)["id"])
+    :ok
+  end
+
+  defp select!(catalog, project, tasks, id) do
     Plan.validate_project!(catalog, project)
     schema = schema!("task")
 
-    {task, deps, pack} =
-      Plan.select!(tasks, id, fn task, index ->
-        validate!(task, schema, "task #{index}")
-        compose!(catalog, project, task, index)
-      end)
+    Plan.select!(tasks, id, fn task, index ->
+      validate!(task, schema, "task #{index}")
+      compose!(catalog, project, task, index)
+    end)
+  end
+
+  def preview!(catalog, project, tasks, id) do
+    {task, deps, pack} = select!(catalog, project, tasks, id)
 
     Map.merge(pack, %{
       id: id,
@@ -66,7 +74,7 @@ defmodule AgentTalk.TaskDefinition do
     end
   end
 
-  defp render(task) do
+  def render(task) do
     desc = task["task_description"]
 
     sections =

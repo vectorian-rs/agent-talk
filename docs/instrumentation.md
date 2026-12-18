@@ -1,4 +1,4 @@
-# JSONL instrumentation
+# Execution measurements and traces
 
 ## Which changes improve delivery?
 
@@ -10,7 +10,7 @@ See the [comparison design](research/agent-workflows.md#a-comparison-agent-talk-
 
 ## Would a new tool save work?
 
-The current Pi summary can tell us that a task took 20 tool calls. It cannot tell us whether the agent repeated the same search. We propose recording the order, approved tool name, duration and outcome of each observed call. Record the tool versions offered to the agent separately from the tools it used. Mark gaps as unknown. Do not retain arguments, file paths or results in these events.
+The current Pi summary can tell us that a task took 20 tool calls. It cannot tell us whether the agent repeated the same search. It records the order, approved tool name, duration and outcome of observed calls up to the activity limit. Record the tool versions offered to the agent separately from the tools it used. Mark gaps as unknown. Do not retain arguments, file paths or results in these events.
 
 Suppose many attempts contain `search → read → search → read`. That pattern suggests a question, not a diagnosis. Reproduce the task on a test repository. Check whether the agent is looking for a definition and its callers. Compare two changes separately:
 
@@ -21,7 +21,9 @@ Count failures, returned bytes where available, model usage, time to verificatio
 
 ## What the hub records today
 
-The hub runs registered commands. It discards output. The Pi reader described below is tested separately and is not connected to the worker yet.
+The hub discards plain stdout and parses only [Pi stdout](hub.md#observe-a-pi-session) as JSONL. It reads up to 16 KiB at a time without waiting for a full block or EOF. Each stream has independent backpressure. Records over 1 MiB are discarded through the next newline. If a parser dies, its pipe keeps draining and its summary is incomplete.
+
+The hub reads stderr separately for every command. The `diagnostics` field records byte and line counts, first and last observed byte times in milliseconds since the stderr reader started, completeness and fixed error categories. A final unterminated line counts. Empty streams have null times. Missing diagnostics mean no summary was saved. Categories are case-insensitive hints, not proof of failure. Neither raw stderr nor the answer is stored or exported.
 
 Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
 A composed attempt records the configuration filename, full SHA-256, renderer ID, ordered prompt paths and composition digest.
@@ -29,20 +31,60 @@ It also records the stage, profile and tool list.
 Plain tracking has no prompt manifest beyond its stage and digest marker. Older attempts without details have no replay evidence.
 The reader sums main assistant usage at message end. It ignores tool-internal usage, deltas and repeated turn summaries.
 The harness supplies the cost estimate. Missing costs remain null. Use only non-sensitive provider and model identifiers.
-The reader counts tool starts and reported failures. The summary excludes command names and arguments.
-The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded.
+The reader counts tool starts and reported failures. The summary includes up to 256 ordered turns and tool calls, with observed start and end times in Unix nanoseconds. These are receipt times, not provider timings. Only configured tool, model and provider names can appear. The version comes from registration. The summary excludes tool arguments and results.
+The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded. Unmatched operations, excess activity, lost collection or a failed summary write leave it incomplete.
 Check task success and token coverage separately.
-Use one reader at a time. The hub admits one attempt. The owner controls retries.
+The hub admits one attempt with independent stdout and stderr readers. The owner controls retries.
 
 The reader keeps one fingerprint of the last assistant message. It ignores identical repeated completions within that turn.
 An agent, turn or assistant message start clears the fingerprint and the answer. Earlier usage remains in the totals.
 Identical replies in distinct turns count separately. The reader cannot identify replayed turns without stable event IDs.
 
+## Trace an attempt
+
+A trace connects timed operations called spans. Use it to answer questions such as “Did a failing tool delay this attempt?” SQLite remains the execution record. Traces are optional and can be missing.
+
+1. Choose a trusted local [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/configuration/) that accepts OTLP/HTTP JSON. For a local check, use a traces pipeline with only a local debug exporter. Check that the listener belongs to you. The loopback connection does not authenticate it.
+2. In the [private hub configuration](hub.md#register-two-example-projects), add `"otlp_port": 4318` beside `token` and `projects`. Use the actual port. Restart the hub. It posts only to `http://127.0.0.1:PORT/v1/traces`. Remove the field and restart to disable export.
+3. Run the [no-model example](hub.md#run-the-hub-and-cli). Use `agent-talk show ATTEMPT` to find `trace_id`. It is the same random 128-bit value as the SQLite attempt ID. Look for an `agent_talk.attempt` span with that ID. A later assessment adds an event on a separate child span. A decision does not change the process status or imply a numeric score.
+4. Only after approval, configure the collector to [forward traces to Honeycomb](https://docs.honeycomb.io/send-data/otel-collector/). Select the account region and supply the ingest key as the collector's `x-honeycomb-team` header from its private secret store. Keep keys out of Git, the hub, command environments and logs. Review all processors and destinations. Do not enrich traces with host, user or file data.
+
+For Pi, the agent span covers stream observation. Child spans show completed turns and tools, not inferred model requests. Only matching provider and model names and approved tool names can appear. Aggregate usage appears once on the agent span. GenAI input tokens include Pi's uncached input, cache reads and cache writes. Do not add the cache counts again. Missing components leave the total unknown. The Pi cost is a reported USD estimate, not a bill. Missing fields are omitted, not converted to zero.
+
+The hub starts at most two export requests with no backlog, redirect or retry. It allows 250 ms to connect and one second per request. A full exporter drops the new trace batch. Delivery is not guaranteed, including during shutdown. Use `show` for the authoritative result. The hub never reruns a command to recover a trace.
+
 ## Reader measurement
+
+The hub creates private named pipes (FIFOs) directly through the operating system. A Rust port reads each observed stream in a separate process. Each credit permits one FIFO read of at most 16 KiB. The port sends each result immediately as a length-prefixed packet, without waiting to fill the buffer or use the remaining credits. Elixir grants eight credits initially and four more after consuming four replies. That limits outstanding payload to 128 KiB per stream, excluding kernel buffers and parser state. A stalled parser slows only its own stream. On EOF the reader sends an empty packet and waits for acknowledgment so a late refill cannot race its exit.
+
+Run `elixir --erl '+S 2:2' -S mix test bench/runners_test.exs`. Add `RUNNER_STRESS=1` for the two largest sizes. The synthetic fixture calls the authenticated Plug routes with an in-memory Store. It times submission through terminal polling, including concurrent zero-filled stdout and stderr, one oversized stdout record for nonempty runs and a short Pi turn. This measures transport rather than realistic model traffic.
+
+| Bytes per stream | Trials | One credit, split writes | Eight credits, combined writes |
+| --- | ---: | ---: | ---: |
+| No bulk bytes | 21 | 22 ms | 24 ms |
+| 8 MiB | 5 | 60 ms | 42 ms |
+| 64 MiB | 3 | 282 ms | 174 ms |
+| 100 MiB | 1 | 515 ms | 246 ms |
+| 10 GiB | 1 | 39.83 s | 23.32 s |
+
+Local medians on macOS arm64, OTP 28, two schedulers, measured in separate runs. At 10 GiB per stream the optimized reader drained 878 MiB/s combined. Peak sampled VM binary allocations were 4.92 MiB. This excludes native process memory and can miss peaks.
+
+In a separate tuning trial at 128 MiB per stream, combined writes with 1, 2, 4, 8, 16 and 32 credits took 486, 384, 336, 307, 306 and 307 ms respectively (three-run medians). Eight credits reached the plateau without the additional buffering of larger windows. Split writes took 510 ms with one credit and 319 ms with eight.
+
+### Earlier measurements
 
 A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate VMs with two schedulers.
 Sampling every 2 MiB gave peak sampled VM totals of 56,506,892 bytes for 100 MiB and 56,413,780 bytes for 10 GiB.
-These results cover only the reducer. Measure the pipe, concurrent readers and storage delays before setting production limits.
+These results cover only the reducer.
+
+Before the switch to short reads, a separate synthetic server trial suspended the Store during one command in each two-scheduler VM. The command wrote one oversized record and exited 7. After resuming the Store, both attempts showed exit 7 and one discarded record. Samples about 10 ms apart gave these peaks:
+
+| Stream | VM bytes | Binary bytes | Largest sampled mailbox | Worker time | Throughput |
+|---|---:|---:|---:|---:|---:|
+| 100 MiB | 62,513,054 | 437,600 | 1 | 176 ms | 568 MiB/s |
+| 10 GiB | 62,549,086 | 502,576 | 1 | 12,342 ms | 830 MiB/s |
+
+This tests pipe draining under delayed storage, not sustained JSON decoding or disk failure. Samples can miss peaks. No production memory or latency budget has been agreed.
 
 ## Target requirements and remaining checks
 

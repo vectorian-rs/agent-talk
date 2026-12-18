@@ -14,9 +14,15 @@ defmodule AgentTalk.Config do
   end
 
   def load!(catalog, file \\ path()) do
-    with {:ok, %{"token" => token, "projects" => projects}} <- read(file) do
+    with {:ok, %{"token" => token, "projects" => projects} = config} <- read(file) do
       registry = entries!(projects, &project!(&1, catalog))
-      %{catalog: catalog, token_hash: :crypto.hash(:sha256, token), projects: registry}
+
+      %{
+        catalog: catalog,
+        token_hash: :crypto.hash(:sha256, token),
+        projects: registry,
+        otlp_port: config["otlp_port"]
+      }
     else
       _ -> raise ArgumentError, "Expected a private Agent Talk config with a token and projects"
     end
@@ -31,15 +37,15 @@ defmodule AgentTalk.Config do
 
   defp read(file) do
     with :absolute <- Path.type(file),
-         {uid, 0} <- System.cmd("/usr/bin/id", ["-u"]),
-         owner = String.to_integer(String.trim(uid)),
+         owner = AgentTalk.OS.effective_uid(),
          directory = Path.dirname(file),
          true <- private?(directory, owner, :directory),
          true <- canonical_dir?(directory, :config),
          true <- private?(file, owner, :regular),
          {:ok, bytes} <- File.read(file),
-         {:ok, %{"token" => token, "projects" => _} = config} when map_size(config) == 2 <-
-           decode_json(bytes),
+         {:ok, %{"token" => token, "projects" => _} = config} <- decode_json(bytes),
+         true <- Map.keys(config) -- ~w(token projects otlp_port) == [],
+         true <- not Map.has_key?(config, "otlp_port") or config["otlp_port"] in 1..65535,
          true <- is_binary(token) and Regex.match?(~r/\A[0-9a-f]{64}\z/, token) do
       {:ok, config}
     else
@@ -80,15 +86,56 @@ defmodule AgentTalk.Config do
              canonical_dir?(directory, :project),
            do: raise(ArgumentError, "Expected an existing canonical project directory")
 
-    guidance = Map.drop(project, ~w(directory profiles))
+    guidance = Map.drop(project, ~w(directory profiles plan approvals bindings))
     Plan.validate_project!(catalog, guidance)
 
     %{
       directory: directory,
       guidance: guidance,
+      approvals: optional!(project, "approvals", &approval!/1),
+      bindings:
+        optional!(project, "bindings", fn deps ->
+          Map.new(deps, fn {name, id} ->
+            unless Plan.label?(name), do: raise(ArgumentError, "Invalid binding")
+            {name, hex!(id, 32)}
+          end)
+        end),
+      plan: review!(project["plan"]),
       profiles: entries!(project["profiles"], &profile!/1)
     }
   end
+
+  defp optional!(project, key, validate) do
+    if Map.has_key?(project, key), do: entries!(project[key], validate), else: %{}
+  end
+
+  defp approval!(%{"id" => id, "pin" => pin} = record) when map_size(record) == 2 do
+    unless Plan.label?(id), do: raise(ArgumentError, "Invalid approval")
+    hex!(pin, 64)
+    record
+  end
+
+  defp approval!(_), do: raise(ArgumentError, "Invalid approval")
+
+  defp hex!(v, size) do
+    unless is_binary(v) and byte_size(v) == size and Regex.match?(~r/\A[a-f0-9]+\z/, v),
+      do: raise(ArgumentError, "Invalid reference")
+
+    v
+  end
+
+  defp review!(nil), do: nil
+
+  defp review!(%{"commit" => commit, "tasks" => ids, "spec" => spec} = plan)
+       when map_size(plan) == 3 and is_binary(commit) and is_list(ids) do
+    unless Regex.match?(~r/\A[a-f0-9]{40}(?:[a-f0-9]{24})?\z/, commit) and Plan.label?(spec) and
+             length(ids) in 1..100 and Enum.all?(ids, &Plan.label?/1),
+           do: raise(ArgumentError, "Invalid review")
+
+    plan
+  end
+
+  defp review!(_), do: raise(ArgumentError, "Invalid review")
 
   def canonical_dir?(path, scope) do
     match?({:ok, %{type: :directory}}, File.lstat(path)) and
@@ -102,7 +149,8 @@ defmodule AgentTalk.Config do
     env = Map.get(profile, "env", [])
     retention = Map.get(profile, "retention_days", 0)
 
-    unless Map.keys(profile) -- ~w(executable args env timeout_ms retention_days) == [] and
+    unless Map.keys(profile) -- ~w(executable args env timeout_ms retention_days task pi) == [] and
+             (not Map.has_key?(profile, "task") or policy?(profile["task"])) and pi?(profile) and
              absolute?(exe) and File.regular?(exe) and System.find_executable(exe) == exe and
              is_list(args) and Enum.all?(args, &string?/1) and
              is_list(env) and Enum.uniq(env) == env and Enum.all?(env, &env_name?/1) and
@@ -113,9 +161,32 @@ defmodule AgentTalk.Config do
     Map.merge(%{"env" => env, "retention_days" => retention}, profile)
   end
 
+  defp pi?(%{"pi" => %{"tools" => tools} = pi, "args" => []} = profile)
+       when map_size(pi) == 4 and is_list(tools) do
+    task = profile["task"]
+
+    Enum.all?(~w(provider model version), fn key ->
+      is_binary(pi[key]) and Regex.match?(~r/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}\z/, pi[key])
+    end) and
+      Enum.uniq(tools) == tools and tools -- ~w(read edit write bash grep find ls) == [] and
+      (is_nil(task) or
+         (task["harness"] == "pi" and task["version"] == pi["version"] and task["tools"] == tools))
+  end
+
+  defp pi?(profile), do: not Map.has_key?(profile, "pi") and profile["task"]["harness"] != "pi"
+
+  defp policy?(%{"tools" => tools} = p) when map_size(p) == 5 and is_list(tools) do
+    Enum.all?(~w(target harness model version), &Plan.label?(p[&1])) and Enum.uniq(tools) == tools and
+      Enum.all?(tools, &Plan.label?/1)
+  end
+
+  defp policy?(_), do: false
+
   defp absolute?(value), do: string?(value) and Path.type(value) == :absolute
   defp string?(value), do: is_binary(value) and not String.contains?(value, <<0>>)
 
   defp env_name?(name),
-    do: is_binary(name) and Regex.match?(~r/\A(?!AGENT_TALK_)[A-Za-z_][A-Za-z0-9_]*\z/, name)
+    do:
+      is_binary(name) and
+        Regex.match?(~r/\A(?!AGENT_TALK_|OTEL_|HONEYCOMB_)[A-Za-z_][A-Za-z0-9_]*\z/, name)
 end

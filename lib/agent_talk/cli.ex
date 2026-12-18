@@ -27,6 +27,38 @@ defmodule AgentTalk.CLI do
     end
   end
 
+  defp dispatch([action]) when action in ~w(activate status),
+    do: print(post("tasks/" <> action, project!()))
+
+  defp dispatch(["preview", task]) do
+    unless Plan.label?(task), do: usage()
+    print(post("tasks/preview", Map.put(project!(), :task_id, task)))
+  end
+
+  defp dispatch([
+         "run-task",
+         task,
+         "--prompt-pin",
+         prompt,
+         "--task-pin",
+         pin,
+         "--request-id",
+         key
+       ]) do
+    unless Plan.label?(task) and Plan.label?(key), do: usage()
+
+    submit(
+      "tasks/run",
+      Map.merge(project!(), %{task_id: task, task_pin: pin, prompt_pin: prompt, request_id: key})
+    )
+  end
+
+  defp dispatch(["cancel", id]) do
+    unless attempt_id?(id), do: usage()
+    post("cancel", %{id: id})
+    0
+  end
+
   defp dispatch(["show", id]) do
     unless attempt_id?(id), do: usage()
     print(request(hub!(), "attempts/" <> id, :get, 200))
@@ -44,9 +76,17 @@ defmodule AgentTalk.CLI do
 
   defp dispatch(["compose" | parts]), do: print(compose(parts))
 
-  defp dispatch(["assess", id, outcome]) do
+  defp dispatch(["assess", id, outcome | args]) do
     unless attempt_id?(id) and outcome in ~w(verified failed), do: usage()
-    post("assess", %{id: id, outcome: outcome})
+
+    refs =
+      case args do
+        [] -> %{}
+        ["--output", digest, "--evidence", ref] -> %{output: digest, evidence: ref}
+        _ -> usage()
+      end
+
+    post("assess", Map.merge(refs, %{id: id, outcome: outcome}))
     0
   end
 
@@ -74,6 +114,13 @@ defmodule AgentTalk.CLI do
 
   defp dispatch(_), do: usage()
 
+  defp project! do
+    case AgentTalk.Checkout.discover() do
+      {:ok, project} -> project
+      _ -> throw({:stop, 1, "Expected agent-talk.toml at the Git worktree root"})
+    end
+  end
+
   defp submit(path, payload) do
     response = request(hub!(), path, {:post, payload}, 202)
     unless attempt_id?(response["id"]), do: throw({:stop, 1, "Invalid attempt ID"})
@@ -98,7 +145,6 @@ defmodule AgentTalk.CLI do
   end
 
   defp read_task do
-    if :io.getopts()[:stdin] == true, do: usage()
     :ok = :io.setopts(encoding: :latin1)
     text = IO.binread(:stdio, 65_537)
 
@@ -140,8 +186,13 @@ defmodule AgentTalk.CLI do
       {:stop, 64,
        """
        agent-talk track PROJECT PROFILE TASK --request-id ID
+       agent-talk activate
+       agent-talk status
+       agent-talk preview TASK
+       agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
+       agent-talk cancel ATTEMPT
        agent-talk show ATTEMPT
-       agent-talk assess ATTEMPT verified|failed
+       agent-talk assess ATTEMPT verified|failed [--output DIGEST --evidence DIGEST]
        agent-talk compose [--text] ACTIVITY|@PROFILE [PART...]
        agent-talk run PROJECT PROFILE TASK ACTIVITY|@PROFILE [PART...] --pin DIGEST --request-id ID < task.md
        """}

@@ -52,6 +52,7 @@ Reject executable paths, arguments, environment overrides, working directories a
 | `compose` | `POST /compose` | Prompt selection → ordered files, policy, rendered prompt and SHA-256 digest. Create no attempt. |
 | `track` | `POST /start` | Project, task ID, execution profile and request ID → attempt ID. Require no prompt, Pi or provider. |
 | `run` | `POST /start` | Same identifiers, prompt selection, reviewed digest and nonblank UTF-8 task → attempt ID. |
+| `activate` | `POST /tasks/activate` | Inferred project and checkout → validate and activate the owner-configured set. |
 | `status` | `POST /tasks/status` | Inferred project and checkout → active plan revision and ordered task progress. Read only. |
 | `preview` | `POST /tasks/preview` | Inferred project and checkout, task ID → one resolved task and review pins. Create no attempt. |
 | `run-task` | `POST /tasks/run` | Same selection, reviewed pins and request ID → attempt ID. Never dispatch other tasks. |
@@ -71,7 +72,7 @@ The server records usage and exit status. With answer retention enabled, `show` 
 
 ### Planned-task API
 
-These are future authenticated server operations, not the local `mix plan.preview` command.
+These are authenticated server operations, not the local `mix plan.preview` command.
 Use the [four contracts](contracts.md) for versioned tasks. A Git commit supplies definitions, never progress or authority. The owner activates an explicit ordered set at a reviewed commit; do not infer it from a branch or directory scan.
 SQLite is the sole source of truth for the active plan and progress. Each project has at most one active plan. The server links attempts to an immutable plan revision and task ID so replacing a plan never carries progress over by task label alone.
 Clients and agents read state only through the authenticated API. Never read or write a repository state file. Keep approvals and input bindings outside agent write access.

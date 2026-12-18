@@ -6,6 +6,7 @@ defmodule AgentTalk.HubTest do
 
   setup %{tmp_dir: dir} do
     {file, raw} = AgentTalk.TestConfig.create(dir)
+    start_supervised!(AgentTalk.Runner.Group)
     start_supervised!({Store, ":memory:"})
     catalog = Prompts.load("prompts")
     start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
@@ -58,7 +59,8 @@ defmodule AgentTalk.HubTest do
        ctx do
     auth = [{~c"authorization", ~c"Bearer #{ctx.token}"}]
 
-    for route <- ~w(compose start finish show assess) do
+    for route <-
+          ~w(compose start finish show assess cancel tasks/status tasks/preview tasks/run tasks/activate) do
       for headers <- [[], [{~c"authorization", ~c"Bearer wrong"}]] do
         assert post(ctx, route, headers, "{") == 401
       end
@@ -238,6 +240,523 @@ defmodule AgentTalk.HubTest do
                pack.prompt <>
                  "\n# Task\n\n" <> input <> if(String.ends_with?(input, "\n"), do: "", else: "\n")
     end
+  end
+
+  defp accepted(ctx, req) do
+    assert %{status: 202, resp_body: body} = request(ctx, req)
+    JSON.decode!(body)["id"]
+  end
+
+  test "cancel and timeout stop the process group; stale cancels cannot affect the next attempt",
+       ctx do
+    dir = ctx.config.projects["p1"].directory
+    script = "/bin/sleep 30 & echo $! > child; wait"
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    id = accepted(ctx, @track)
+    wait(id, "running")
+    eventually(fn -> File.exists?(Path.join(dir, "child")) end)
+    assert {"", 0} = cli(ctx, ["cancel", id])
+    wait(id, "cancelled")
+    refute Store.assess(id, "verified")
+    child = File.read!(Path.join(dir, "child")) |> String.trim()
+    assert {_, 1} = System.cmd("/bin/kill", ["-0", child], stderr_to_stdout: true)
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["timeout_ms"], 120)
+    second = accepted(ctx, %{@track | request_id: "timeout"})
+    assert request(ctx, %{id: id}, "cancel").status == 400
+    wait(second, "timed_out")
+    assert id == accepted(ctx, @track)
+  end
+
+  test "worker crash and Store restart block new work until cleanup without relaunch", ctx do
+    db = Path.join(ctx.tmp_dir, "crash.db")
+    stop_supervised!(Store)
+    start_supervised!({Store, db})
+    dir = ctx.config.projects["p1"].directory
+    # The leader and its child ignore TERM, leaving time to submit during cleanup.
+    script = "trap '' TERM; /bin/sleep 15 & echo $! > child; wait"
+    slow = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    marker = Path.join(dir, "child")
+
+    for key <- ["crash", "restart"] do
+      req = %{@track | request_id: key}
+      next = %{@track | request_id: key <> "-next"}
+      id = accepted(slow, req)
+      wait(id, "running")
+      eventually(fn -> File.exists?(marker) and File.read!(marker) != "" end)
+      child = String.trim(File.read!(marker))
+      File.rm!(marker)
+      [pid] = Task.Supervisor.children(AgentTalk.Workers)
+      ref = Process.monitor(pid)
+
+      if key == "crash" do
+        Process.exit(pid, :kill)
+      else
+        stop_supervised!(Store)
+        start_supervised!({Store, db})
+      end
+
+      assert %{exit: nil} = wait(id, "interrupted")
+      assert id == accepted(slow, req)
+      assert {_, 0} = System.cmd("/bin/kill", ["-0", child], stderr_to_stdout: true)
+      assert request(ctx, next).status == 409
+      assert_receive {:DOWN, ^ref, _, _, _}, 3000
+
+      eventually(fn ->
+        match?({_, 1}, System.cmd("/bin/kill", ["-0", child], stderr_to_stdout: true))
+      end)
+
+      # A vanished child alone does not confirm that the group is empty.
+      eventually(fn -> request(ctx, next).status == 202 end)
+      assert %{exit: 7} = wait(accepted(ctx, next), "finished")
+      assert id == accepted(slow, req)
+    end
+  end
+
+  test "losing the group owner interrupts execution and leaves admission closed", ctx do
+    dir = ctx.config.projects["p1"].directory
+    marker = Path.join(dir, "leader")
+    script = "echo $$ > leader; exec /bin/sleep 15"
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    id = accepted(ctx, @track)
+    wait(id, "running")
+    eventually(fn -> File.exists?(marker) and File.read!(marker) != "" end)
+    leader = String.trim(File.read!(marker))
+    Process.exit(Process.whereis(AgentTalk.Runner.Group), :kill)
+    assert %{exit: nil} = wait(id, "interrupted")
+
+    eventually(fn ->
+      match?({_, 1}, System.cmd("/bin/kill", ["-0", leader], stderr_to_stdout: true))
+    end)
+
+    assert id == accepted(ctx, @track)
+    assert request(ctx, %{@track | request_id: "next"}).status == 409
+  end
+
+  defp eventually(check) do
+    assert Enum.any?(1..150, fn _ ->
+             Process.sleep(20)
+             check.()
+           end)
+  end
+
+  test "completion racing a cancel leaves one stable result", ctx do
+    dir = ctx.config.projects["p1"].directory
+    hold = Path.join(dir, "hold")
+    File.touch!(hold)
+    id = accepted(ctx, @track)
+    wait(id, "running")
+    release = Task.async(fn -> File.rm!(hold) end)
+    assert request(ctx, %{id: id}, "cancel").status in [200, 400]
+    Task.await(release)
+    eventually(fn -> Store.details(id).state in ["finished", "cancelled"] end)
+    result = Store.details(id)
+    refute Store.cancel(id)
+    assert id == accepted(ctx, @track)
+    assert Store.details(id) == result
+  end
+
+  test "show distinguishes diagnostic hints from process status without retaining stderr", ctx do
+    script = "printf 'private-secret: Invalid API key\\nrate limit' >&2; exit 0"
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"]["args"], ["-c", script])
+    id = accepted(ctx, @track)
+    assert %{exit: 0, pi: nil} = wait(id, "finished")
+    {body, 0} = cli(ctx, ["show", id])
+
+    assert %{
+             "diagnostics" => %{
+               "complete" => true,
+               "lines" => 2,
+               "categories" => ["authentication_failed", "rate_limited"]
+             }
+           } = JSON.decode!(body)
+
+    refute body =~ "private-secret"
+  end
+
+  test "Pi stdout is bounded and counted once; stderr, unknown tool names and answers stay private",
+       ctx do
+    dir = ctx.config.projects["p1"].directory
+    exe = Path.join(dir, "fake")
+
+    File.write!(exe, """
+    #!/bin/sh
+    echo "$@" > flags
+    exec 0<&-
+    /bin/dd if=/dev/zero bs=16384 count=6400 >&2 2>/dev/null
+    /bin/dd if=/dev/zero bs=16384 count=70 2>/dev/null
+    echo
+    echo private-error >&2
+    echo malformed
+    echo '{"type":"turn_start"}'
+    echo '{"type":"tool_execution_start","toolName":"read","toolCallId":"1","args":"private-path"}'
+    echo '{"type":"tool_execution_end","toolCallId":"1","isError":true}'
+    echo '{"type":"tool_execution_start","toolName":"private-tool","toolCallId":"2"}'
+    echo '{"type":"tool_execution_end","toolCallId":"2","isError":false}'
+    for i in 1 2; do
+      printf '%s\\r\\n' '{"type":"message_end","message":{"role":"assistant","provider":"local","model":"fixture","usage":{"input":4,"output":2,"cacheRead":3,"cacheWrite":5,"cost":{"total":0.125}},"content":[{"type":"text","text":"private-answer ✓"}]}}'
+    done
+    echo '{"type":"agent_settled"}'
+    printf partial
+    exit 7
+    """)
+
+    File.chmod!(exe, 0o700)
+    pi = %{"version" => "1", "provider" => "local", "model" => "fixture", "tools" => ["read"]}
+    profile = %{"executable" => exe, "args" => [], "env" => [], "timeout_ms" => 5000, "pi" => pi}
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"], profile)
+    {:ok, pack} = Prompts.compose(ctx.catalog, ["@plan"])
+    req = Map.merge(@track, %{parts: ["@plan"], pin: pack.digest, input: "private-prompt"})
+    id = accepted(ctx, req)
+    row = wait(id, "finished", 600)
+    assert row.exit == 7
+    assert %{"complete" => true, "bytes" => 104_857_614, "lines" => 1} = row.diagnostics
+
+    assert %{
+             "complete" => false,
+             "discarded" => 3,
+             "messages" => 1,
+             "input" => 4,
+             "output" => 2,
+             "cacheRead" => 3,
+             "cacheWrite" => 5,
+             "cost" => 0.125,
+             "tools" => 2,
+             "errors" => 1,
+             "version" => "1",
+             "activity" => [
+               %{"kind" => "turn"},
+               %{"name" => "read", "error" => true},
+               %{"name" => nil}
+             ]
+           } = row.pi
+
+    refute JSON.encode!(row) =~ "private-"
+    flags = File.read!(Path.join(dir, "flags"))
+    assert flags =~ "--mode json --no-session"
+    assert flags =~ "--no-context-files"
+    assert flags =~ "--tools read"
+
+    # Kill only the parser, then release a writer with more than a pipe buffer.
+    hold = Path.join(dir, "hold")
+    File.touch!(hold)
+    script = File.read!(exe)
+
+    File.write!(
+      exe,
+      String.replace(script, "exec 0<&-", "while [ -f hold ]; do /bin/sleep .02; done")
+    )
+
+    lost = accepted(ctx, %{req | request_id: "reader"})
+    wait(lost, "running")
+    [worker] = Task.Supervisor.children(AgentTalk.Workers)
+    {:monitors, monitors} = Process.info(worker, :monitors)
+
+    [reader] =
+      for {:process, pid} <- monitors, :proc_lib.get_label(pid) == {:agent_talk, :stdout}, do: pid
+
+    Process.exit(reader, :kill)
+    File.rm!(hold)
+
+    assert %{exit: 7, pi: %{"complete" => false}, diagnostics: %{"complete" => true}} =
+             wait(lost, "finished", 600)
+
+    assert request(ctx, %{@track | request_id: "missing"}).status == 400
+
+    # Fail the optional summary write, not the terminal-state transaction.
+    :ok =
+      Exqlite.Sqlite3.execute(
+        :sys.get_state(Store).db,
+        "CREATE TRIGGER loss BEFORE UPDATE OF metrics ON details BEGIN SELECT RAISE(FAIL,'private-fault'); END"
+      )
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        next = accepted(ctx, %{req | request_id: "loss"})
+        assert %{exit: 7, pi: %{"complete" => false}} = wait(next, "finished", 600)
+      end)
+
+    assert log =~ "Attempt metrics unavailable"
+    refute log =~ "private-"
+  end
+
+  defmodule Collector do
+    import Plug.Conn
+    def init(opts), do: opts
+
+    def call(conn, {owner, delay}) do
+      {:ok, body, conn} = read_body(conn)
+      send(owner, {:export, conn.method, conn.request_path, conn.req_headers, body})
+      Process.sleep(delay)
+      send_resp(conn, 200, "{}")
+    end
+  end
+
+  defp collector(ctx, delay) do
+    server =
+      start_supervised!(
+        {Bandit,
+         plug: {Collector, {self(), delay}}, ip: {127, 0, 0, 1}, port: 0, startup_log: false},
+        id: Collector
+      )
+
+    {:ok, {_, port}} = ThousandIsland.listener_info(server)
+    path = ctx.env |> List.keyfind("AGENT_TALK_CONFIG", 0) |> elem(1)
+    raw = File.read!(path) |> JSON.decode!()
+    File.write!(path, JSON.encode!(Map.put(raw, "otlp_port", port)))
+    config = AgentTalk.Config.load!(ctx.catalog, path)
+    stop_supervised!(Store)
+    db = {Path.join(ctx.tmp_dir, "trace.db"), config.otlp_port}
+    start_supervised!({Store, db})
+    start_supervised!(AgentTalk.OTLP.supervisor())
+    db
+  end
+
+  defp spans(ctx) do
+    assert_receive {:export, "POST", "/v1/traces", headers, bytes}, 1500
+    assert {"content-type", "application/json"} in headers
+
+    for marker <- [ctx.token, "private", ctx.tmp_dir, "# Task", "AGENTS.md", "# Implement"] do
+      refute bytes =~ marker
+      refute inspect(headers) =~ marker
+    end
+
+    assert %{
+             "resourceSpans" => [%{"resource" => resource, "scopeSpans" => [%{"spans" => spans}]}]
+           } = JSON.decode!(bytes)
+
+    assert fields(resource) == %{"service.name" => "agent-talk"}
+    spans
+  end
+
+  defp fields(map) do
+    Map.new(map["attributes"], fn %{"key" => key, "value" => value} ->
+      [{_, v}] = Map.to_list(value)
+      {key, v}
+    end)
+  end
+
+  defp trace_fixture(ctx, tools, script) do
+    exe = Path.join(ctx.config.projects["p1"].directory, "private-executable")
+    File.write!(exe, script)
+    File.chmod!(exe, 0o700)
+    pi = %{"version" => "1", "provider" => "local", "model" => "fixture", "tools" => tools}
+    profile = %{"executable" => exe, "args" => [], "env" => [], "timeout_ms" => 5000, "pi" => pi}
+    ctx = put_in(ctx.config.projects["p1"].profiles["a1"], profile)
+    {:ok, pack} = Prompts.compose(ctx.catalog, ["@plan"])
+
+    req = %{
+      request_id: "private-id",
+      labels: ~w(p1 a1 private-task),
+      parts: ["@plan"],
+      pin: pack.digest,
+      input: "private-prompt"
+    }
+
+    {ctx, req}
+  end
+
+  test "both pipes drain while stdin is full, even if the diagnostic parser dies", ctx do
+    {ctx, req} =
+      trace_fixture(ctx, [], """
+      #!/bin/sh
+      while [ -e hold ]; do /bin/sleep .02; done
+      (/bin/dd if=/dev/zero bs=16384 count=80 >&2 2>/dev/null; echo done > drained) &
+      /bin/dd if=/dev/zero bs=16384 count=80 2>/dev/null
+      echo
+      /bin/cat > input
+      wait
+      echo '{"type":"turn_start"}'
+      echo '{"type":"turn_end"}'
+      exit 9
+      """)
+
+    dir = ctx.config.projects["p1"].directory
+    hold = Path.join(dir, "hold")
+    File.touch!(hold)
+    input = String.duplicate("x", 65_536)
+    id = accepted(ctx, %{req | input: input})
+    wait(id, "running")
+    [worker] = Task.Supervisor.children(AgentTalk.Workers)
+    {:monitors, monitors} = Process.info(worker, :monitors)
+
+    [reader] =
+      for {:process, pid} <- monitors, :proc_lib.get_label(pid) == {:agent_talk, :stderr}, do: pid
+
+    # The parser can hold one chunk. Its port owner must stop after one window.
+    eventually(fn -> match?({:monitors, [{:process, _}]}, Process.info(reader, :monitors)) end)
+    {:monitors, [{:process, source}]} = Process.info(reader, :monitors)
+    :erlang.suspend_process(reader)
+    File.rm!(hold)
+    eventually(fn -> File.exists?(Path.join(dir, "input")) end)
+    Process.sleep(100)
+    refute File.exists?(Path.join(dir, "drained"))
+    assert {:message_queue_len, n} = Process.info(reader, :message_queue_len)
+    assert n <= 1
+    assert {:message_queue_len, queued} = Process.info(source, :message_queue_len)
+    assert queued in 1..8
+    Process.exit(reader, :kill)
+
+    assert %{
+             exit: 9,
+             pi: %{"activity" => [%{"kind" => "turn"}], "discarded" => 1},
+             diagnostics: %{"complete" => false}
+           } = wait(id, "finished")
+
+    assert String.ends_with?(File.read!(Path.join(dir, "input")), input <> "\n")
+  end
+
+  test "OTLP links sanitized attempt, aggregate usage, observed calls and later assessment",
+       ctx do
+    db = collector(ctx, 0)
+
+    {ctx, req} =
+      trace_fixture(ctx, ["read"], """
+      #!/bin/sh
+      echo private-stderr >&2
+      echo '{"type":"turn_start"}'
+      echo '{"type":"tool_execution_start","toolCallId":"private-id","toolName":"read","args":"private-path"}'
+      /bin/sleep .1
+      echo '{"type":"tool_execution_end","toolCallId":"private-id","result":"private-result","isError":true}'
+      echo '{"type":"message_end","message":{"role":"assistant","model":"fixture","provider":"local","usage":{"input":4,"output":2,"cacheRead":3,"cacheWrite":5,"cost":{"total":0.125}},"content":[{"type":"text","text":"private-answer"},{"type":"thinking","thinking":"private-reason"}]}}'
+      echo '{"type":"turn_end"}'
+      echo '{"type":"agent_settled"}'
+      exit 7
+      """)
+
+    id = accepted(ctx, req)
+    assert %{trace_id: ^id, exit: 7, pi: %{"complete" => true}} = wait(id, "finished")
+    [attempt, agent, turn, tool] = spans(ctx)
+
+    for span <- [attempt, agent, turn, tool] do
+      assert span["traceId"] == id
+      assert span["spanId"] =~ ~r/^[0-9a-f]{16}$/
+
+      assert String.to_integer(span["endTimeUnixNano"]) >=
+               String.to_integer(span["startTimeUnixNano"])
+    end
+
+    assert agent["parentSpanId"] == attempt["spanId"]
+    assert turn["parentSpanId"] == agent["spanId"]
+    assert tool["parentSpanId"] == agent["spanId"]
+
+    assert String.to_integer(tool["endTimeUnixNano"]) -
+             String.to_integer(tool["startTimeUnixNano"]) >= 25_000_000
+
+    assert attempt["status"]["code"] == 2
+    assert agent["status"]["code"] == 2
+    assert fields(agent)["gen_ai.agent.version"] == "1"
+    assert fields(attempt)["agent_talk.prompt.digest"] == req.pin
+
+    assert %{
+             "agent_talk.exit_code" => "7",
+             "error.type" => "nonzero_exit",
+             "agent_talk.complete" => true
+           } = fields(attempt)
+
+    assert %{
+             "gen_ai.operation.name" => "invoke_agent",
+             "gen_ai.provider.name" => "local",
+             "gen_ai.response.model" => "fixture",
+             "gen_ai.usage.input_tokens" => "12",
+             "gen_ai.usage.output_tokens" => "2",
+             "gen_ai.usage.cache_read.input_tokens" => "3",
+             "gen_ai.usage.cache_creation.input_tokens" => "5",
+             "agent_talk.cost" => 0.125,
+             "agent_talk.currency" => "USD"
+           } = fields(agent)
+
+    assert %{
+             "gen_ai.operation.name" => "execute_tool",
+             "gen_ai.tool.name" => "read",
+             "error.type" => "tool_error"
+           } = fields(tool)
+
+    refute Map.has_key?(fields(turn), "gen_ai.usage.input_tokens")
+    stop_supervised!(Store)
+    start_supervised!({Store, db})
+    assert {body, 0} = cli(ctx, ["show", id])
+    assert %{"trace_id" => ^id, "exit" => 7} = JSON.decode!(body)
+    assert {"", 0} = cli(ctx, ["assess", id, "failed"])
+    [review] = spans(ctx)
+    assert review["traceId"] == id
+    assert review["parentSpanId"] == attempt["spanId"]
+    assert [event] = review["events"]
+    assert %{"agent_talk.attempt.id" => ^id, "agent_talk.outcome" => "failed"} = fields(event)
+    refute Store.assess(id, "verified")
+    assert id == accepted(ctx, req)
+    refute_receive {:export, _, _, _, _}
+
+    assert %{status: 200, resp_body: html} =
+             Web.call(Plug.Test.conn(:get, "http://127.0.0.1/"), ctx.config)
+
+    refute html =~ "private"
+    refute html =~ ctx.token
+  end
+
+  test "slow, disconnected or absent exporter never blocks the next attempt or repeats a launch",
+       ctx do
+    collector(ctx, 2000)
+    dir = ctx.config.projects["p1"].directory
+    id = accepted(ctx, @track)
+    assert %{exit: 7} = wait(id, "finished")
+    [attempt] = spans(ctx)
+    refute Map.has_key?(fields(attempt), "agent_talk.prompt.digest")
+    assert Store.assess(id, "failed")
+    [_review] = spans(ctx)
+    assert length(Task.Supervisor.children(AgentTalk.OTLP)) == 2
+    second = accepted(ctx, %{@track | request_id: "second"})
+    assert %{exit: 7} = wait(second, "finished")
+    assert length(Task.Supervisor.children(AgentTalk.OTLP)) == 2
+    eventually(fn -> Task.Supervisor.children(AgentTalk.OTLP) == [] end)
+    refute_receive {:export, _, _, _, _}
+    stop_supervised!(Collector)
+
+    for key <- ["offline", "absent"] do
+      if key == "absent", do: stop_supervised!(AgentTalk.OTLP)
+      req = %{@track | request_id: key}
+      next = accepted(ctx, req)
+      assert %{exit: 7} = wait(next, "finished")
+      assert next == accepted(ctx, req)
+      assert {"", 0} = cli(ctx, ["assess", next, "failed"])
+      assert {body, 0} = cli(ctx, ["show", next])
+      assert %{"trace_id" => ^next, "outcome" => "failed", "exit" => 7} = JSON.decode!(body)
+    end
+
+    assert File.read!(Path.join(dir, "launches")) == String.duplicate("launch\n", 4)
+  end
+
+  test "missing usage and unapproved Pi identifiers stay out of traces and logs", ctx do
+    collector(ctx, 0)
+
+    {ctx, req} =
+      trace_fixture(ctx, [], """
+      #!/bin/sh
+      echo 'private-malformed'
+      echo '{"type":"tool_execution_start","toolName":"private-tool","toolCallId":"private-id"}'
+      echo '{"type":"tool_execution_end","toolCallId":"private-id","isError":false}'
+      echo '{"type":"message_end","message":{"role":"assistant","model":"private-model","provider":"private-provider","stopReason":"error","errorMessage":"private-failure"}}'
+      echo '{"type":"agent_settled"}'
+      exit 0
+      """)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        id = accepted(ctx, req)
+        assert %{exit: 0} = wait(id, "finished")
+        [attempt, agent, tool] = spans(ctx)
+        assert fields(attempt)["agent_talk.complete"] == false
+        assert attempt["status"]["code"] == 0
+
+        for key <-
+              ~w(gen_ai.usage.input_tokens gen_ai.usage.output_tokens gen_ai.provider.name gen_ai.response.model agent_talk.cost agent_talk.currency) do
+          refute Map.has_key?(fields(agent), key)
+        end
+
+        refute Map.has_key?(fields(tool), "gen_ai.tool.name")
+      end)
+
+    refute log =~ "private"
+    refute log =~ ctx.token
   end
 
   test "launch failure is terminal", ctx do
