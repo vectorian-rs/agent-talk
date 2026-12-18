@@ -29,6 +29,7 @@ These plans measure delivery, not server acceptance. They add no MVP release gat
 | Order | Plan | Result to verify |
 |---|---|---|
 | 7 | [Controlled comparisons](implementation/07-comparisons.md) | Compare matched work across configurations. Include failed attempts, review and correction. |
+| 8 | [Optimization experiments](implementation/08-optimization.md) | Test one change on unseen work. Record regressions, time, cost and the owner’s decision. |
 
 ## Start a session
 
