@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="790" viewBox="0 0 1120 790" role="img" aria-labelledby="title desc">
+  <title id="title">Email sign-in: five concepts across Plan, Build and Deploy</title>
+  <desc id="desc">The specification says a scanner must not use up a sign-in link. The plan divides the work into three example tasks. In Plan, a reviewer verifies that the plan covers both visits. In Build, an independent check confirms the user can sign in after a scanner visits. In Deploy, the readiness report fails review because its tests cover a different build. Verification never authorizes release.</desc>
+  <style>
+    text { font-family: Arial, sans-serif; font-size: 20px; fill: #152840 }
+    .label { font-weight: bold; font-size: 23px }
+    .question { font-size: 18px; fill: #465d74 }
+    .number { text-anchor: middle; font-weight: bold; font-size: 17px; fill: #fff }
+    .stage { text-anchor: middle; font-weight: bold; font-size: 24px; fill: #fff }
+    .card { fill: #fff; stroke: #cbd5e1; stroke-width: 1.5 }
+    .verified { fill: #006858; font-weight: bold }
+    .failed { fill: #a23124; font-weight: bold }
+  </style>
+  <rect width="1120" height="790" rx="18" fill="#f5f8fc"/>
+
+  <!-- Read across a row to compare the same concept in each stage. -->
+  <g fill="#263e5a">
+    <circle cx="43" cy="51" r="16"/><circle cx="43" cy="159" r="16"/>
+    <circle cx="43" cy="378" r="16"/><circle cx="43" cy="508" r="16"/><circle cx="43" cy="638" r="16"/>
+  </g>
+  <g transform="translate(43 6)">
+    <text class="number" y="51">1</text><text class="number" y="159">2</text>
+    <text class="number" y="378">3</text><text class="number" y="508">4</text><text class="number" y="638">5</text>
+  </g>
+  <g transform="translate(72 0)">
+    <text class="label" y="59">Specification</text>
+    <text class="question" y="86">What must be true?</text>
+    <text class="label" y="167">Plan</text>
+    <text class="question" y="194">How is work divided?</text>
+    <text class="label" y="386">Task</text>
+    <text class="question" y="413">What must one</text><text class="question" y="436">agent deliver?</text>
+    <text class="label" y="516">Attempt</text>
+    <text class="question" y="543">What happened</text><text class="question" y="566">in one run?</text>
+    <text class="label" y="646">Assessment</text>
+    <text class="question" y="673">Did the result meet</text><text class="question" y="696">the requirements?</text>
+  </g>
+
+  <!-- One requirement, one plan, three branches. Lines do not trigger work. -->
+  <path d="M684 106V130 M684 214V268 M406 268V253Q406 242 417 242H951Q962 242 962 253V268"
+        fill="none" stroke="#647d97" stroke-width="3"/>
+  <circle cx="684" cy="242" r="5" fill="#647d97"/>
+  <rect class="card" x="276" y="22" width="816" height="84" rx="12"/>
+  <rect class="card" x="276" y="130" width="816" height="84" rx="12"/>
+  <text class="label" x="300" y="56">Email sign-in</text>
+  <text x="300" y="85">A sign-in link must still work after an email scanner opens it.</text>
+  <text class="label" x="300" y="164">Three tasks, one requirement</text>
+  <text x="300" y="193">Review the scenarios, change the app, then check the release candidate.</text>
+
+  <!-- Each column follows one task through a single attempt and review. -->
+  <g transform="translate(276 0)">
+    <path d="M130 320V610" stroke="#2853a4" stroke-width="3"/>
+    <rect width="260" height="56" y="266" rx="12" fill="#2853a4"/>
+    <text class="stage" x="130" y="302">Plan</text>
+    <rect class="card" width="260" height="108" y="344" rx="12"/>
+    <text x="18" y="380">Check that the plan</text>
+    <text x="18" y="406">covers the scanner</text>
+    <text x="18" y="432">and the user.</text>
+    <rect class="card" width="260" height="108" y="474" rx="12"/>
+    <text x="18" y="510">The agent maps each</text>
+    <text x="18" y="536">visit to a test in the</text>
+    <text x="18" y="562">proposed plan.</text>
+    <rect class="card" width="260" height="108" y="604" rx="12"/>
+    <text class="verified" x="18" y="639">Verified</text>
+    <text x="18" y="666">The reviewer finds a</text>
+    <text x="18" y="692">check for both visits.</text>
+  </g>
+  <g transform="translate(554 0)">
+    <path d="M130 320V610" stroke="#006858" stroke-width="3"/>
+    <rect width="260" height="56" y="266" rx="12" fill="#006858"/>
+    <text class="stage" x="130" y="302">Build</text>
+    <rect class="card" width="260" height="108" y="344" rx="12"/>
+    <text x="18" y="380">Keep the link usable</text>
+    <text x="18" y="406">until the user confirms</text>
+    <text x="18" y="432">sign-in.</text>
+    <rect class="card" width="260" height="108" y="474" rx="12"/>
+    <text x="18" y="510">The agent changes</text>
+    <text x="18" y="536">the link handler and</text>
+    <text x="18" y="562">adds a regression test.</text>
+    <rect class="card" width="260" height="108" y="604" rx="12"/>
+    <text class="verified" x="18" y="639">Verified</text>
+    <text x="18" y="666">The reviewer signs in</text>
+    <text x="18" y="692">after a scanner visit.</text>
+  </g>
+  <g transform="translate(832 0)">
+    <path d="M130 320V610" stroke="#814116" stroke-width="3"/>
+    <rect width="260" height="56" y="266" rx="12" fill="#814116"/>
+    <text class="stage" x="130" y="302">Deploy</text>
+    <rect class="card" width="260" height="108" y="344" rx="12"/>
+    <text x="18" y="380">Report whether</text>
+    <text x="18" y="406">build 42 is ready for</text>
+    <text x="18" y="432">release to dev.</text>
+    <rect class="card" width="260" height="108" y="474" rx="12"/>
+    <text x="18" y="510">The agent cites tests</text>
+    <text x="18" y="536">from build 41 to justify</text>
+    <text x="18" y="562">releasing build 42.</text>
+    <rect width="260" height="108" y="604" rx="12" fill="#fff4f1" stroke="#e7afa8" stroke-width="1.5"/>
+    <text class="failed" x="18" y="639">Failed</text>
+    <text x="18" y="666">The reviewer spots</text>
+    <text x="18" y="692">the wrong build.</text>
+  </g>
+  <rect x="26" y="732" width="1066" height="42" rx="10" fill="#e3ebf5"/>
+  <text x="560" y="760" text-anchor="middle" font-weight="bold">Stop before release. The owner must approve the exact build and target.</text>
+</svg>

@@ -4,21 +4,11 @@ Agent Talk helps a project owner answer two questions: **What did we ask for? Wh
 
 ## Five concepts
 
-```text
-SPECIFICATION  What must be true?
-      │
-      ▼
-PLAN           How do we divide the work?
-      │
-      ▼
-TASK           What must one agent deliver?
-      │
-      ▼
-ATTEMPT        What happened when we tried?
-      │
-      ▼
-ASSESSMENT     Did the result satisfy the requirements?
-```
+**Plan, Build and Deploy are stages of work.** The five concepts describe the work and how we judge it. In the Plan stage we write the specification and divide the work into tasks. The resulting **plan** can include tasks in all three stages.
+
+![One specification and plan branch into Plan, Build and Deploy. Each branch shows a task, one attempt and an independent assessment. The release review fails because the tests covered a different build.](design.svg)
+
+[Open the full-size tree](design.svg). Read across to compare stages, or down one branch to follow a task. The branches show examples, not automatic transitions.
 
 - **Specification defines correctness.** Describe observable behavior, including what the system must prevent. The same requirements can outlive several implementations.
 - **Plan divides responsibility.** List the tasks in dependency order. A reviewer should be able to trace every requirement to the work and checks that cover it. Order does not authorize execution.
@@ -31,11 +21,11 @@ Two things support this process without replacing any of the five concepts:
 - **Prompts and skills provide reusable expertise.** They guide an activity across tasks. A prompt might tell an agent to test both allowed and denied access. The specification determines who should have access.
 - **Evidence demonstrates behavior.** It connects a specific result to an observable check. An agent’s claim that a change works is not an independent check.
 
-## Example: a sign-in link survives an email scanner
+## Why the release stops
 
-The **specification** says that opening a link must not consume it and that confirmation may sign a user in only once. The **plan** separates opening the link from confirming sign-in. One **task** delivers the confirmation page without creating a session.
+In the tree, the reviewer confirms that a user can sign in after a scanner opens the link. That verifies the change the reviewer tested. It does not show that the same behavior works in build 42. The release report cites build 41, so the reviewer rejects the report. That is not a finding that build 42 is broken. Its behavior is still unverified.
 
-Suppose an **attempt** passes its tests, but a reviewer opens the link in one browser and finds that a second browser can no longer use it. That observation is **evidence**. The reviewer can record a failed **assessment** and explain exactly which requirement the change violated.
+The Deploy task asks for a readiness report, not a deployment. Even a verified report would still leave the release decision to the owner.
 
 ## Where the design comes from
 
