@@ -15,8 +15,8 @@ Build the read-only dashboard before retaining private evidence. Use one fresh s
 | 5a.1 | [Reliable submission](implementation/05a1-submission.md) | Recover an uncertain submission by request ID. Keep the hub responsive during preparation. |
 | 5a.2 | [Accurate telemetry](implementation/05a2-telemetry.md) | Check for duplicate POSTs and distinguish zero cost from missing cost. |
 | 5b | [Browser access and details](implementation/05b-details.md) | Authenticate before opening project progress or an attempt timeline. |
-| 5c | [Local artifact retention](implementation/05c-retention.md) | Retrieve an approved answer after restart. Deny unavailable or expired content. |
-| 5d | [Verification and comparisons](implementation/05d-verification.md) | Record one assessment and compare execution and verified results separately. |
+| 5c | [Local artifact retention](implementation/05c-retention.md) | Inspect an approved answer, change and check evidence after restart. Enforce expiry. |
+| 5d | [Verification and comparisons](implementation/05d-verification.md) | Prevent incomplete handoffs. Bind AUTH-4 to explicitly verified AUTH-1 and AUTH-3 results. |
 | 5e | [Offline GEPA evidence](implementation/05-evidence.md) | Reconstruct an approved, scored training example without an external service. |
 | 6 | [Acceptance and release gates](mvp-verification.md#release-gates) | Recheck all scenarios, publish measurements and list open gates. No automatic release. |
 

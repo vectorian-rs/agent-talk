@@ -2,7 +2,19 @@
 
 Follow the [session rules](../implementation-plan.md#session-rules) after 5b. Read [R3](../mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) and [input identity](../instrumentation.md#input-identity).
 
+## Result
+
+A reviewer can close the CLI, restart the hub and inspect what AUTH-1 changed, what the agent reported and which checks have independent evidence. The working checkout remains unchanged. A missing result is not an empty result.
+
+## Capture and retrieve
+
 - Link manifests, revision, effective instruction fingerprints, stdin identity, settings, turns and tool calls in SQLite. Use project-keyed HMAC-SHA-256 for private fingerprints. Mark unobserved model input unknown.
-- Default to metadata only. Require explicit project approval, size limits and expiry per artifact type. Store approved task input, exact stdin, answer or command output, diffs and verification evidence locally. Restrict large files and delete expired content.
-- Authenticate retrieval through `show`. Report missing, expired or unapproved output without exposing private paths. Never retain raw events, stderr, credentials or private reasoning. No artifact contents in HTML or telemetry.
+- Default to metadata only. Require explicit project approval, size limits and expiry per artifact type. Store approved task input, exact stdin, answer or command output, diffs and verification evidence locally. Keep large artifacts in owner-only local files. Delete expired content.
+- Capture approved changes before the temporary snapshot is deleted. Test added, edited and deleted regular files. Reject path escapes and symlinks. Do not retain the entire tree or apply changes to the checkout.
+- Keep capture bounded, including temporary files and pending writes. On collection failure, keep draining, preserve the exit and mark evidence incomplete. Never retain raw events, stderr, credentials or private reasoning.
+- Link each artifact to its project, attempt, type, content identity, size and expiry. Through authenticated `show`, distinguish available, not retained, incomplete, missing and expired. Recheck access, expiry and content identity on retrieval. Return no private paths. Keep artifacts out of HTML, logs and telemetry.
+
+## Verify
+
 - Finish R1.S1 with a blocked Pi fixture and a second CLI. Test approved, denied, oversized and expired artifacts across two projects and a restart. Verify deletion and privacy with synthetic markers.
+- With a disposable AUTH-1 fixture, compare retrieved bytes with independent expected output and changes. Inject interrupted writes, missing files and a full storage budget. Confirm no partial artifact is served as complete and no failed capture reruns the task.
