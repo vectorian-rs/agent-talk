@@ -1,6 +1,6 @@
 # Agent Talk MVP specification
 
-This specification defines the server MVP. [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27) supplies the client baseline and [implementation plan](implementation-plan.md).
+This specification defines the server MVP. The [product roadmap](implementation-plan.md#product-roadmap) distinguishes proposed features from the current server contract.
 See the [implementation review](mvp-verification.md) for current behavior.
 
 The [product workflow](design.md) separates task review, specification review and release approval. The hub only records the decision on a finished attempt, called an *assessment* (`assess`: `verified` or `failed`). It does not consume [review reports](contracts.md#review), enforce domain checks, record UPDATE or deploy.
@@ -178,6 +178,18 @@ Navigation, filters and pagination must work by URL with scripts disabled and no
 - The operator explicitly opens review access with the authenticated CLI. Exchange a short-lived, single-use code for one revocable local session. Never send the API credential to the browser. Require an exact same-origin POST and a session-bound form token for changes after sign-in. No credentials in URLs.
 - Private review may show attempt labels, state, exit, diagnostics, approved output, named changes and independent evidence. Revalidate permission and expiry on every read. Escape all content. Never render task bodies, stdin, private instructions or raw streams.
 - Allow only explicit independent checks and one irreversible decision through the existing assessment rules. Browser access grants no API, execution, cancellation, approval or deployment authority. Keep submission on the CLI for this increment.
+
+### Proposed project access
+
+These are requirements for [P1–P3](implementation-plan.md#parallel-development), **not permissions granted by this specification or the current review session**. Before enabling each feature, review its authorization change separately. Keep the public pages and review permissions unchanged.
+
+| Feature | Narrowest proposed access | Must refuse |
+|---|---|---|
+| P1 Projects | Read approved project information and progress. | Unapproved projects, raw task bodies, arbitrary paths and mutations. |
+| P2 Planning | Edit and export drafts for an authorized project. | Changing the registered checkout, committing, activating, approving or running a plan. |
+| P3 Execution | Inspect a permitted preview and attempt. Require separate authority to submit or cancel. | Unapproved tasks, stale pins, wrong-project attempts and client-supplied commands or policy. |
+
+Require explicit, short-lived, revocable access. Check the project and action on every request. Deny by default. Never expose secrets, private prompts, raw stdin or retained task bodies. Draft export covers only the operator’s proposed definitions. GET never mutates state. Protect every change with the same origin and form checks as private review. No browser scope can approve, deploy or grant general API access.
 
 ## Acceptance scenarios
 

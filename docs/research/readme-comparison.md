@@ -4,7 +4,7 @@
 
 **Reader:** A developer who has asked a coding agent to change code. They know basic web development but have never used Agent Talk.
 
-**Brief:** Agent Talk aims to manage software projects from idea to verified release. It should make work understandable across conversations and measure which approaches produce reliable results at what cost. Today it can preview tasks, compose instructions, track local commands and record assessments. It cannot run a plan. The operator controls execution and release.
+**Historical brief** (see [current capabilities](../../README.md#what-works-today)): Agent Talk aims to manage software projects from idea to verified release. It should make work understandable across conversations and measure which approaches produce reliable results at what cost. Today it can preview tasks, compose instructions, track local commands and record assessments. It cannot run a plan. The operator controls execution and release.
 
 ## First readings
 
