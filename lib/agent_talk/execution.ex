@@ -1,6 +1,42 @@
 defmodule AgentTalk.Execution do
   @moduledoc "Resolve one planned task. Only the server can supply policy and input bindings."
-  alias AgentTalk.{Checkout, Config, Prompts}
+  alias AgentTalk.{Checkout, Config, Prompts, Store}
+
+  def preview(config, id, project, status, task) do
+    with {:ok, job} <- resolve(config, id, project, status, task) do
+      if Store.available?(job.execution.bindings),
+        do: {:ok, job.preview},
+        else: {:unavailable, job.preview}
+    end
+  end
+
+  def approval(project, task, pin) do
+    case project.approvals[task] do
+      %{"pin" => ^pin, "id" => approval} -> {:ok, approval}
+      _ -> :error
+    end
+  end
+
+  # Resolve inside Store only for a new request. Recovery must not depend on today's plan.
+  def submit(config, project, req) do
+    %{
+      "project_id" => id,
+      "task_id" => task,
+      "request_id" => key,
+      "task_pin" => pin,
+      "prompt_pin" => prompt
+    } = req
+
+    Store.submit(key, Config.pin(config, id, {:task, req}), fn status ->
+      with {:ok, %{preview: %{task_pin: ^pin, prompt_pin: ^prompt}} = job} <-
+             resolve(config, id, project, status.(id), task),
+           {:ok, approval} <- approval(project, task, pin) do
+        {:ok, put_in(job, [:execution, :approval], approval)}
+      else
+        _ -> :error
+      end
+    end)
+  end
 
   def resolve(config, id, project, status, task) do
     {plan, pack} = Checkout.resolve!(id, project, config.catalog, task)
