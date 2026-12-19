@@ -5,7 +5,7 @@ Require step 1 authentication and project profiles on main. Inspect the CLI, HTT
 
 ## Result
 
-The CLI submits work and exits after HTTP 202. The server owns the process and records its result independently.
+The CLI submits work and exits after HTTP 202. A [task category](../design.md#task-categories) or prompt path does not choose a command, schedule the next task or authorize a deployment. The server owns the process and records its result independently.
 
 ## Change
 

@@ -1,38 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="434" viewBox="0 0 880 434" role="img" aria-labelledby="title desc">
-  <title id="title">One specification, two tasks and two attempts at the first task</title>
-  <desc id="desc">The web project has an email sign-in specification. Its execution plan has two tasks. The first attempt at OPEN failed review. A new attempt was verified. CONFIRM has not started.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="634" viewBox="0 0 920 634" role="img" aria-labelledby="title desc">
+  <title id="title">Project structure and task categories</title>
+  <desc id="desc">The web repository contains a sign-in specification. Its execution plan lists OPEN, CONFIRM, PROXY and DEV. OPEN has a finished attempt and a verified assessment. Two Plan tasks belong directly to the project and create the specification and execution plan.</desc>
   <style>
-    text { font: 18px Arial, sans-serif; fill: #152840 }
-    .label { font-weight: bold; fill: #415774 }
-    .center { text-anchor: middle }
-    .node { fill: white; stroke: #b6c8de; stroke-width: 1.5 }
+    text { font: 18px Arial, sans-serif; fill: #223330 }
+    .title { font: bold 30px Georgia, serif }
+    .head { font: bold 22px Arial, sans-serif }
+    .label { font: bold 15px monospace; letter-spacing: 1px; fill: #475b57 }
+    .box { fill: #fff; stroke: #ccd6d2; stroke-width: 1.5 }
+    .rule { fill: none; stroke: #627976; stroke-width: 2 }
+    .green { fill: #075c47 }
+    .rust { fill: #934116 }
   </style>
-  <rect width="880" height="434" rx="16" fill="#f5f8fc"/>
-  <g class="label" transform="translate(24 0)">
-    <text class="label" y="49">Project</text><text class="label" y="116">Specification</text>
-    <text class="label" y="183">Execution plan</text><text class="label" y="250">Task</text>
-    <text class="label" y="317">Attempt</text><text class="label" y="384">Assessment</text>
+  <rect width="920" height="634" rx="16" fill="#f7f8f5"/>
+  <text x="28" y="46" class="title">Where work belongs</text>
+  <rect x="28" y="68" width="864" height="56" rx="8" fill="#dcefe7"/>
+  <text x="48" y="103" class="head green">Project</text>
+  <text x="214" y="102">web · Git repository</text>
+  <path class="rule" d="M52 124V175H75 M98 202V252H120 M144 279V532H168 M144 328H168 M144 396H168 M144 464H168 M790 124V148"/>
+  <rect class="box" x="75" y="148" width="482" height="54" rx="8"/>
+  <text x="94" y="182" class="head">Specification</text>
+  <text x="280" y="181">Sign in by email</text>
+  <rect class="box" x="120" y="225" width="437" height="54" rx="8"/>
+  <text x="138" y="259" class="head">Execution plan</text>
+  <text x="330" y="258">Ordered tasks</text>
+  <g class="box">
+    <rect x="168" y="301" width="389" height="54" rx="8"/>
+    <rect x="168" y="369" width="389" height="54" rx="8"/>
+    <rect x="168" y="437" width="389" height="54" rx="8"/>
+    <rect x="168" y="505" width="389" height="54" rx="8"/>
   </g>
-  <path d="M514 63V156 M514 197V210 H387V224 M514 210H723V224 M387 264V277 H275V291 M387 277H499V291 M275 331V358 M499 331V358" fill="none" stroke="#657d98" stroke-width="2"/>
-  <g class="node">
-    <rect x="178" y="22" width="672" height="41" rx="8"/>
-    <rect x="178" y="89" width="672" height="41" rx="8"/>
-    <rect x="178" y="156" width="672" height="41" rx="8"/>
-    <rect x="178" y="223" width="418" height="41" rx="8"/>
-    <rect x="612" y="223" width="238" height="41" rx="8"/>
-    <rect x="178" y="290" width="194" height="41" rx="8"/>
-    <rect x="402" y="290" width="194" height="41" rx="8"/>
-  </g>
-  <rect x="178" y="357" width="194" height="41" rx="8" fill="#fbe3db"/>
-  <rect x="402" y="357" width="194" height="41" rx="8" fill="#d5f3e8"/>
-  <g class="center">
-    <text x="514" y="49">Web</text>
-    <text x="514" y="116">Email sign-in: opening a link must not consume it.</text>
-    <text x="514" y="183">Handle opening and confirmation separately.</text>
-    <text x="387" y="250">OPEN · Show confirmation without signing in</text>
-    <text x="731" y="250">CONFIRM · Sign in once</text>
-    <text x="275" y="317">First attempt</text><text x="499" y="317">New attempt</text>
-    <text x="275" y="384" style="fill:#912a13">Failed</text><text x="499" y="384" style="fill:#005b42">Verified</text>
-    <text x="731" y="317" style="fill:#526783">No attempts yet</text>
-  </g>
+  <text x="187" y="335">1 · OPEN</text><text x="451" y="334" class="label green">BUILD</text>
+  <text x="187" y="403">2 · CONFIRM</text><text x="451" y="402" class="label green">BUILD</text>
+  <text x="187" y="471">3 · PROXY</text><text x="451" y="470" class="label green">BUILD</text>
+  <text x="187" y="539">4 · DEV</text><text x="451" y="538" class="label rust">DEPLOY</text>
+  <rect x="600" y="148" width="292" height="131" rx="8" fill="#e2ebf8"/>
+  <text x="618" y="178" class="label">PROJECT-LEVEL TASKS</text>
+  <text x="618" y="212">Plan · Write the specification</text>
+  <text x="618" y="247">Plan · Break down the work</text>
+  <path class="rule" d="M557 328H600 M746 355V388"/>
+  <rect class="box" x="600" y="301" width="292" height="54" rx="8"/>
+  <text x="618" y="335" class="head">Attempt</text><text x="772" y="334">Finished</text>
+  <rect x="600" y="388" width="292" height="54" rx="8" fill="#dcefe7"/>
+  <text x="618" y="422" class="head green">Assessment</text><text x="772" y="421">Verified</text>
+  <text x="28" y="604">One verified attempt does not verify the whole specification or authorize a deployment.</text>
 </svg>

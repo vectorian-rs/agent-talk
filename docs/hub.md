@@ -96,7 +96,7 @@ Review grants access to approved results and assessment across the hub for 15 mi
 
 ## Activate a reviewed plan
 
-The **execution plan** selects one spec and an ordered list of tasks. The registration field `plan` names this selection, not a separate stage. Represent these [logical records](contracts.md#execution-plan-and-tasks) using the existing file formats and registration fields, not a second JSON plan file.
+The **execution plan** selects one spec and an ordered list of tasks. The registration field `plan` names this selection. A Plan task can draft it without an active plan. The hub does not turn a draft into an activation request. Represent these [logical records](contracts.md#execution-plan-and-tasks) using the existing file formats and registration fields, not a second JSON plan file.
 
 Commit `agent-talk.toml` at the Git worktree root with only `project_id = "web"`. Use the ID of the registered checkout. Commit the specification as `.agent-talk/specs/sign-in.md` and reviewed [task files](tasks.md#read-a-task-file) under `.agent-talk/tasks/`. Register the target `app` for the sign-in example.
 
@@ -118,6 +118,8 @@ From that checkout or a subdirectory:
 `status` reads the active plan, dependencies and attempts from SQLite through the API. Before activation it returns `{"plan":null}`. Neither command starts work. Do not write progress files in the repository.
 
 ## Run one planned task
+
+The [task categories](design.md#task-categories) describe purpose. A profile and its approved pins govern execution. A `deploy/` prompt can produce a readiness report; it must not grant access to change a running target. The hub's `assess` command records one attempt decision, not a [specification assessment](contracts.md#specification-assessment) or release approval.
 
 A planned profile is a registered command with an extra `task` field. For example, the following field declares which requests the command can serve. The owner must configure the executable and arguments to enforce exactly these capabilities. This is not a sandbox. Never give the command access to approvals, credentials or deployment. Do not register an equivalent unrestricted command.
 

@@ -3,7 +3,13 @@
 This specification defines the server MVP. [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27) supplies the client baseline and [implementation plan](implementation-plan.md).
 See the [implementation review](mvp-verification.md) for current behavior.
 
-Use the [product model](design.md): **Project → Specification → Execution plan → Task → Attempt → Assessment**. Specify observable behavior and refusal scenarios. Inspect the repository and decide how to implement and check each requirement while preparing the execution plan. The execution plan contains the ordered tasks; it is not a workflow stage.
+Use the [product model](design.md): **Project → Specification → Execution plan → Task → Attempt → Assessment**. A project represents a Git repository. The specification defines observable behavior and refusal scenarios. The execution plan is an ordered array of tasks.
+
+**Plan, Build and Deploy are task categories.** Plan resolves requirements, design, cost and dependencies; project-level Plan tasks can create the first spec and execution plan. Build creates or reviews an artifact. Deploy changes a running system. This natural order is not a required sequence. [Typed inputs and outputs](contracts.md#reading-a-task) do not select prompts or confer authority.
+
+For every Build result, simplify, rerun checks and review the exact candidate for its domain. Assess each task attempt separately from the integrated candidate's compliance with the specification. A failed or incomplete specification assessment blocks deployment. A verified candidate still requires explicit owner approval for its exact release and target.
+
+These are product rules. The server MVP uses v1 tasks and **attempt** assessments. It does not interpret typed declarations, enforce category-specific reviews, record whole-specification decisions or operate a deployment service.
 
 One operator submits one task from any project, closes the CLI and checks the result later.
 The server launches each accepted task at most once. The operator can compare attempts and recover approved evaluation evidence without Honeycomb.
@@ -72,7 +78,7 @@ Allow one active attempt initially. Refuse excess work before launch. Never retr
 
 Example: the operator registers project `p1` with a `pi-plan` execution profile. It runs Pi without tools or session history.
 The operator previews `@plan` and submits its digest with a task. The CLI prints the attempt ID and exits.
-The server records usage and exit status. With answer retention enabled, `show` returns the plan for independent assessment.
+The server records usage and exit status. With answer retention enabled, `show` returns the proposed execution plan for independent assessment. It does not activate the plan.
 
 ### Planned-task API
 
@@ -134,7 +140,7 @@ Create one trace per attempt. Link its trace ID to SQLite. Use [GenAI convention
 
 | Signal | Allowlisted fields |
 |---|---|
-| Attempt span | Opaque IDs, stage, prompt digest, duration, state, exit code, completeness and error category |
+| Attempt span | Opaque IDs, stage (prompt group or `track`, not task category), prompt digest, duration, state, exit code, completeness and error category |
 | Agent and tool spans | Harness version, observed operation, approved tool name, duration and outcome |
 | Observed inference | Provider, model, input tokens, output tokens, cache reads, cache writes and reported cost with currency |
 | Assessment event | Attempt ID, decision and numeric score when available |

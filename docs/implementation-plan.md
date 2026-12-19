@@ -6,11 +6,11 @@
 
 Build around the [six records](design.md) and their [typed inputs and outputs](contracts.md). The milestones below describe development of Agent Talk, not stages that users must put in their execution plans.
 
-1. Select a project. Write and review the specification, including edge cases and refusals.
-2. Study the repository, resolve technical choices and review an execution plan. Check requirement coverage and each task's inputs, deliverable and independent check.
-3. Preview and explicitly run **one** approved task. Inspect the exact result, check it independently and record an assessment. Send unresolved questions back to the specification or execution plan.
+1. **Plan.** Select the repository. Start project-level Plan tasks to specify behavior, explore the code, settle design and cost questions, then produce a detailed execution plan. Review typed inputs, outputs, dependencies and independent checks before activation.
+2. **Build.** Explicitly run one approved task. Test, simplify, retest and review for the domain. Assess that attempt. Repeat by operator choice, then check the integrated candidate against the whole specification. Return gaps to Plan or Build.
+3. **Deploy.** Only if requested, after specification verification and separate approval for the exact artifact and target, change the running system and verify its live behavior.
 
-Today, authors use Git and the prompt catalog for the first two activities. The hub handles activation, execution and review. Browser authoring or execution would require an explicit change to [R4](mvp-spec.md#r4-inspect-work-and-review-results).
+These are categories, not a scheduler. Today authors use Git and the prompt catalog for planning. The hub handles activation, execution and attempt review. Category checks, specification assessment and deployment remain manual. Browser authoring or execution would require an explicit change to [R4](mvp-spec.md#r4-inspect-work-and-review-results).
 
 ## Server milestones
 

@@ -2,7 +2,7 @@
 
 ## Choose instructions for a result
 
-The [workflow](design.md) starts with the specification and execution plan. The catalog paths `plan/`, `build/` and `deploy/` are instruction groups, not stages. A **plan** always means the ordered tasks for one specification. The profile `@plan` is a shortcut for the planner's instructions, not a plan itself.
+[Plan, Build and Deploy](design.md#task-categories) are **task categories**. The execution plan is an ordered array of tasks. The paths `plan/`, `build/` and `deploy/` group reusable instructions. A task's purpose determines its category, not the path, the `stage` reported by the composer or the output format. For example, `@plan` selects instructions for producing an execution plan; `@deploy` can help write a readiness report (Build) but cannot authorize a rollout (Deploy).
 
 | Desired result | Prompt selection on this checkout |
 |---|---|
@@ -11,7 +11,7 @@ The [workflow](design.md) starts with the specification and execution plan. The 
 | One change or a check on an exact result | `@build`, `@simplify`, `@verify-change`, `@verify-performance` or the TLA+ pair below |
 | Release readiness or incident diagnosis | `@deploy` or `@troubleshoot`; neither grants release authority |
 
-Keep focused tests with the change. If a test suite is a separate result, use one task to create it and another to verify it. Choose [methods](#verification-methods) by risk, not one task per method.
+For each Build task, simplify the changed artifact, rerun focused checks and review the exact result for the domain (backend, frontend, infrastructure or another specialty). Select relevant instructions explicitly; these are not automatic follow-up calls. Keep focused tests with the change. If a test suite is a separate result, use one task to create it and another to verify it. Choose [methods](#verification-methods) by risk, not one task per method.
 
 ## Profiles
 
@@ -240,7 +240,7 @@ Use `--check-liveness` only with explicit temporal properties and fairness assum
 
 ## Design references
 
-These prompts summarize the practices in the following sources. Each file contains only Markdown.
+These prompts summarize practices from the following sources. Compare the [workflow design choices](design.md#where-the-design-comes-from) with these prompt-specific adaptations. Each file contains only Markdown.
 
 | Reference | Adopt | Leave out |
 |---|---|---|

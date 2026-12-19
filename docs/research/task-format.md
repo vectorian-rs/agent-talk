@@ -1,6 +1,6 @@
 # What should a coding task contain?
 
-These research notes explain how to divide a [specification into independently verifiable tasks](../contracts.md#execution-plan-and-tasks). See the [task schema](../../priv/schemas/task-v1.schema.json) and [rendered example](../../examples/checkout/ROOT-1.preview.md).
+These notes explain how to divide a [specification into independently verifiable tasks](../contracts.md#execution-plan-and-tasks). The measurements concern v1 task rendering, not the [logical categories and typed outputs](../design.md#task-categories). See the [task schema](../../priv/schemas/task-v1.schema.json) and [rendered example](../../examples/checkout/ROOT-1.preview.md).
 
 ## One outcome, one fresh session, one independent check
 
@@ -82,7 +82,7 @@ In a scratch test, all three examples validated against the draft. The schema re
 
 | Source | What to borrow or question |
 |---|---|
-| [GitHub Spec Kit](https://github.com/github/spec-kit/blob/main/templates/tasks-template.md), [OpenSpec](https://github.com/Fission-AI/OpenSpec/blob/main/schemas/spec-driven/schema.yaml) | Independent story checks, paths and dependencies. OpenSpec pairs verification with each session-sized change. Don't copy mutable progress checkboxes into task files. |
+| [GitHub Spec Kit](https://github.com/github/spec-kit/blob/ef49c03881f773da55019f50bc41156a6334ec43/templates/tasks-template.md), [OpenSpec](https://github.com/Fission-AI/OpenSpec/blob/3a369962f6b0345c59a553a38c7d1fe4ffe85aa0/schemas/spec-driven/schema.yaml#L219-L229) | Independent story checks, paths and dependencies. OpenSpec pairs verification with each session-sized change. Don't copy mutable progress checkboxes into task files. |
 | [Kiro](https://kiro.dev/docs/specs/feature-specs/), [EARS](https://alistairmavin.com/ears/), [GitHub Copilot](https://docs.github.com/en/copilot/tutorials/coding-agent/get-the-best-results) | Write trigger and observable response in plain English. File hints are useful, not mandatory. |
 | [Task Master](https://github.com/eyaltoledano/claude-task-master/blob/main/src/schemas/parse-prd.js), [Harbor](https://harborframework.com/docs/tasks) | Keep dependencies and test strategy. Distinguish the definition, trial and verifier; avoid a mutable tracker inside the definition. |
 | [SWE-bench](https://www.swebench.com/SWE-bench/guides/datasets/), [Verified review](https://openai.com/index/introducing-swe-bench-verified/), [agent evals](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) | Pin the starting revision. Check the desired change and regressions. Underspecified issues and tests that reject valid alternative solutions are separate failure modes. |

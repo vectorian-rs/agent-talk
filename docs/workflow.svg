@@ -1,29 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="218" viewBox="0 0 960 218" role="img" aria-labelledby="title desc">
-  <title id="title">Specify the behavior, write the execution plan, run one task</title>
-  <desc id="desc">Resolve scanner behavior before choosing how to implement it. Check the actual result independently.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="658" viewBox="0 0 920 658" role="img" aria-labelledby="title desc">
+  <title id="title">Plan, Build and Deploy: the usual order, not a scheduler</title>
+  <desc id="desc">Plan the behavior and implementation. Repeat implementation, testing, simplification, domain review and independent assessment per Build task. Test the combined candidate. Return gaps to Plan or Build. Only deploy a verified candidate with separate owner approval for the target.</desc>
   <style>
-    text { font: 18px Arial, sans-serif; fill: #152840 }
-    .heading { font-size: 24px; font-weight: bold }
-    .note { font-weight: bold; fill: #005b42 }
+    text { font: 18px Arial, sans-serif; fill: #223330 }
+    .title { font: bold 30px Georgia, serif }
+    .head { font: bold 22px Arial, sans-serif }
+    .label { font: bold 15px monospace; letter-spacing: 1px; fill: #475b57 }
+    .box { fill: #fff; stroke: #ccd6d2; stroke-width: 1.5 }
+    .rule { fill: none; stroke: #627976; stroke-width: 2 }
+    .green { fill: #075c47 }
+    .rust { fill: #934116 }
   </style>
-  <rect width="960" height="218" rx="16" fill="#f7f9fc"/>
-  <path d="M320 24V194 M640 24V194" stroke="#cbd5e1"/>
-  <g transform="translate(24 0)">
-    <text class="heading" y="46">Specify behavior</text>
-    <text y="86">What counts as using a link?</text>
-    <text y="116">Include scanner visits and</text><text y="142">repeated confirmations.</text>
-    <text class="note" y="184">Review the specification</text>
-  </g>
-  <g transform="translate(344 0)">
-    <text class="heading" y="46">Prepare the tasks</text>
-    <text y="86">Inspect the existing app.</text>
-    <text y="116">Choose the implementation,</text><text y="142">inputs and independent checks.</text>
-    <text class="note" y="184">Review the execution plan</text>
-  </g>
-  <g transform="translate(664 0)">
-    <text class="heading" y="46">Run one task</text>
-    <text y="86">Start a fresh session.</text>
-    <text y="116">Inspect the result and test it</text><text y="142">against the specification.</text>
-    <text class="note" y="184">Record the assessment</text>
-  </g>
+  <defs>
+    <marker id="arrow" orient="auto" markerWidth="7" markerHeight="7" refX="6" refY="3.5">
+      <path d="M0 0L7 3.5L0 7Z" fill="#627976"/>
+    </marker>
+  </defs>
+  <rect width="920" height="658" rx="16" fill="#f7f8f5"/>
+  <text x="28" y="46" class="title">From a request to a running change</text>
+  <text x="30" y="80">The operator chooses each task. Nothing starts automatically.</text>
+  <path class="rule" marker-end="url(#arrow)" d="M315 186V215"/>
+  <path class="rule" marker-end="url(#arrow)" d="M315 348V377"/>
+  <path class="rule" marker-end="url(#arrow)" d="M315 462V491"/>
+  <path class="rule" marker-end="url(#arrow)" d="M315 546V575"/>
+  <rect x="28" y="104" width="574" height="82" rx="9" fill="#e2ebf8"/>
+  <text x="48" y="136" class="head">Plan · Decide what and how</text>
+  <text x="48" y="166">Review the specification, interfaces and ordered tasks.</text>
+  <rect x="28" y="216" width="574" height="132" rx="9" fill="#dcefe7"/>
+  <text x="48" y="249" class="head green">Build · One task at a time</text>
+  <text x="48" y="285">Implement and test. Simplify and retest.</text>
+  <text x="48" y="317">Review for the domain. Assess this attempt independently.</text>
+  <path class="rule" marker-end="url(#arrow)" d="M602 310H633V248H603"/>
+  <text x="658" y="257" class="label green">NEXT TASK</text>
+  <text x="658" y="286">Choose explicitly.</text>
+  <text x="658" y="314">Start a fresh session.</text>
+  <rect class="box" x="28" y="378" width="574" height="84" rx="9"/>
+  <text x="48" y="411" class="head">Assess the specification</text>
+  <text x="48" y="441">Check every scenario on the integrated candidate.</text>
+  <path class="rule" marker-end="url(#arrow)" d="M602 420H650"/>
+  <text x="668" y="394" class="label rust">GAPS? STOP.</text>
+  <text x="668" y="423">Clarify in Plan or fix</text>
+  <text x="668" y="449">in Build. Check again.</text>
+  <rect class="box" x="28" y="492" width="574" height="54" rx="9"/>
+  <text x="48" y="526" class="head">Owner approval</text>
+  <text x="245" y="525">Verified artifact + named target</text>
+  <text x="668" y="514" class="label rust">NO APPROVAL?</text>
+  <text x="668" y="542">Do not deploy.</text>
+  <rect x="28" y="576" width="864" height="56" rx="9" fill="#fbebdc"/>
+  <text x="48" y="611" class="head rust">Deploy</text>
+  <text x="164" y="610">Change the running system. Check the live revision and assess the result.</text>
 </svg>

@@ -1,6 +1,6 @@
 # Agent Talk
 
-Agent Talk helps teams specify software, prepare an execution plan and run one task at a time with coding agents. **Resolve ambiguity in the specification. Make technical decisions in the execution plan. Keep execution small.**
+Agent Talk helps teams turn requirements into small, independently verifiable tasks for coding agents. **Plan thoroughly. Build incrementally. Verify independently. Deploy explicitly.**
 
 [Project → Specification → Execution plan → Task → Attempt → Assessment](docs/design.md) · [Typed inputs and outputs](docs/contracts.md)
 
@@ -36,19 +36,21 @@ Agent Talk should connect each requirement to the work, the checks and the revie
 
 ## How we manage the work
 
-A **project** identifies the software and its settings. For our email example:
+A **project** represents a Git repository. The **specification** states the behavior the owner expects. The **execution plan** lists the tasks in order. **Plan, Build and Deploy are task categories**, not three mandatory steps or three file formats.
 
-1. **Write the specification.** Agree on what must happen. When a scanner visits a link, no session starts and the link remains usable. When the user confirms twice, only one session starts.
-2. **Prepare the execution plan.** Inspect the existing code, choose how to reuse the session store and divide the work into independently checkable **tasks**. Give each task its inputs, expected result and check.
-3. **Run one task.** You select it. One fresh session produces one **attempt**. Keep “test allowed and denied access” in the reusable prompt and “confirm the same link in two browsers” in the task.
-4. **Assess the result.** A reviewer checks the actual behavior and records one **assessment** against that attempt. Leave it unassessed if evidence is missing. Starting another attempt never replaces the earlier result.
-
-| Task | Expected result | Independent check |
+| Category | What the task does | Sign-in example |
 |---|---|---|
-| Open the link | Show confirmation without consuming the link. | Open it in two browsers. Neither should be signed in. |
-| Confirm sign-in | Sign in exactly once. | Confirm in each browser. Only the first should have access. |
+| Plan | Decide what to deliver and how. | Agree on scanner behavior, inspect the session store and specify the form and handler. |
+| Build | Produce or review an artifact. | Write the form, handler and tests. Simplify the change and review the exact patch. |
+| Deploy | Change a running system. | Roll out the approved release to the development environment. |
 
-A successful assessment does not approve a release. The owner decides separately whether to release a specific build to a specific environment.
+A Plan task can start directly in the project to create the first specification or execution plan. Planning also covers scope, architecture, infrastructure design and cost estimates. Spend the time here so a fresh session can execute one precise task without rediscovering the design.
+
+![Plan, repeat the Build checks for each task, assess the combined candidate and obtain separate owner approval before Deploy.](docs/workflow.svg)
+
+One run is an **attempt**. A reviewer assesses its result independently. Then check the **whole candidate** against the specification: the form and handler can each pass tests but disagree on the route. Fix the mismatch before release. Approval for a specific artifact and target remains a separate owner decision.
+
+See the [detailed execution plan](docs/contracts.md#execution-plan-and-tasks) and [what we adopted from other projects](docs/design.md#where-the-design-comes-from).
 
 ## How we improve the process
 
@@ -95,6 +97,8 @@ We plan to **rebuild our current system with Agent Talk** and compare it with th
 Success means delivering the same required behavior **in less time and at lower total cost**, without weakening the checks. A rebuild has an advantage: we already know how the system works. To separate that advantage from the effect of Agent Talk, we will [compare the same features](docs/research/agent-workflows.md#the-rebuild-test) with and without it.
 
 ## What you can do today
+
+Authors prepare the specification and tasks in Git. Category labels, typed handoffs and whole-specification assessments are design contracts, not new hub features. Deployment stays with the authorized operator.
 
 The current Elixir application lets you:
 

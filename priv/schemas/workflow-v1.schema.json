@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Agent Talk planned work, logical records v1",
+  "title": "Agent Talk workflow, logical records v1",
   "description": "One record, not a submission format or a repository state file. See docs/contracts.md for cross-record checks.",
   "oneOf": [
     { "$ref": "#/$defs/project" },
@@ -9,6 +9,7 @@
     { "$ref": "#/$defs/task" },
     { "$ref": "#/$defs/attempt" },
     { "$ref": "#/$defs/assessment" },
+    { "$ref": "#/$defs/specAssessment" },
     { "$ref": "#/$defs/artifact" }
   ],
   "$defs": {
@@ -16,6 +17,7 @@
     "id": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
     "text": { "type": "string", "pattern": "\\S" },
     "labels": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
     "project": {
       "type": "object", "additionalProperties": false,
       "required": ["id"],
@@ -47,7 +49,7 @@
     "tasks": {
       "type": "array", "minItems": 1, "maxItems": 100,
       "description": "Reviewed order. IDs must be unique and dependencies must refer to earlier tasks.",
-      "items": { "$ref": "#/$defs/task" }
+      "items": { "$ref": "#/$defs/task", "type": "object", "properties": { "project": false } }
     },
     "executionPlan": {
       "type": "object", "additionalProperties": false,
@@ -55,16 +57,28 @@
       "properties": {
         "project": { "$ref": "#/$defs/label" },
         "spec": { "$ref": "#/$defs/label" },
-        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+        "commit": { "$ref": "#/$defs/commit" },
         "revision": { "$ref": "#/$defs/id" },
         "tasks": { "$ref": "#/$defs/tasks" }
       }
     },
+    "bindings": {
+      "description": "Logical name to type, not a path, payload or permission.",
+      "type": "object", "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/label" },
+      "additionalProperties": { "$ref": "#/$defs/label" }
+    },
     "task": {
       "type": "object", "additionalProperties": false,
-      "required": ["id", "requirements", "depends_on", "objective", "deliverable", "check"],
+      "required": ["id", "category", "depends_on", "objective", "inputs", "outputs", "check"],
       "properties": {
         "id": { "$ref": "#/$defs/label" },
+        "project": { "$ref": "#/$defs/label" },
+        "category": { "enum": ["plan", "build", "deploy"] },
+        "inputs": { "$ref": "#/$defs/bindings" },
+        "outputs": { "$ref": "#/$defs/bindings" },
+        "target": { "$ref": "#/$defs/label" },
+        "review": { "$ref": "#/$defs/text" },
         "requirements": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
         "depends_on": { "$ref": "#/$defs/labels" },
         "objective": { "$ref": "#/$defs/text" },
@@ -73,15 +87,29 @@
           "items": { "type": "string", "pattern": "^([.]?[\\w-][\\w.-]*/)*[.]?[\\w-][\\w.-]*$" }
         },
         "constraints": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
-        "deliverable": { "enum": ["changes", "output"] },
         "check": { "$ref": "#/$defs/text" }
-      }
+      },
+      "if": { "properties": { "project": true }, "required": ["project"] },
+      "then": {
+        "properties": { "category": { "const": "plan" }, "depends_on": { "type": "array", "maxItems": 0 } }
+      },
+      "else": { "properties": { "requirements": true }, "required": ["requirements"] },
+      "oneOf": [
+        { "properties": { "category": { "const": "plan" } } },
+        { "properties": { "category": { "const": "build" }, "review": true }, "required": ["review"] },
+        { "properties": { "category": { "const": "deploy" }, "target": true }, "required": ["target"] }
+      ]
     },
     "attempt": {
       "type": "object", "additionalProperties": false,
-      "required": ["id", "revision", "task", "state"],
+      "required": ["id", "task", "state"],
+      "oneOf": [
+        { "properties": { "project": true }, "required": ["project"] },
+        { "properties": { "revision": true }, "required": ["revision"] }
+      ],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
+        "project": { "$ref": "#/$defs/label" },
         "revision": { "$ref": "#/$defs/id" },
         "task": { "$ref": "#/$defs/label" },
         "state": { "enum": ["accepted", "running", "finished", "launch_failed", "cancelled", "timed_out", "interrupted"] },
@@ -101,6 +129,18 @@
         "evidence": { "type": "string", "pattern": "^(local:evidence:)?[a-f0-9]{64}$" }
       },
       "dependentRequired": { "output": ["evidence"], "evidence": ["output"] }
+    },
+    "specAssessment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["project", "spec", "commit", "candidate", "outcome", "evidence"],
+      "properties": {
+        "project": { "$ref": "#/$defs/label" },
+        "spec": { "$ref": "#/$defs/label" },
+        "commit": { "$ref": "#/$defs/commit" },
+        "candidate": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "outcome": { "enum": ["verified", "failed"] },
+        "evidence": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
     },
     "artifact": {
       "type": "object", "unevaluatedProperties": false,

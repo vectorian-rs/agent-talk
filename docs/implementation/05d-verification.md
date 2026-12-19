@@ -1,5 +1,7 @@
 # 5d. Record one independent assessment
 
+This increment assesses a single finished attempt. A [specification assessment](../contracts.md#specification-assessment) instead checks an integrated candidate and remains outside this API. Neither grants authority to deploy.
+
 Follow the [session rules](../implementation-plan.md#session-rules) after 5c. Read [R3](../mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) and the [page map](05a-dashboard.md#page-map).
 
 Use [private review](../hub.md#review-in-the-browser) or the [authenticated CLI and API](../hub.md#record-independent-checks). Keep external references in the CLI. Defer comparisons and scored cases.

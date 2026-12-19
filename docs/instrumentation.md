@@ -10,7 +10,7 @@ See the [comparison design](research/agent-workflows.md#a-comparison-agent-talk-
 
 ## Would a new tool save work?
 
-A trace describes one [attempt](contracts.md#attempt). Its stage label identifies prompt activity, not progress through an execution plan. The current Pi summary can tell us that a task took 20 tool calls. It cannot tell us whether the agent repeated the same search. It records the order, approved tool name, duration and outcome of observed calls up to the activity limit. Record the tool versions offered to the agent separately from the tools it used. Mark gaps as unknown. Do not retain arguments, file paths or results in these events.
+A trace describes one [attempt](contracts.md#attempt). Its `stage` label is the prompt group or `track`. It is neither the [task category](design.md#task-categories) nor progress through an execution plan. Do not count `deploy/` prompts as live deployments or verified attempts as verified specifications. The current Pi summary can tell us that a task took 20 tool calls. It cannot tell us whether the agent repeated the same search. It records the order, approved tool name, duration and outcome of observed calls up to the activity limit. Record the tool versions offered to the agent separately from the tools it used. Mark gaps as unknown. Do not retain arguments, file paths or results in these events.
 
 Suppose many attempts contain `search → read → search → read`. That pattern suggests a question, not a diagnosis. Reproduce the task on a test repository. Check whether the agent is looking for a definition and its callers. Compare two changes separately:
 

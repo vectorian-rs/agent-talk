@@ -1,6 +1,14 @@
 # Task reference
 
-Start with the [sign-in workflow](../WORKFLOW.md). Use this page to choose an activity and check a task file.
+Start with the [sign-in workflow](../WORKFLOW.md). For each task, name the category, typed inputs and outputs, and independent check before choosing instructions. [Logical fields](contracts.md#reading-a-task) describe work; the [v1 file](#read-a-task-file) below is what the CLI accepts.
+
+| Category | Input → output | Acceptance question |
+|---|---|---|
+| Plan | Usage assumptions and pricing → cost forecast | Can the owner reproduce the estimate and see its uncertainty? |
+| Build | Infrastructure design → Terraform change set | Does the reviewed diff describe only the agreed resources? |
+| Deploy | Approved change set and named environment → changed infrastructure and record | Do the observed resources and access rules match the approved change? |
+
+A Plan task may start directly in the project to create the specification or execution plan. Once a plan exists, it can contain any mix of categories. Only a separate, authorized procedure may change a running target.
 
 ## Write an execution plan
 
@@ -8,11 +16,13 @@ Start with the [specification and its scenarios](contracts.md#project-and-specif
 
 An [execution plan](contracts.md#execution-plan-and-tasks) is an ordered list of tasks. Give the planner the specification, [task schema](../priv/schemas/task-v1.schema.json), [project settings](../examples/auth/project.json) and available [prompts](prompts.md). Save one JSON object per task. Keep focused tests with the change. Split the work when the result, evidence or required permission changes.
 
-The logical task maps requirements to a deliverable and a check. In today's v1 files use `task_description.acceptance` for the behavior and `objective` for the deliverable. Use `context` for files to inspect and `constraints` for decisions the agent must preserve. Do not add new top-level keys.
+The logical task maps requirements and named inputs to one checkable result. Record prior decisions as constraints. In today's v1 files use `task_description.acceptance` for the behavior and `objective` for the deliverable. Use `context` for files to inspect and `constraints` for decisions the agent must preserve. Do not add new top-level keys.
 
 ## Choose instructions
 
-The directories [`plan/`](../prompts/plan/), [`build/`](../prompts/build/) and [`deploy/`](../prompts/deploy/) organize the prompt catalog, not the work. Choose instructions for the required result. For example, a release readiness report is one task. It does not start a deployment.
+The directories [`plan/`](../prompts/plan/), [`build/`](../prompts/build/) and [`deploy/`](../prompts/deploy/) organize instructions. They do not determine the category. DEV-1 uses release instructions but is **Build**: it produces a readiness report. Actually applying the release is **Deploy**.
+
+For each Build task, implement and test, simplify the artifact, rerun checks and seek [domain-specific review](../WORKFLOW.md#4-implement-and-check-one-task-at-a-time). Record the independent task assessment against that attempt. Then check the combined candidate against the entire specification. Neither decision grants release authority.
 
 ## Read a task file
 
