@@ -1,27 +1,41 @@
-# Server MVP implementation plan
+# Agent Talk MVP roadmap
 
-[PR #44](https://github.com/vectorian-rs/agent-talk/pull/44) brought steps 1–4 to `main`. [PR #51](https://github.com/vectorian-rs/agent-talk/pull/51) completed integration through 5d. See the [specification](mvp-spec.md) and [implementation review](mvp-verification.md) for outstanding acceptance checks.
+**Plan thoroughly. Build incrementally. Verify independently. Deploy explicitly.** The first demonstration delivers one real feature from a request to an independently reviewed Git revision. [See the workflow](delivery.svg).
 
-## Proposed path to a usable MVP
+## Product roadmap
 
-Proposed increments for the [first demonstration](delivery.svg), not mandatory workflow stages. Target the latest `main` after each merge.
+These IDs track product changes, not task categories or GitHub numbers. Scores are estimates out of 10, not progress or [design review scores](design.md#repeat-the-design-review).
 
-| Order | What the operator can do | How to demonstrate it |
+| ID | Feature | Simplicity | Customer value | Demonstration |
+|---|---|---:|---:|---|
+| P1 [#54](https://github.com/vectorian-rs/agent-talk/pull/54) | Projects and navigation | 9 | 10 | Select a project. Explain its requirements, decisions, progress and blockers. |
+| P2 [#55](https://github.com/vectorian-rs/agent-talk/pull/55) | Specification creation, refinement and planning | 7 | 10 | Trace each scenario to a task, inputs, output and independent check. Prepare Markdown and v1 JSON for Git. |
+| P3 [#56](https://github.com/vectorian-rs/agent-talk/pull/56) | Task preview, execution, monitoring and cancellation | 7 | 10 | Preview without launching. Reject stale inputs. Start or cancel one authorized attempt explicitly. |
+| P4 | Artifact inspection, Git patches and integration | 8 | 10 | Inspect retained changes and omissions. Apply a reviewed patch in a clean checkout. Pin the integrated revision. |
+| P5 | Task and specification reviews | 8 | 10 | Review one result (UPDATE/PASS), then the integrated revision (PASS/FAIL). Show a passing task and a failing scenario. Preserve prior decisions. |
+| P6 | End-to-end acceptance with a real feature | 8 | 10 | Repeat with fixtures, then one separately approved Pi trial. Hand the passing revision to the owner. Stop before deployment. |
+
+See the [current implementation](mvp-verification.md), [browser permissions](mvp-spec.md#r4-inspect-work-and-review-results) and [page map](implementation/05a-dashboard.md#page-map). The demonstration does not replace the [release gates](mvp-verification.md#release-gates). Defer comparisons and prompt optimization. Offline evaluation evidence remains a separate server requirement.
+
+## Parallel development
+
+P1 is available through [opt-in local browsing](hub.md#browse-projects-locally). P2 and P3 can develop independently from `main` in isolated sessions. Each PR targets `main` directly. Do not build on another agent's branch. This is a development arrangement, not concurrent hub execution.
+
+| Agent | Owns during parallel work | Independent fixture |
 |---|---|---|
-| 1. Projects | Choose a registered repository and see its specification, plan and progress. | Explain an empty plan or a blocked task without opening SQLite. |
-| 2. Specification and planning | Refine observable requirements, inspect the repository and agree on decisions before execution. | Trace every scenario to a task, its inputs, expected output, domain review and independent check. Save Markdown and v1 JSON in Git. |
-| 3. Execution | Preview one approved task, start it explicitly, monitor or cancel it. | Reject stale inputs. Run only the chosen task in a fresh session. Show exit separately from review. |
-| 4. Artifacts | Inspect the actual diff, retrieve a patch and integrate it explicitly. | Apply a reviewed change in a clean checkout. Show what was not retained. Never silently modify the owner's checkout. |
-| 5. Review | Request a change or pass one result, then review the whole revision against the specification. | Show a passing task and a failing integrated scenario. Fix it and review the new revision. Preserve prior decisions. |
-| 6. Acceptance | Deliver a small feature end to end. | Repeat with deterministic fixtures, then one separately approved Pi trial. Hand the passing revision to the owner. Stop before deployment unless separately authorized. |
+| P1 | Project pages, navigation and shared browser access checks | Two registered projects, one without an active plan |
+| P2 | Planning forms, draft validation and export | A request and pinned repository, no active plan |
+| P3 | Task preview, attempt status and explicit controls | An owner-activated plan and a synthetic command |
 
-**Today:** the CLI controls execution. Browser access covers public summaries and private result review. Before adding private project views, authoring, execution or cancellation, revise [R4](mvp-spec.md#r4-inspect-work-and-review-results) and test each permission separately. Keep release authority outside the browser.
+Use the [P1 integration contract](implementation/p1-project-navigation.md#integration) for shared routing, sessions and layout. Local browsing grants no authoring or execution access. P2 and P3 develop their own handlers, templates and tests against the existing server. Test feature handlers with synthetic requests; never add a production authentication bypass. Report shared changes needed rather than copying another branch.
 
-The demonstration does not replace the [release gates](mvp-verification.md#release-gates). Keep controlled comparisons and prompt optimization out of the demonstration. Offline evaluation evidence remains a separate server requirement.
+Use the [page map](implementation/05a-dashboard.md#page-map) as the handoff. Each feature accepts a Plug request and returns a response. The server checks the action and supplies the authorized project from registration, never from form data. P2 exports Git files, not execution state. P3 reads only an activated plan, never P2 drafts.
+
+**Integrate one at a time.** Review the documentation and permission boundary first. Update each remaining branch from the latest merged `main`, connect only its own routes and rerun the real browser and CLI checks before requesting merge. Handler tests alone are not acceptance. P3 does not require P2 to create a plan.
 
 ## Server milestones
 
-First usable review: submit one approved task with the CLI, open [private review](hub.md#review-in-the-browser), inspect the answer and changed files, run independent checks and record a decision. No comparison, scoring or optimization infrastructure is needed for this trial.
+These are server milestones, not the product roadmap above. [#44](https://github.com/vectorian-rs/agent-talk/pull/44) integrated steps 1–4 and [#51](https://github.com/vectorian-rs/agent-talk/pull/51) completed integration through 5d. Step 5e is deferred. Step 6 remains open.
 
 | Order | Implementation prompt | Result to verify |
 |---|---|---|
@@ -44,27 +58,21 @@ See the [UI stack decision and page map](implementation/05a-dashboard.md#stack-d
 
 ## Start a session
 
-Use a clean checkout of `vectorian-rs/agent-talk`. Record the approved main commit after the preceding merge.
-Give the session this instruction. Replace the path and revision for each row.
-
-~~~text
-Read docs/implementation/01-api.md and implement only that prompt.
-Expected main revision: <full commit SHA>.
-~~~
+Give each agent its own clean worktree, PR branch, brief and expected base commit. For an existing draft, check out its branch and verify the agreed base is an ancestor. For new work, branch from the approved `main` commit.
 
 ## Session rules
 
 1. Read applicable repository instructions and the [specification](mvp-spec.md). Check the expected revision, clean worktree and prerequisite behavior.
-   Stop on a mismatch. Branch from the approved main revision. Use no prior conversation, database, test state or parallel agents.
+   Stop on a mismatch. Do not share conversation history, writable directories, ports, credentials or test databases. Do not delegate further.
 2. Write a failing regression test first. Implement the smallest complete change through the real caller in the existing Mix project.
    Use synthetic fixtures, temporary SQLite storage and loopback services. Never use live credentials, providers or deployments.
 3. Run [baseline checks](mvp-verification.md#baseline-checks), the prompt checks and `git diff --check`. Keep existing protections and unrelated tests.
-   Update current instructions and the [findings](mvp-verification.md#findings). Link passing tests and identify remaining gaps per scenario.
+   Record evidence and gaps in your brief. Update shared instructions and [findings](mvp-verification.md#findings) during integration.
 4. Return the base revision, changed files, test results, open gates and next prerequisite. Include the commit and PR if authorized.
    Stop for owner review. Never merge, start the next session or retry automatically.
 
 ## Completion
 
-The owner starts each next session after reviewing and merging the previous change. Use a fresh session for any retry.
+The owner explicitly starts each session and approves each merge. Use a fresh session for any retry.
 Require all [acceptance scenarios](mvp-spec.md#acceptance-scenarios) and [release gates](mvp-verification.md#release-gates) before releasing the MVP.
 Keep live trials separate. Obtain explicit provider, model and budget approval first.
