@@ -6,7 +6,7 @@
   "harness": "pi",
   "model": "review",
   "tools": ["read", "bash"],
-  "prompts": ["build/verify"],
+  "prompts": ["build/38ffc10239db-verify.md"],
   "task_description": {
     "objective": "Verify the complete sign-in flow against the agreed specification.",
     "acceptance": [

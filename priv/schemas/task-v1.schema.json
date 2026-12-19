@@ -17,11 +17,11 @@
       "minItems": 1,
       "uniqueItems": true,
       "prefixItems": [
-        { "type": "string", "pattern": "^(plan|build|deploy)/[a-z][a-z0-9-]*$" }
+        { "type": "string", "pattern": "^(plan|build|deploy)/[a-f0-9]{12}-[a-z][a-z0-9-]*[.]md$" }
       ],
       "items": {
         "type": "string",
-        "pattern": "^(base|roles|stacks|verification|tooling|team)/[a-z][a-z0-9-]*$"
+        "pattern": "^(base|roles|stacks|verification|tooling|team)/[a-f0-9]{12}-[a-z][a-z0-9-]*[.]md$"
       }
     },
     "task_description": {

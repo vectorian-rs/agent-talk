@@ -24,9 +24,20 @@ defmodule AgentTalk.TaskPreviewTest do
     assert result["input"] == expected
     assert result["task_renderer"] == "task-v1"
     assert result["parts"] == ~w(build/implement tooling/git)
+    assert result["components"] == read(hd(@paths))["prompts"]
     assert result["tools"] == ~w(read edit write bash)
     assert result["digest"] == Prompts.hash(result["prompt"])
     assert result["digest"] != Prompts.hash(expected)
+  end
+
+  test "task preview resolves only the exact catalog filenames", ctx do
+    task = hd(ctx.tasks)
+    paths = ~w(build/8c453864eec2-implement.md tooling/a218975d0621-git.md)
+    assert preview(ctx, [%{task | "prompts" => paths}]).components == paths
+
+    for path <- ~w(build/implement build/000000000000-implement.md build/8c453864eec2-verify.md) do
+      assert_raise ArgumentError, fn -> preview(ctx, [%{task | "prompts" => [path]}]) end
+    end
   end
 
   test "review binds ordered IDs only, never predecessor prose or permissions", ctx do
@@ -64,8 +75,8 @@ defmodule AgentTalk.TaskPreviewTest do
           %{b | "model" => "coding\n"},
           put_in(b["task_description"]["context"], ["docs/file\n"]),
           %{b | "prompts" => []},
-          %{b | "prompts" => ["stacks/rust"]},
-          %{b | "prompts" => ~w(build/verify build/implement)},
+          %{b | "prompts" => ["stacks/ff0eb9b3f9e9-rust.md"]},
+          %{b | "prompts" => ~w(build/38ffc10239db-verify.md build/8c453864eec2-implement.md)},
           put_in(b["task_description"]["acceptance"], []),
           put_in(b["task_description"]["objective"], " \t"),
           put_in(b["task_description"]["check"], "ok\n# Extra"),
@@ -88,10 +99,17 @@ defmodule AgentTalk.TaskPreviewTest do
           [a, %{b | "depends_on" => ["missing"]}],
           [a, %{b | "depends_on" => [b["id"]]}],
           [a, %{b | "target" => "missing"}],
-          [a, %{b | "prompts" => ["build/no-such"]}],
-          [a, %{b | "prompts" => ~w(build/verify verification/create-tla)}],
-          [a, %{b | "prompts" => ~w(build/verify tooling/gh)}],
-          [a, %{b | "prompts" => ~w(build/verify stacks/rust)}]
+          [a, %{b | "prompts" => ["build/000000000000-no-such.md"]}],
+          [
+            a,
+            %{
+              b
+              | "prompts" =>
+                  ~w(build/38ffc10239db-verify.md verification/3b327d19f39d-create-tla.md)
+            }
+          ],
+          [a, %{b | "prompts" => ~w(build/38ffc10239db-verify.md tooling/25fbea02b1ad-gh.md)}],
+          [a, %{b | "prompts" => ~w(build/38ffc10239db-verify.md stacks/ff0eb9b3f9e9-rust.md)}]
         ] do
       assert_raise ArgumentError, fn -> preview(ctx, tasks) end
     end
@@ -102,8 +120,11 @@ defmodule AgentTalk.TaskPreviewTest do
   test "stack guidance is explicit and never duplicated; capabilities are not guidance", ctx do
     ctx = put_in(ctx.project["targets"]["cli"], ["rust"])
     task = %{hd(ctx.tasks) | "tools" => []}
-    assert preview(ctx, [task]).parts == task["prompts"]
-    selected = ~w(build/implement base/ponytail stacks/rust tooling/git)
+    assert preview(ctx, [task]).components == task["prompts"]
+
+    selected =
+      ~w(build/8c453864eec2-implement.md base/8843e07b0273-ponytail.md stacks/ff0eb9b3f9e9-rust.md tooling/a218975d0621-git.md)
+
     result = preview(ctx, [%{task | "prompts" => selected}])
     assert result.parts == ~w(base/ponytail build/implement stacks/rust tooling/git)
     assert result.tools == []

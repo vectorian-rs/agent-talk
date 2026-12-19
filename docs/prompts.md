@@ -16,7 +16,7 @@ For each Build task, simplify, retest and seek [independent domain review](desig
 ## Profiles
 
 A prompt profile such as `@plan` groups instructions. An [execution profile](hub.md#register-two-example-projects) identifies a registered command configuration. The prompt's tool list is guidance. Enforce permissions in the runtime.
-The [pinned catalog](../prompts/c1173e52a5b4-config.json) selects one version of each Markdown file and defines the profiles.
+The [pinned catalog](../prompts/c1173e52a5b4-config.json) selects one version of each Markdown file and defines the profiles. Use short names such as `build/implement-backend` with `compose`. In [task JSON](tasks.md#read-a-task-file), use the exact catalog path, such as `build/01af86549eb8-implement-backend.md`.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust
