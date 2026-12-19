@@ -17,7 +17,7 @@
     <p>Execution completed. <%= if a.exit == 0, do: "Execution succeeded.", else: "Execution did not succeed." %></p>
   <% end %>
   <%= for hint <- a.hints do %><p>Diagnostic hint: <%= h(hint) %></p><% end %>
-  <%= if csrf && a.state in ["accepted", "running"] do %>
+  <%= if a.state in ["accepted", "running"] do %>
     <p>Cancellation requests a stop, not confirmation of cleanup. Refresh to see the result.</p>
     <form method="post">
       <input type="hidden" name="csrf" value="<%= h(csrf) %>">

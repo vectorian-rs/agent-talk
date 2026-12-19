@@ -6,7 +6,6 @@ defmodule AgentTalk.TaskControlsTest do
   @cli Path.expand("bin/agent-talk")
   @task "/projects/p1/tasks/B1"
   @next "/projects/p1/tasks/B2"
-  @actions [:task_preview, :submit, :attempt_read, :cancel]
 
   setup %{tmp_dir: dir} do
     {file, raw} = AgentTalk.TestConfig.create(dir)
@@ -59,7 +58,6 @@ defmodule AgentTalk.TaskControlsTest do
 
     raw =
       raw
-      |> put_in(["projects", "p1", "local_browsing"], true)
       |> put_in(["projects", "p1", "plan"], %{
         "commit" => commit,
         "spec" => "s",
@@ -89,7 +87,6 @@ defmodule AgentTalk.TaskControlsTest do
       preview: preview,
       env: env,
       root: root,
-      session: grants(@actions),
       wait: Path.join(dir, "wait"),
       launches: Path.join(dir, "launches")
     }
@@ -110,11 +107,6 @@ defmodule AgentTalk.TaskControlsTest do
     String.trim(out)
   end
 
-  defp grants(actions, other \\ []) do
-    pairs = for {id, list} <- [{"p1", actions}, {"p2", other}], action <- list, do: {id, action}
-    %{grants: MapSet.new(pairs), expires: System.monotonic_time(:second) + 60}
-  end
-
   defp request(ctx, path, form \\ nil, opts \\ []) do
     conn =
       Plug.Test.conn(
@@ -122,7 +114,6 @@ defmodule AgentTalk.TaskControlsTest do
         "http://127.0.0.1" <> path,
         if(form, do: URI.encode_query(form))
       )
-      |> put_req_header("cookie", Keyword.get(opts, :cookie, "agent_talk_project=key"))
 
     conn =
       if form do
@@ -136,10 +127,7 @@ defmodule AgentTalk.TaskControlsTest do
         conn
       end
 
-    TaskControls.call(conn, ctx.config, fn
-      "key" -> ctx.session
-      _ -> nil
-    end)
+    TaskControls.call(conn, ctx.config)
   end
 
   defp page(ctx, path) do
@@ -202,7 +190,7 @@ defmodule AgentTalk.TaskControlsTest do
     assert blocked =~ "Pending input bindings"
     refute blocked =~ "Run task"
     unapproved = put_in(ctx.config.projects["p1"].approvals, %{})
-    assert page(unapproved, @task) =~ "Owner approval required"
+    assert page(unapproved, @task) =~ "Task approval required"
     refute page(unapproved, @task) =~ "Run task"
     assert request(unapproved, @task, form).status == 409
 
@@ -225,32 +213,13 @@ defmodule AgentTalk.TaskControlsTest do
     assert Store.snapshot() == {[], []}
   end
 
-  test "loopback browsing and review confer no grants; recheck exact project pairs on POST",
-       ctx do
+  test "local controls reject forged forms and unknown projects", ctx do
     form = fields(page(ctx, @task))
-    {:ok, key} = Store.review(Store.review_code(), :login)
-
-    for cookie <- ["", "agent_talk_review=" <> key] do
-      assert request(ctx, @task, nil, cookie: cookie).status == 404
-      assert request(ctx, @task, form, cookie: cookie).status == 404
-    end
-
     assert request(ctx, @task, form, origin: "http://other").status == 403
     assert request(ctx, @task, %{form | "csrf" => "bad"}).status == 403
     assert request(ctx, @next, form).status == 403
     assert request(ctx, @task, Map.put(form, "command", "anything")).status == 400
     assert request(ctx, @task <> "?x", form).status == 403
-
-    for session <- [
-          nil,
-          %{ctx.session | expires: System.monotonic_time(:second)},
-          grants([:submit]),
-          grants([:task_preview], [:submit])
-        ] do
-      assert request(%{ctx | session: session}, @task, form).status == 404
-    end
-
-    refute page(%{ctx | session: grants([:task_preview], [:submit])}, @task) =~ "Run task"
 
     assert request(ctx, "/projects/p2/tasks/B1").resp_body ==
              request(ctx, "/projects/unknown/tasks/B1").resp_body
@@ -258,27 +227,19 @@ defmodule AgentTalk.TaskControlsTest do
     assert request(update_in(ctx.config.projects, &Map.delete(&1, "p1")), @task, form).status ==
              404
 
-    conn =
-      Plug.Test.conn(:get, "http://127.0.0.1" <> @task)
-      |> put_req_header("cookie", "agent_talk_project=key")
-
+    conn = Plug.Test.conn(:get, "http://127.0.0.1" <> @task)
     assert Web.call(conn, ctx.config).status == 404
 
-    assert TaskControls.call(%{conn | host: "other"}, ctx.config, fn _ -> ctx.session end).status ==
-             403
+    assert TaskControls.call(%{conn | host: "other"}, ctx.config).status == 403
+    assert TaskControls.call(%{conn | remote_ip: {10, 0, 0, 1}}, ctx.config).status == 403
 
     assert Store.snapshot() == {[], []}
   end
 
-  test "same form and CLI recover one launch; receipt, refresh and independent assessment", ctx do
-    limited = %{ctx | session: grants([:task_preview, :submit])}
-    form = fields(page(limited, @task))
-    receipt = request(limited, @task, form)
-    assert receipt.status == 200
-    assert receipt.resp_body =~ "Request accepted"
+  test "same form and CLI recover one launch; refresh and independent assessment", ctx do
+    form = fields(page(ctx, @task))
     path = run(ctx, form)
     id = Path.basename(path)
-    refute receipt.resp_body =~ id
     assert run(ctx, form) == path
 
     assert cli(ctx, [
@@ -332,24 +293,13 @@ defmodule AgentTalk.TaskControlsTest do
     assert page(ctx, @task) =~ "capacity unavailable"
     cancel = fields(page(ctx, path))
     assert cancel["cancel"] == "1"
-    refute page(%{ctx | session: grants([:attempt_read])}, path) =~ "Request cancellation"
-
-    for session <- [
-          nil,
-          %{ctx.session | expires: System.monotonic_time(:second)},
-          grants([:cancel]),
-          grants([:attempt_read], [:cancel])
-        ] do
-      assert request(%{ctx | session: session}, path, cancel).status == 404
-    end
-
-    assert request(ctx, path, nil, cookie: "agent_talk_review=key").status == 404
-    assert request(ctx, path, cancel, cookie: "agent_talk_review=key").status == 404
     assert request(ctx, path, %{cancel | "csrf" => "bad"}).status == 403
     other = "/projects/p2/attempts/" <> id
-    both = %{ctx | session: grants(@actions, @actions)}
-    assert request(both, other).status == 404
-    assert request(both, other, %{cancel | "csrf" => Browser.csrf("key", other)}).status == 404
+    assert request(ctx, other).status == 404
+
+    assert request(ctx, other, %{cancel | "csrf" => Browser.csrf(ctx.config, other)}).status ==
+             404
+
     assert Store.details(id).state == "running"
     assert request(ctx, path, cancel).status == 303
     assert request(ctx, path, cancel).status == 303
@@ -388,7 +338,7 @@ defmodule AgentTalk.TaskControlsTest do
     path = "/projects/p1/attempts/" <> id
     assert request(ctx, path).status == 404
 
-    assert request(ctx, path, %{"csrf" => Browser.csrf("key", path), "cancel" => "1"}).status ==
+    assert request(ctx, path, %{"csrf" => Browser.csrf(ctx.config, path), "cancel" => "1"}).status ==
              404
 
     eventually(fn -> Store.details(id).state == "finished" end)

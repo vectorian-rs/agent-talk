@@ -11,7 +11,7 @@
     <h2>Prompt components</h2>
     <ol><%= for path <- d.components do %><li><code><%= h(path) %></code></li><% end %></ol>
     <p>Prompt pin: <code><%= h(d.prompt_pin) %></code><br>Task pin: <code><%= h(d.task_pin) %></code></p>
-    <p>Owner approval: <%= cond do %>
+    <p>Task approval: <%= cond do %>
       <% is_nil(d.task_pin) -> %>Pending input bindings
       <% d.approved -> %>Matches this task pin
       <% true -> %>Missing or stale
@@ -37,8 +37,6 @@
       <input type="hidden" name="pins" value="<%= h(model.details.task_pin) %>:<%= h(model.details.prompt_pin) %>">
       <button type="submit">Run task</button>
     </form>
-  <% else %>
-    <%= if model.blockers == [] do %><p>Preview only. Submission access required.</p><% end %>
   <% end %>
   <a href="/projects/<%= h(project) %>/tasks/<%= h(task) %>">Refresh preview</a>
 </section>

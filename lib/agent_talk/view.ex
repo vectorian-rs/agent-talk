@@ -32,14 +32,13 @@ defmodule AgentTalk.View do
     layout("Attempts", runs(project, state, page, rows, more, @states))
   end
 
-  def sign_in(message \\ nil), do: layout("Review", login(message))
-  def reviews(rows, page, more, csrf), do: layout("Review", review_list(rows, page, more, csrf))
+  def reviews(rows, page, more), do: layout("Review", review_list(rows, page, more))
   def result(details, csrf), do: layout("Review", review_result(details, csrf))
 
   @doc "Wrap compiled, already escaped feature HTML in the shared project layout."
   def project_page(body), do: layout("Projects", body)
   def projects(rows), do: project_page(project_list(rows))
-  def project(id, overview, author), do: project_page(project_detail(id, overview, author))
+  def project(id, overview), do: project_page(project_detail(id, overview))
 
   def project_error,
     do: project_page(~s(<h1>Project unavailable</h1><a href="/projects">Back to projects</a>))
@@ -73,10 +72,9 @@ defmodule AgentTalk.View do
         layout: [:title, :body],
         summary: [:active, :stats, :rows, :groups],
         runs: [:project, :state, :page, :rows, :more, :states],
-        login: [:message],
         project_list: [:rows],
-        project_detail: [:id, :overview, :author],
-        review_list: [:rows, :page, :more, :csrf],
+        project_detail: [:id, :overview],
+        review_list: [:rows, :page, :more],
         review_result: [:d, :csrf],
         attempts: [:rows]
       ] do

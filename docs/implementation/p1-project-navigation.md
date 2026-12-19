@@ -1,26 +1,24 @@
 # P1. Browse registered projects, active plans and blockers
 
-**Local development.** Select an enabled project and explain its requirements, decisions, dependencies and verified progress without a login or CLI.
+**Local development.** Select a registered project and explain its requirements, decisions, dependencies and verified progress without a login or CLI.
 
 ## Read a project
 
-- Serve `/projects` and `/projects/:id`. List only authorized registrations, including those with no active plan. Never enumerate repositories on disk.
+- Serve `/projects` and `/projects/:id`. List all registrations, including those with no active plan. Never enumerate repositories on disk.
 - Reuse the [status projection](../../lib/agent_talk/store.ex) and [pinned checkout checks](../../lib/agent_talk/checkout.ex). Match the active revision before combining Git definitions with progress. Do not silently use HEAD or build an execution snapshot for browsing.
 - Show the approved specification as escaped text, relevant planning decisions, ordered task IDs, dependencies, attempt state and verified progress. Explain missing prerequisites. A verified dependency passes references, not source edits. Do not infer approval or readiness from exit 0.
 
 ## Ownership
 
-Own project pages, project tests and shared navigation, layout, CSS and access checks. Default to no shared registrations. Keep review-only sessions unchanged. No writes, draft controls, execution grants or speculative routes for other features.
+Own project pages, project tests and shared navigation, layout, CSS and request checks. Browsing does not modify state.
 
 ## Acceptance
 
 1. Register two synthetic projects. One has no active plan. In the other, show why a dependent task is blocked after an unassessed exit 0. Verify the prerequisite independently and refresh. Replace the active revision and show no inherited progress.
-2. Test no enabled registrations, stale definitions, markup in approved text, wrong project, disabled access and a review-only cookie. Never expose private fields, change progress or create an attempt.
-3. Exercise real loopback navigation, keyboard, back/forward and a narrow screen with scripts disabled. Hand off the authorized project lookup and layout to P2 and P3.
+2. Test no registrations, stale definitions, markup in approved text, and unknown projects. Never expose private fields, change progress or create an attempt.
+3. Exercise real loopback navigation, keyboard, back/forward and a narrow screen with scripts disabled. Hand off the registration lookup and layout to P2 and P3.
 
-## Permission decision
-
-The owner chose [local browsing](../hub.md#browse-projects-locally) instead of a project login for P1. Only explicitly enabled registrations are visible. All local users can read those projects. There is no project cookie, sign-in code or expiry. Disable the setting and restart to revoke access. A Review session has no effect on visibility. This describes P1 as shipped. The [single-operator design](../design.md#one-operator-one-laptop) replaces the proposed separate permissions for P2 and P3.
+See the [single-operator design](../design.md#one-operator-one-laptop). All registered projects appear without a login.
 
 ## Integration
 

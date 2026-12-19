@@ -21,7 +21,7 @@
     <h2 id="<%= group %>"><%= if group == :spec, do: title, else: title <> "s" %></h2>
     <%= if group == :scenarios do %><p>Add success and refusal cases. Give each a stable ID. Use one line per field.</p><% end %>
     <%= if group == :tasks do %>
-      <p>Plan one checkable result per task. Use only earlier task IDs. Separate IDs, tools and prompt paths with spaces. Use one line per field except context. Ask the owner for harness and model names. Targets: <%= h(Enum.join(targets, ", ")) %>.</p>
+      <p>Plan one checkable result per task. Use only earlier task IDs. Separate IDs, tools and prompt paths with spaces. Use one line per field except context. Use the configured harness and model names. Targets: <%= h(Enum.join(targets, ", ")) %>.</p>
       <p><strong>Dependencies pass references, not source edits.</strong> If B needs code from A, verification alone is not enough. Record the missing code under open questions. Integrate reviewed changes in Git, then plan the remaining work against the new commit. Progress does not transfer.</p>
       <details id="catalog"><summary>Catalog: exact paths for activities and optional components</summary>
         <p>Choose one activity first. Append optional paths in the same field, even when a base renders first in preview.</p>
@@ -57,8 +57,8 @@
   <ol><%= for {task, i} <- Enum.with_index(draft.tasks, 1) do %>
     <li><a href="#tasks-<%= i %>"><%= h(task["id"]) %></a> · <%= if String.trim(task["depends_on"] || "") == "", do: "No dependencies", else: "Needs references from " <> h(task["depends_on"]) %></li>
   <% end %></ol>
-  <p>Ordered task IDs for owner registration: <code><%= h(JSON.encode!(Enum.map(draft.tasks, & &1["id"]))) %></code></p>
+  <p>Ordered task IDs for registration: <code><%= h(JSON.encode!(Enum.map(draft.tasks, & &1["id"]))) %></code></p>
   <button name="action" value="validate">Check draft</button>
   <button name="action" value="export">Validate and download Markdown and task JSON (ZIP)</button>
-  <p>Inspect the files in a separate checkout. Give the owner the reviewed commit, specification ID and ordered task IDs for registration and activation. Export does not approve or run tasks.</p>
+  <p>Inspect the files in a separate checkout. Use the reviewed commit, specification ID and ordered task IDs for registration and activation. Export does not approve or run tasks.</p>
 </form>

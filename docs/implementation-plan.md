@@ -19,11 +19,11 @@ See the [current implementation](mvp-verification.md), [local browser workflow](
 
 ## Parallel development
 
-P1 is available through [opt-in local browsing](hub.md#browse-projects-locally). P2 and P3 can develop independently from `main` in isolated sessions. Each PR targets `main` directly. Do not build on another agent's branch. This is a development arrangement, not concurrent hub execution.
+P1 is available through [local browsing](hub.md#browse-projects-locally). P2 and P3 can develop independently from `main` in isolated sessions. Each PR targets `main` directly. Do not build on another agent's branch. This is a development arrangement, not concurrent hub execution.
 
 | Agent | Owns during parallel work | Independent fixture |
 |---|---|---|
-| P1 | Project pages, navigation and shared browser access checks | Two registered projects, one without an active plan |
+| P1 | Project pages, navigation and shared browser request checks | Two registered projects, one without an active plan |
 | P2 | Planning forms, draft validation and export | A request and pinned repository, no active plan |
 | P3 | Task preview, attempt status and explicit controls | An owner-activated plan and a synthetic command |
 
@@ -46,7 +46,7 @@ These record implementation history, including earlier authentication work. They
 | 3 | [Streams and lifecycle](implementation/03-streams.md) | Supervise Pi, bound both streams and recover from interruption without a second launch. |
 | 4 | [OpenTelemetry and Honeycomb](implementation/04-telemetry.md) | Inspect sanitized traces locally. Preserve execution when export fails. |
 | 5a | [Dashboard foundation](implementation/05a-dashboard.md) | Inspect active work, group totals and filtered attempt history without JavaScript. |
-| 5b | [Browser review](implementation/05b-details.md) | Sign in and review one attempt without exposing the API credential. |
+| 5b | [Browser review](implementation/05b-details.md) | Open and review one attempt without exposing the API credential. |
 | 5c | [Local artifact retention](implementation/05c-retention.md) | Inspect an approved answer, change and check evidence after restart. Enforce expiry. |
 | 5d | [Verification](implementation/05d-verification.md) | Record one independent decision. Preserve existing prerequisite checks. |
 | 5e (later) | [Offline GEPA evidence](implementation/05-evidence.md) | Reconstruct an approved, scored training example without an external service. |

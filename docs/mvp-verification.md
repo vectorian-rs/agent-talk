@@ -6,7 +6,7 @@ The [contract tests](../test/contracts_test.exs) preview the documented tasks an
 
 ## Product status
 
-The [roadmap](implementation-plan.md#product-roadmap) tracks both shipped and proposed capabilities. The [CLI](hub.md) already supports activation, preview, execution, status and cancellation. The browser supports a public dashboard, private result review and opt-in local project browsing. [Draft authoring](implementation/p2-planning-workspace.md) works with isolated test grants only. The [single-operator workflow](design.md#one-operator-one-laptop) without Agent Talk authentication is not yet implemented. Named file retention is not Git integration. A verified attempt is not a specification review.
+The [CLI](hub.md) supports activation, preview, execution, status and cancellation. The browser supports a dashboard, local review, all registered projects and [draft authoring](implementation/p2-planning-workspace.md). Browser execution is not mounted. Named file retention is not Git integration. A verified attempt is not a specification review.
 
 For P2 and P3, test direct navigation, normal use and refusal through the loopback server. Switch among registered projects without signing in. Try an unknown project, a mismatched attempt and a forged submission. Prove rejected requests leave Git and execution state unchanged. Record the tested revision and evidence before marking a feature complete.
 
@@ -21,7 +21,7 @@ For P2 and P3, test direct navigation, normal use and refusal through the loopba
 | R2.S2 | Covered | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. See [slow storage measurements](instrumentation.md#reader-measurement) and [local trace checks](#local-trace-checks). Production budgets remain open. |
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. In a [planned task test](../test/project_test.exs), exactly one of two concurrent CLI assessments succeeds. The combined two-project scenario remains open. |
 | R3.S2 | Partial | [Local results](hub.md#retain-private-results) cover approved task input, stdin, answers, named changes and independent checks. Evaluation cases, scores, feedback and split enforcement remain open. |
-| R4.S1 | Partial | [Dashboard tests](../test/dashboard_test.exs) cover loopback navigation, local assets, summary totals, escaping, filters and pagination. [Hub tests](../test/hub_test.exs) check active work and hidden identifiers. [Project tests](../test/project_test.exs) exercise the real CLI and loopback review forms, one-time codes, expiry, logout, restart, cross-site rejection, escaped content, missing files and a single immutable decision. Browser history and accessibility checks remain open. |
+| R4.S1 | Partial | [Dashboard tests](../test/dashboard_test.exs) cover loopback navigation, local assets, summary totals, escaping, filters and pagination. [Hub tests](../test/hub_test.exs) check active work and hidden identifiers. [Project tests](../test/project_test.exs) exercise the real CLI and loopback review forms, direct access without cookies, cross-site rejection, escaped content, missing files and a single immutable decision. Browser history and accessibility checks remain open. |
 
 ## Baseline checks
 
@@ -36,7 +36,7 @@ mix hex.audit
 
 ### Project navigation (P1)
 
-[Loopback tests](../test/project_test.exs) use per-registration [local browsing](hub.md#browse-projects-locally) and the CLI. Two registrations include one without a plan. The tests distinguish unassessed exit 0, independent verification, missing bindings and expired evidence. They check stale task sets and replacement commits, escaped markup, default denial, disabled registrations with a review cookie, invalid settings, origin/host/peer checks, rejected writes and unchanged attempts and Git state.
+[Loopback tests](../test/project_test.exs) use [local browsing](hub.md#browse-projects-locally) and the CLI. Two registrations include one without a plan. The tests distinguish unassessed exit 0, independent verification, missing bindings and expired evidence. They check stale task sets and replacement commits, escaped markup, unknown registrations, origin/host/peer checks, rejected writes and unchanged attempts and Git state.
 
 A separate Brave check with JavaScript disabled exercised cookie-free direct navigation, keyboard focus and activation, project selection, back/forward and widths from 320 to 1280 pixels. This does not close general accessibility or release gates.
 

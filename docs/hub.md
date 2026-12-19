@@ -2,7 +2,7 @@
 
 The hub is the local server. It runs one registered command at a time. For planned work it records [attempts, artifacts and review decisions](contracts.md#attempt) separately. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
 
-**Current implementation:** The API credential and Review sign-in described below are still required by the existing hub. The [single-operator design](design.md#one-operator-one-laptop) relies on tools’ existing authentication instead. This guide describes what works today.
+**One trusted laptop only.** GitHub CLI and the harnesses handle their own sign-ins. Agent Talk has no operator login. Anyone who can reach the listener can browse all registered projects, export drafts, read retained results and record assessments. Do not share or forward the port.
 
 ## Command reference
 
@@ -18,7 +18,6 @@ agent-talk preview TASK
 agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
 agent-talk cancel ATTEMPT
 agent-talk show ATTEMPT
-agent-talk review
 agent-talk evidence ATTEMPT < checks.txt
 agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
 ~~~
@@ -27,7 +26,6 @@ agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
 - `track` submits a registered check with empty stdin. `run` adds the reviewed prompt and a Task heading to plain UTF-8 text (1–65,536 bytes, not blank). The hub adds a final newline if needed. Do not send a complete task preview.
 - Both print the attempt ID on acceptance (HTTP 202). You can close the terminal. A zero CLI exit means acceptance, not completion. The server rejects command, directory and environment overrides.
 - `cancel` requests a stop for one active attempt ID. Success prints nothing. Use `show` to check the result. If the command finishes first, its result stands. A deadline stops the same process group.
-- `review` requests a one-time [browser review](#review-in-the-browser) code through authenticated `POST /review-code`.
 - `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. It also returns [approved private results](#retain-private-results). `evidence` saves independent checks before assessment. `assess` records one decision after completion. Success prints nothing.
 
 PROJECT selects a registration. PROFILE selects its command. For `run` and `track`, TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints and task approval pins. Check history before retrying. Preview planned tasks again and have the owner review the new pins.
@@ -84,27 +82,25 @@ After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id exam
 
 [Attempts](http://127.0.0.1:4737/runs) shows up to 100 attempts per page, newest first. Enter an exact project ID, choose a state or combine both. Bookmark the resulting URL, for example [finished attempts for p1](http://127.0.0.1:4737/runs?project=p1&state=finished). Use **Refresh** to read the latest state. Times are UTC. A dash means no value was recorded.
 
-Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the CLI to start or cancel work. Open **Review** for private results. [Project browsing](#browse-projects-locally) requires a separate opt-in per registration.
+Both pages are read-only and work without JavaScript or internet access. Use the CLI to start or cancel work. Open **Review** for results or **Projects** for plans.
 
 ### Review in the browser
 
 1. Enable [retention](#retain-private-results) before running the task. For code, select output, changes, the paths to inspect and evidence. The hub cannot recover deleted snapshots.
-2. Run `agent-talk review` in a private terminal. Paste the one-time code into [Review](http://127.0.0.1:4737/review) within two minutes. Never enter the API credential. Issuing another code invalidates the previous code and session.
+2. Open [Review](http://127.0.0.1:4737/review) directly.
 3. Select an attempt. Read the answer and changed files. Compare the resulting text with the displayed source commit. A deletion is explicit. Unlisted paths were not captured. The hub does not apply changes or run checks for you.
 4. Check the exact result independently. If evidence retention is enabled, save your observations once, without secrets. For a prerequisite, select the reviewed result to link it to these checks. Use the [CLI](#record-independent-checks) for external references.
-5. Choose **Verified** or **Failed** and record the decision once. Leave the decision open if you lack evidence. It does not approve or start anything. Sign out when finished.
+5. Choose **Verified** or **Failed** and record the decision once. Leave the decision open if you lack evidence. It does not approve or start anything.
 
-Review grants access to approved results and assessment across the hub for 15 minutes or until sign-out or restart. Use a trusted local browser and host: HTTP cookies are not isolated by port. Do not share the code, session or screen. Task bodies and stdin remain CLI/API-only. Both review and the public dashboard work without scripts.
+Review forms use same-origin POSTs and path-specific anti-forgery tokens. They need no cookies. Task bodies and stdin remain CLI/API-only.
 
 ## Browse projects locally
 
-In the private server configuration, add `"local_browsing": true` inside each project registration you want to share. Restart the hub and open [Projects](http://127.0.0.1:4737/projects). No sign-in or cookie is needed. Remove the field or set it to `false` and restart to disable sharing. The default is off.
-
-**Anyone who can reach the loopback listener can read enabled projects.** Use this only on a trusted development machine. Do not forward the port. This setting grants no access to private Review pages, draft authoring, API operations or execution controls. The [planning workspace](implementation/p2-planning-workspace.md) currently works only in tests.
+Open [Projects](http://127.0.0.1:4737/projects). All registrations appear, including those without a plan. The former `local_browsing` flag is ignored, even when set to `false`. Select **Create specification and plan** to [draft and export](implementation/p2-planning-workspace.md) files without changing Git or running tasks.
 
 Select a registration in **Projects**. A project can have no active plan. Otherwise check the pinned Git commit and plan revision. The page shows the specification as text, including decisions recorded there, plus task targets, order and dependencies. Keep secrets and private instructions out of approved specifications. Private task descriptions are not a source of browser-visible decisions.
 
-An exit code describes execution. Only independent verification counts toward progress. A verified result still needs a server-selected binding with available result and evidence references. References do not integrate code or authorize a run. Refresh to see changes. If the registration and active revision disagree, the page withholds the combined view. Ask the owner to check the pinned definitions; browsing never activates a plan.
+An exit code describes execution. Only independent verification counts toward progress. A verified result still needs a server-selected binding with available result and evidence references. References do not integrate code or authorize a run. Refresh to see changes. If the registration and active revision disagree, the page withholds the combined view. Check the pinned definitions; browsing never activates a plan.
 
 ## Activate a reviewed plan
 

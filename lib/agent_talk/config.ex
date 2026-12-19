@@ -21,6 +21,7 @@ defmodule AgentTalk.Config do
         catalog: catalog,
         private_dir: Path.dirname(file),
         token_hash: :crypto.hash(:sha256, token),
+        csrf_key: :crypto.strong_rand_bytes(32),
         projects: registry,
         otlp_port: config["otlp_port"]
       }
@@ -87,15 +88,11 @@ defmodule AgentTalk.Config do
              canonical_dir?(directory, :project),
            do: raise(ArgumentError, "Expected an existing canonical project directory")
 
-    local_browsing = Map.get(project, "local_browsing", false)
-    unless is_boolean(local_browsing), do: raise(ArgumentError, "Expected boolean local_browsing")
-
     guidance = Map.drop(project, ~w(directory profiles plan approvals bindings local_browsing))
     Plan.validate_project!(catalog, guidance)
 
     %{
       directory: directory,
-      local_browsing: local_browsing,
       guidance: guidance,
       approvals: optional!(project, "approvals", &approval!/1),
       bindings:

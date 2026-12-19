@@ -2,17 +2,17 @@
   <h1><%= h(id) %></h1>
   <a href="/projects">All projects</a>
 </div>
-<%= if author do %><a href="/projects/<%= h(id) %>/plan">Create specification and plan</a><% end %>
+<a href="/projects/<%= h(id) %>/plan">Create specification and plan</a>
 <%= case overview do %>
   <% :empty -> %>
     <section>
       <h2>No active plan</h2>
-      <p>The owner must activate a reviewed specification and task list before progress can appear.</p>
+      <p>Activate a reviewed specification and task list before progress can appear.</p>
     </section>
   <% :stale -> %>
     <section>
       <h2>Plan unavailable</h2>
-      <p>The active plan changed or its pinned definitions could not be validated. Refresh or ask the owner to check the registered checkout and active revision.</p>
+      <p>The active plan changed or its pinned definitions could not be validated. Refresh or check the registered checkout and active revision.</p>
     </section>
   <% plan -> %>
     <section>

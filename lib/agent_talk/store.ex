@@ -27,11 +27,7 @@ defmodule AgentTalk.Store do
 
   def project_list(ids), do: GenServer.call(__MODULE__, {:project_list, ids})
 
-  def review_code, do: GenServer.call(__MODULE__, :review_code)
-
-  def review(key, action) when is_binary(key),
-    do: GenServer.call(__MODULE__, {:review, :crypto.hash(:sha256, key), action})
-
+  def review(action), do: GenServer.call(__MODULE__, {:review, action})
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
 
   def runs(project, state, page),
@@ -77,8 +73,7 @@ defmodule AgentTalk.Store do
       active: nil,
       config: config,
       otlp_port: config.otlp_port,
-      purge_cursor: 0,
-      review: nil
+      purge_cursor: 0
     }
 
     {:ok, purge(state)}
@@ -135,50 +130,30 @@ defmodule AgentTalk.Store do
   end
 
   # Serialize code exchange, revocation and review operations with the records they protect.
-  def handle_call(:review_code, _, s) do
-    code = new_id()
-    {:reply, code, %{s | review: access(:code, code, 120)}}
-  end
+  def handle_call({:review, op}, from, s) do
+    case op do
+      {:list, page} ->
+        rows =
+          query(
+            s.db,
+            "SELECT id,project,task,agent,state,outcome,datetime(started_ms/1000,'unixepoch') FROM history ORDER BY seq DESC LIMIT 101 OFFSET ?",
+            [(page - 1) * 100]
+          )
 
-  def handle_call({:review, digest, op}, from, s) do
-    kind = if op == :login, do: :code, else: :session
+        {:reply, Enum.split(rows, 100), s}
 
-    with %{kind: ^kind, digest: expected, expires: expires} <- s.review,
-         true <-
-           expires > System.monotonic_time(:second) and :crypto.hash_equals(expected, digest) do
-      case op do
-        :login ->
-          key = new_id()
-          {:reply, {:ok, key}, %{s | review: access(:session, key, 900)}}
+      {:details, id} ->
+        {:reply, review_details(s, id), s}
 
-        :logout ->
-          {:reply, :ok, %{s | review: nil}}
+      {:evidence, _, _} ->
+        handle_call(op, from, s)
 
-        {:list, page} ->
-          rows =
-            query(
-              s.db,
-              "SELECT id,project,task,agent,state,outcome,datetime(started_ms/1000,'unixepoch') FROM history ORDER BY seq DESC LIMIT 101 OFFSET ?",
-              [(page - 1) * 100]
-            )
+      {:decide, id, outcome, kind} ->
+        refs =
+          if kind != "",
+            do: for(k <- [kind, "evidence"], do: get_in(artifacts(s, id, k), [k, :reference]))
 
-          {:reply, Enum.split(rows, 100), s}
-
-        {:details, id} ->
-          {:reply, review_details(s, id), s}
-
-        {:evidence, _, _} ->
-          handle_call(op, from, s)
-
-        {:decide, id, outcome, kind} ->
-          refs =
-            if kind != "",
-              do: for(k <- [kind, "evidence"], do: get_in(artifacts(s, id, k), [k, :reference]))
-
-          handle_call({:assess, id, outcome, refs}, from, s)
-      end
-    else
-      _ -> {:reply, :unauthorized, s}
+        handle_call({:assess, id, outcome, refs}, from, s)
     end
   end
 
@@ -347,13 +322,6 @@ defmodule AgentTalk.Store do
         nil
     end
   end
-
-  defp access(kind, key, lifetime),
-    do: %{
-      kind: kind,
-      digest: :crypto.hash(:sha256, key),
-      expires: System.monotonic_time(:second) + lifetime
-    }
 
   defp available?(s, bindings) do
     Enum.all?(bindings, &valid_refs?(s, &1.attempt, [&1.output, &1.evidence]))

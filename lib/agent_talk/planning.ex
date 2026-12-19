@@ -1,5 +1,5 @@
 defmodule AgentTalk.Planning do
-  @moduledoc "Stateless planning handler. The server must authorize the project and verify POST origin and CSRF first."
+  @moduledoc "Stateless planning handler. The server must resolve the registered project and verify POST origin and CSRF first."
   import Plug.Conn
   require EEx
   alias AgentTalk.Checkout
@@ -9,24 +9,24 @@ defmodule AgentTalk.Planning do
 
   def call(
         %{path_info: ["projects", id, "plan"]} = conn,
-        %{access: :draft_author, project_id: id, project: project, catalog: _, csrf: token} = auth
+        %{project_id: id, project: project, catalog: _, csrf: token} = context
       )
       when is_binary(token) and token != "" do
     conn = put_resp_header(conn, "cache-control", "private, no-store")
 
     case Checkout.planning_source(id, project) do
-      {:ok, source} -> handle(conn, auth, source)
+      {:ok, source} -> handle(conn, context, source)
       :error -> send_resp(conn, 409, "Cannot verify the registered project at HEAD.")
     end
   end
 
-  def call(conn, _), do: send_resp(conn, 403, "Draft authoring access required.")
+  def call(conn, _), do: send_resp(conn, 403, "Invalid project.")
 
-  defp handle(%{method: "GET"} = conn, auth, source) do
-    render(conn, auth, %{source: source, spec: %{}, scenarios: [], tasks: []}, [], 200)
+  defp handle(%{method: "GET"} = conn, context, source) do
+    render(conn, context, %{source: source, spec: %{}, scenarios: [], tasks: []}, [], 200)
   end
 
-  defp handle(%{method: "POST", body_params: params} = conn, auth, source) do
+  defp handle(%{method: "POST", body_params: params} = conn, context, source) do
     with %{"source" => pin, "action" => action, "spec" => spec}
          when is_binary(pin) and is_binary(action) and byte_size(action) <= 80 <- params,
          true <- Regex.match?(~r/\A[a-f0-9]{40}(?:[a-f0-9]{24})?\z/, pin),
@@ -41,15 +41,15 @@ defmodule AgentTalk.Planning do
           send_resp(conn, 413, "Reduce draft to 128 KiB.")
 
         oversized?([spec | tasks ++ scenarios]) ->
-          render(conn, auth, draft, ["Reduce each field to 4096 bytes."], 413)
+          render(conn, context, draft, ["Reduce each field to 4096 bytes."], 413)
 
         action == "repin:" <> source ->
-          render(conn, auth, %{draft | source: source}, [], 200)
+          render(conn, context, %{draft | source: source}, [], 200)
 
         source != pin ->
           render(
             conn,
-            auth,
+            context,
             draft,
             ["Stale source revision. Review changes at #{source} before updating the pin."],
             409,
@@ -57,10 +57,10 @@ defmodule AgentTalk.Planning do
           )
 
         action in ~w(validate export) ->
-          validate(conn, auth, draft, action)
+          validate(conn, context, draft, action)
 
         true ->
-          edit(conn, auth, draft, action)
+          edit(conn, context, draft, action)
       end
     else
       :large ->
@@ -107,15 +107,15 @@ defmodule AgentTalk.Planning do
     Enum.any?(rows, fn row -> Enum.any?(row, fn {_, value} -> byte_size(value) > 4096 end) end)
   end
 
-  defp edit(conn, auth, draft, action) do
+  defp edit(conn, context, draft, action) do
     with [name, op | index] <- String.split(action, ":"),
          true <- name in ~w(scenarios tasks),
          group = String.to_existing_atom(name),
          rows = Map.fetch!(draft, group),
          {:ok, changed, focus} <- change(rows, op, index) do
-      render(conn, auth, Map.put(draft, group, changed), [], 200, {:focus, group, focus})
+      render(conn, context, Map.put(draft, group, changed), [], 200, {:focus, group, focus})
     else
-      :full -> render(conn, auth, draft, ["Use at most #{@limit} rows per section."], 422)
+      :full -> render(conn, context, draft, ["Use at most #{@limit} rows per section."], 422)
       _ -> send_resp(conn, 400, "Unknown planning action.")
     end
   end
@@ -141,7 +141,7 @@ defmodule AgentTalk.Planning do
 
   defp change(_, _, _), do: :error
 
-  defp validate(conn, auth, draft, action) do
+  defp validate(conn, context, draft, action) do
     clean = fn row, group ->
       Map.new(Draft.fields(group), fn {key, _} ->
         {key, Map.get(row, key, "") |> String.replace("\r\n", "\n") |> String.trim()}
@@ -155,19 +155,25 @@ defmodule AgentTalk.Planning do
         scenarios: Enum.map(draft.scenarios, &clean.(&1, :scenarios))
     }
 
-    case Draft.validate(normalized, auth) do
+    case Draft.validate(normalized, context) do
       {:error, errors} ->
-        render(conn, auth, draft, errors, 422)
+        render(conn, context, draft, errors, 422)
 
       {:ok, files} when action == "export" ->
-        if Checkout.planning_source(auth.project_id, auth.project) == {:ok, draft.source} do
+        if Checkout.planning_source(context.project_id, context.project) == {:ok, draft.source} do
           download(conn, files)
         else
-          render(conn, auth, draft, ["Source changed during export. Check the draft again."], 409)
+          render(
+            conn,
+            context,
+            draft,
+            ["Source changed during export. Check the draft again."],
+            409
+          )
         end
 
       {:ok, _} ->
-        render(conn, auth, normalized, [], 200, :valid)
+        render(conn, context, normalized, [], 200, :valid)
     end
   end
 
@@ -196,14 +202,16 @@ defmodule AgentTalk.Planning do
     |> send_resp(200, bytes)
   end
 
-  defp render(conn, auth, draft, errors, status, result \\ nil) do
+  defp render(conn, context, draft, errors, status, result \\ nil) do
     {activities, extras} =
-      auth.catalog.by_path
+      context.catalog.by_path
       |> Enum.sort_by(&elem(&1, 1))
       |> Enum.split_with(fn {_, key} -> AgentTalk.Prompts.activity?(key) end)
 
-    targets = Map.keys(auth.project.guidance["targets"]) |> Enum.sort()
-    body = form(auth.project_id, auth.csrf, draft, errors, result, activities, extras, targets)
+    targets = Map.keys(context.project.guidance["targets"]) |> Enum.sort()
+
+    body =
+      form(context.project_id, context.csrf, draft, errors, result, activities, extras, targets)
 
     conn
     |> put_resp_content_type("text/html")

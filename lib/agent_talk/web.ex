@@ -19,11 +19,11 @@ defmodule AgentTalk.Web do
       )
 
     cond do
-      conn.host != "127.0.0.1" ->
+      conn.host != "127.0.0.1" or conn.remote_ip != {127, 0, 0, 1} ->
         send_resp(conn, 403, "Forbidden")
 
       conn.request_path == "/review" or String.starts_with?(conn.request_path, "/review/") ->
-        AgentTalk.Review.call(conn)
+        AgentTalk.Review.call(conn, config)
 
       match?(["projects", _, "plan"], conn.path_info) ->
         [_, id, _] = conn.path_info
@@ -133,9 +133,6 @@ defmodule AgentTalk.Web do
       _ -> false
     end
   end
-
-  defp dispatch("/review-code", req, _) when is_map(req) and map_size(req) == 0,
-    do: {:ok, %{code: Store.review_code()}}
 
   defp dispatch("/tasks/" <> action, %{"project_id" => id, "root_digest" => digest} = req, config)
        when map_size(req) == 2 and action in ~w(status activate) do

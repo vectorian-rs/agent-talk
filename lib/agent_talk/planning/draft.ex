@@ -50,7 +50,7 @@ defmodule AgentTalk.Planning.Draft do
     end
   end
 
-  def validate(draft, auth) do
+  def validate(draft, context) do
     %{spec: spec, scenarios: scenarios, tasks: tasks} = draft
     ids = Enum.map(scenarios, & &1["id"])
 
@@ -74,7 +74,7 @@ defmodule AgentTalk.Planning.Draft do
 
     if errors == [] do
       definitions = Enum.map(tasks, &definition(&1, scenarios))
-      validate_files(draft, definitions, auth)
+      validate_files(draft, definitions, context)
     else
       {:error, errors}
     end
@@ -129,8 +129,8 @@ defmodule AgentTalk.Planning.Draft do
     })
   end
 
-  defp validate_files(draft, tasks, auth) do
-    spec = {".agent-talk/specs/#{draft.spec["spec"]}.md", markdown(draft, auth.project_id)}
+  defp validate_files(draft, tasks, context) do
+    spec = {".agent-talk/specs/#{draft.spec["spec"]}.md", markdown(draft, context.project_id)}
 
     files = [
       spec | for(t <- tasks, do: {".agent-talk/tasks/#{t["id"]}.json", JSON.encode!(t) <> "\n"})
@@ -146,9 +146,9 @@ defmodule AgentTalk.Planning.Draft do
         {:error, ["Shorten the specification or tasks to 64 KiB per file."]}
 
       true ->
-        TaskDefinition.validate_set!(auth.catalog, auth.project.guidance, tasks)
+        TaskDefinition.validate_set!(context.catalog, context.project.guidance, tasks)
 
-        case Checkout.planning_context(auth.project, draft.source, tasks) do
+        case Checkout.planning_context(context.project, draft.source, tasks) do
           :ok ->
             {:ok, files}
 

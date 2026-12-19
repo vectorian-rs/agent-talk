@@ -12,7 +12,7 @@ The server launches each accepted task at most once. The operator can compare at
 
 [One operator, one laptop](design.md#one-operator-one-laptop). Expect 3–10 registered projects and 2–5 active projects at a time, not hard limits. Tools handle their own authentication. Agent Talk provides no additional authentication or human permission model in the target design. This supersedes earlier proposals for project grants.
 
-**Implementation gap:** The [current hub](hub.md) still checks an API credential and uses a separate Review sign-in. Browser planning currently requires a test fixture. These describe the existing implementation, not requirements for new features.
+The [hub](hub.md) checks a machine credential on CLI API requests. This does not identify a person. Project browsing, planning and review open directly on loopback.
 
 ## Architecture
 
@@ -27,7 +27,7 @@ flowchart LR
     Worker -->|Status and usage| SQLite
     Worker -->|Approved content| Artifacts[Local artifacts]
     Artifacts -->|Local retrieval| API
-    SQLite --> UI[Dashboard and private review]
+    SQLite --> UI[Dashboard and local review]
   end
   Catalog[Prompt catalog and project settings] --> API
   Worker -->|Task on stdin| Child[Pi or registered command]
@@ -63,7 +63,7 @@ Reject executable paths, arguments, environment overrides, working directories a
 | `status` | `POST /tasks/status` | Inferred project and checkout → active plan revision and ordered task progress. Read only. |
 | `preview` | `POST /tasks/preview` | Inferred project and checkout, task ID → one resolved task and review pins. Create no attempt. |
 | `run-task` | `POST /tasks/run` | Same selection, reviewed pins and request ID → attempt ID. Never dispatch other tasks. |
-| `review` | Open local review | Inspect results and record an explicit assessment without signing in. |
+| Browser | `GET /review` | Inspect results and record an explicit assessment by POST. |
 | `show` | `GET /attempts/{id}` | Attempt ID → state, execution details, assessment and available output or its absence reason. |
 | `cancel` | `POST /cancel` | Attempt ID → cancellation status. Stop only that attempt's process group. |
 | `evidence` | `POST /evidence` | Finished attempt ID and independent observations → evidence reference, not a decision. |

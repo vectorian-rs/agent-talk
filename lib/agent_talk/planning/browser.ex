@@ -1,26 +1,10 @@
 defmodule AgentTalk.Planning.Browser do
-  @moduledoc "Loopback boundary for draft forms. Production has no grant issuer."
+  @moduledoc "Loopback boundary for draft forms."
   import Plug.Conn
   alias Plug.Conn.Query
   alias AgentTalk.{Browser, Planning, View}
 
   @limit 512 * 1024
-  @cookie "agent_talk_project"
-
-  # Only an isolated server fixture supplies this lookup. Never read grants from the client.
-  def session(conn, %{draft_expiry: lookup, projects: projects}, id) do
-    with %{} <- projects[id],
-         key when is_binary(key) and key != "" <- fetch_cookies(conn).req_cookies[@cookie],
-         expires when is_integer(expires) <- lookup.(key, {id, :draft_author}),
-         true <- (expires - System.monotonic_time(:second)) in 1..900 do
-      key
-    else
-      _ -> nil
-    end
-  end
-
-  def session(_, _, _), do: nil
-
   def call(conn, config, id) do
     conn = put_resp_header(conn, "referrer-policy", "same-origin")
     origin = get_req_header(conn, "origin")
@@ -52,14 +36,13 @@ defmodule AgentTalk.Planning.Browser do
   end
 
   defp dispatch(conn, config, id, body) do
-    with key when is_binary(key) <- session(conn, config, id),
-         token = Browser.csrf(key, conn.request_path),
+    with %{} = project <- config.projects[id],
+         token = Browser.csrf(config, conn.request_path),
          {:ok, params} <- decode(body),
          true <- is_nil(body) or Plug.Crypto.secure_compare(token, params["csrf"] || "") do
       Planning.call(%{conn | body_params: params}, %{
-        access: :draft_author,
         project_id: id,
-        project: config.projects[id],
+        project: project,
         catalog: config.catalog,
         csrf: token
       })

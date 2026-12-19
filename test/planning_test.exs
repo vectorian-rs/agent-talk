@@ -15,8 +15,7 @@ defmodule AgentTalk.PlanningTest do
     catalog = Prompts.load("prompts")
     config = Config.load!(catalog, file)
 
-    auth = %{
-      access: :draft_author,
+    context = %{
       project_id: "p1",
       project: config.projects["p1"],
       catalog: catalog,
@@ -24,7 +23,7 @@ defmodule AgentTalk.PlanningTest do
     }
 
     %{
-      auth: auth,
+      context: context,
       root: root,
       source: source,
       raw: raw,
@@ -111,9 +110,9 @@ defmodule AgentTalk.PlanningTest do
     }
   end
 
-  defp post(auth, form, action \\ "validate") do
+  defp post(context, form, action \\ "validate") do
     body = Map.put(form, "action", action) |> Plug.Conn.Query.encode() |> Plug.Conn.Query.decode()
-    Plug.Test.conn(:post, @path, body) |> Planning.call(auth)
+    Plug.Test.conn(:post, @path, body) |> Planning.call(context)
   end
 
   test "coverage follows task order and matches whole scenario IDs" do
@@ -127,23 +126,15 @@ defmodule AgentTalk.PlanningTest do
            ]
   end
 
-  test "reading a project does not authorize planning or export", %{auth: auth, form: form} do
-    for access <- [:project_read, :review, nil] do
-      reader = %{auth | access: access}
-      assert Planning.call(Plug.Test.conn(:get, @path), reader).status == 403
-
-      for action <- ~w(tasks:add validate export),
-          do: assert(post(reader, form, action).status == 403)
-    end
-
-    assert post(%{auth | project_id: "p2"}, form, "export").status == 403
-    assert post(auth, Map.put(form, "project_id", "p2")).status == 400
+  test "draft project must match the route", %{context: context, form: form} do
+    assert post(%{context | project_id: "p2"}, form, "export").status == 403
+    assert post(context, Map.put(form, "project_id", "p2")).status == 400
   end
 
   test "start with a request, refine, add a refusal and order dependent tasks", ctx do
-    %{auth: auth, form: form} = ctx
-    assert auth.project.plan == nil
-    page = Planning.call(Plug.Test.conn(:get, @path), auth)
+    %{context: context, form: form} = ctx
+    assert context.project.plan == nil
+    page = Planning.call(Plug.Test.conn(:get, @path), context)
     assert page.status == 200
     assert page.resp_body =~ ctx.source
     assert page.resp_body =~ ~s(name="csrf" value="test-token")
@@ -152,15 +143,15 @@ defmodule AgentTalk.PlanningTest do
     first =
       form |> Map.drop(~w(scenarios tasks)) |> put_in(["spec", "behavior"], "Initial requirement")
 
-    added = post(auth, first, "scenarios:add").resp_body
+    added = post(context, first, "scenarios:add").resp_body
     assert added =~ "Initial requirement"
     assert added =~ "scenarios[1][must]"
     refined = update_in(form["scenarios"], &Map.delete(&1, "2"))
-    assert post(auth, refined, "scenarios:add").resp_body =~ "Only owners see their account"
-    assert post(auth, form, "tasks:add").resp_body =~ "tasks[3][inputs]"
-    assert post(auth, form, "tasks:up:2").resp_body =~ ~s([&quot;B&quot;,&quot;A&quot;])
-    assert post(auth, form, "tasks:remove:2").resp_body =~ "R2: Missing coverage"
-    page = post(auth, form)
+    assert post(context, refined, "scenarios:add").resp_body =~ "Only owners see their account"
+    assert post(context, form, "tasks:add").resp_body =~ "tasks[3][inputs]"
+    assert post(context, form, "tasks:up:2").resp_body =~ ~s([&quot;B&quot;,&quot;A&quot;])
+    assert post(context, form, "tasks:remove:2").resp_body =~ "R2: Missing coverage"
+    page = post(context, form)
     assert page.status == 200
 
     for text <- [
@@ -176,7 +167,7 @@ defmodule AgentTalk.PlanningTest do
   end
 
   test "reject invalid definitions without losing or interpreting edits", %{
-    auth: auth,
+    context: context,
     form: form
   } do
     form = put_in(form, ~w(spec behavior), "</textarea><script>alert(1)</script>")
@@ -198,7 +189,7 @@ defmodule AgentTalk.PlanningTest do
           {~w(spec questions), "Which input?", "Resolve open questions"},
           {~w(spec spec), "..", "valid specification ID"}
         ] do
-      page = post(auth, put_in(form, path, value), "export")
+      page = post(context, put_in(form, path, value), "export")
       assert page.status == 422
       assert page.resp_body =~ message
       assert page.resp_body =~ "&lt;script&gt;"
@@ -207,12 +198,12 @@ defmodule AgentTalk.PlanningTest do
     end
   end
 
-  test "bounded forms and stale pins", %{auth: auth, form: form, root: root} do
-    page = post(auth, put_in(form, ~w(tasks 1 inputs), String.duplicate("x", 4097)))
+  test "bounded forms and stale pins", %{context: context, form: form, root: root} do
+    page = post(context, put_in(form, ~w(tasks 1 inputs), String.duplicate("x", 4097)))
     assert page.status == 413
     assert page.resp_body =~ "Patch and tests"
     too_many = Map.new(1..25, &{to_string(&1), form["tasks"]["1"]})
-    assert post(auth, Map.put(form, "tasks", too_many)).status == 413
+    assert post(context, Map.put(form, "tasks", too_many)).status == 413
 
     large =
       Map.new(
@@ -221,17 +212,17 @@ defmodule AgentTalk.PlanningTest do
          %{"inputs" => String.duplicate("x", 4096), "output" => String.duplicate("y", 4096)}}
       )
 
-    assert post(auth, Map.put(form, "tasks", large)).status == 413
-    assert post(auth, put_in(form, ["tasks"], %{"2" => %{"id" => "B"}})).status == 400
-    assert post(auth, put_in(form, ~w(tasks 1 id), %{"bad" => "shape"})).status == 400
+    assert post(context, Map.put(form, "tasks", large)).status == 413
+    assert post(context, put_in(form, ["tasks"], %{"2" => %{"id" => "B"}})).status == 400
+    assert post(context, put_in(form, ~w(tasks 1 id), %{"bad" => "shape"})).status == 400
     File.write!(Path.join(root, "account.ex"), "new behavior")
     new_source = commit(root)
-    page = post(auth, form, "export")
+    page = post(context, form, "export")
     assert page.status == 409
     assert page.resp_body =~ "Stale source revision"
     assert page.resp_body =~ "Patch and tests"
 
-    assert post(auth, form, "repin:" <> new_source).resp_body =~
+    assert post(context, form, "repin:" <> new_source).resp_body =~
              ~s(name="source" value="#{new_source}")
   end
 
@@ -248,26 +239,15 @@ defmodule AgentTalk.PlanningTest do
     [{"AGENT_TALK_PORT", to_string(port)}, {"AGENT_TALK_CONFIG", ctx.config_file}]
   end
 
-  defp author(ctx) do
-    grants = :ets.new(:grants, [:set])
-    session = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
-    grant = {session, {"p1", :draft_author}}
-    :ets.insert(grants, {grant, System.monotonic_time(:second) + 300})
-    lookup = fn key, pair -> :ets.lookup_element(grants, {key, pair}, 2, nil) end
-
-    config =
-      ctx.config
-      |> put_in([:projects, "p1", :local_browsing], true)
-      |> Map.put(:draft_expiry, lookup)
-
-    env = serve(ctx, config)
+  defp local_hub(ctx) do
+    env = serve(ctx, ctx.config)
     url = "http://127.0.0.1:" <> Map.fetch!(Map.new(env), "AGENT_TALK_PORT")
-    {env, url, "agent_talk_project=" <> session, grants, grant}
+    {env, url}
   end
 
-  defp request(url, cookie, opts \\ []) do
+  defp request(url, opts \\ []) do
     target = to_charlist(url <> Keyword.get(opts, :path, @path))
-    headers = [{~c"cookie", to_charlist(cookie)}]
+    headers = []
 
     {method, req} =
       if body = opts[:body] do
@@ -286,8 +266,8 @@ defmodule AgentTalk.PlanningTest do
     {status, Map.new(headers), bytes}
   end
 
-  defp browser_form(url, cookie, form) do
-    assert {200, headers, page} = request(url, cookie)
+  defp browser_form(url, form) do
+    assert {200, headers, page} = request(url)
     assert headers[~c"referrer-policy"] == ~c"same-origin"
     assert headers[~c"cache-control"] == ~c"private, no-store"
     assert page =~ "/assets/dashboard.css"
@@ -299,15 +279,16 @@ defmodule AgentTalk.PlanningTest do
   defp encode(form, action \\ "export"),
     do: Plug.Conn.Query.encode(Map.put(form, "action", action))
 
-  test "normal server configuration has no grant issuer, even on a shared registration", ctx do
-    config = put_in(ctx.config, [:projects, "p1", :local_browsing], true)
-    env = serve(ctx, config)
-    url = "http://127.0.0.1:" <> Map.fetch!(Map.new(env), "AGENT_TALK_PORT")
-    cookie = "agent_talk_project=untrusted"
-    assert {404, _, _} = request(url, cookie)
-    assert {404, _, _} = request(url, cookie, body: encode(ctx.form))
-    assert {200, _, page} = request(url, cookie, path: "/projects/p1")
-    refute page =~ @path
+  test "loopback planning opens directly without cookies", ctx do
+    {_, url} = local_hub(ctx)
+    config = ctx.config
+    assert {200, headers, page} = request(url, path: "/projects/p1")
+    refute headers[~c"set-cookie"]
+    assert page =~ @path
+    form = browser_form(url, ctx.form)
+    assert {404, _, _} = request(url, path: "/projects/unknown/plan")
+    assert {404, _, _} = request(url, path: "/projects/unknown/plan", body: encode(form))
+    assert {[], []} = Store.snapshot()
     conn = Plug.Test.conn(:get, "http://127.0.0.1" <> @path)
 
     for invalid <- [
@@ -320,47 +301,10 @@ defmodule AgentTalk.PlanningTest do
     end
   end
 
-  test "loopback planning requires a live grant for this project and action on every request",
-       ctx do
-    {_, url, cookie, grants, {session, _} = grant} = author(ctx)
-    assert {200, _, page} = request(url, cookie, path: "/projects/p1")
-    assert page =~ @path
-    assert page =~ "No active plan"
-    assert {200, _, reader} = request(url, "", path: "/projects/p1")
-    refute reader =~ @path
-    form = browser_form(url, cookie, ctx.form)
-    body = encode(form)
-    {:ok, review} = Store.review(Store.review_code(), :login)
-
-    for other <- ["", "agent_talk_review=" <> review, "agent_talk_project=" <> review] do
-      assert {404, _, _} = request(url, other)
-      assert {404, _, _} = request(url, other, body: body)
-    end
-
-    :ets.insert(grants, {{session, {"p2", :preview}}, System.monotonic_time(:second) + 60})
-
-    for id <- ~w(p2 unknown) do
-      path = "/projects/#{id}/plan"
-      assert {404, _, _} = request(url, cookie, path: path)
-      assert {404, _, _} = request(url, cookie, path: path, body: body)
-    end
-
-    :ets.insert(grants, {grant, System.monotonic_time(:second)})
-    assert {404, _, _} = request(url, cookie)
-    assert {404, _, _} = request(url, cookie, body: body)
-    :ets.insert(grants, {grant, System.monotonic_time(:second) + 60})
-    assert {200, _, _} = request(url, cookie)
-    :ets.delete(grants, grant)
-    assert {404, _, _} = request(url, cookie)
-    assert {404, _, _} = request(url, cookie, body: body)
-    assert {[], []} = Store.snapshot()
-    assert git(ctx.root, ~w(status --porcelain)) == ""
-  end
-
   test "planning rejects ambiguous and oversized forms, cross-origin and forged submissions",
        ctx do
-    {_, url, cookie, _, {session, _}} = author(ctx)
-    form = browser_form(url, cookie, ctx.form)
+    {_, url} = local_hub(ctx)
+    form = browser_form(url, ctx.form)
     body = encode(form)
 
     for options <- [
@@ -370,26 +314,26 @@ defmodule AgentTalk.PlanningTest do
           [type: ~c"application/json"],
           [path: @path <> "?action=export"]
         ] do
-      assert {403, _, _} = request(url, cookie, [body: body] ++ options)
+      assert {403, _, _} = request(url, [body: body] ++ options)
     end
 
     for token <- [
           "",
-          AgentTalk.Browser.csrf(session, "/projects/p2/plan"),
-          AgentTalk.Browser.csrf("another", @path)
+          AgentTalk.Browser.csrf(ctx.config, "/projects/p2/plan"),
+          AgentTalk.Browser.csrf(%{csrf_key: :crypto.strong_rand_bytes(32)}, @path)
         ] do
-      assert {403, _, _} = request(url, cookie, body: encode(%{form | "csrf" => token}))
+      assert {403, _, _} = request(url, body: encode(%{form | "csrf" => token}))
     end
 
-    assert {403, _, _} = request(url, cookie, body: encode(Map.delete(form, "csrf")))
+    assert {403, _, _} = request(url, body: encode(Map.delete(form, "csrf")))
 
     for extra <-
           ~w(action=validate %61ction=export spec[request]=again tasks=bad tasks[1]=bad tasks[01][id]=x tasks[1][id]extra=a tasks[][id]=x tasks[1][id][x]=x csrf[]=x project_id=p2 spec[bad]=%ZZ spec[bad]=%FF) do
-      assert {400, _, _} = request(url, cookie, body: body <> "&" <> extra)
+      assert {400, _, _} = request(url, body: body <> "&" <> extra)
     end
 
-    assert {413, _, _} = request(url, cookie, body: String.duplicate("x", 524_289))
-    assert {400, _, _} = request(url, cookie, body: String.duplicate("x", 524_288))
+    assert {413, _, _} = request(url, body: String.duplicate("x", 524_289))
+    assert {400, _, _} = request(url, body: String.duplicate("x", 524_288))
 
     large =
       Map.new(
@@ -398,25 +342,25 @@ defmodule AgentTalk.PlanningTest do
          %{"inputs" => String.duplicate("x", 4096), "check" => String.duplicate("y", 4096)}}
       )
 
-    assert {413, _, _} = request(url, cookie, body: encode(%{form | "tasks" => large}))
+    assert {413, _, _} = request(url, body: encode(%{form | "tasks" => large}))
 
     assert {422, _, page} =
-             request(url, cookie, body: encode(put_in(form, ~w(spec questions), "Still open")))
+             request(url, body: encode(put_in(form, ~w(spec questions), "Still open")))
 
     assert page =~ "Still open"
     assert page =~ "Unresolved"
     assert page =~ "Dependencies pass references, not source edits"
     assert page =~ ~s(list="activities")
     assert page =~ "Patch and tests"
-    assert {200, _, page} = request(url, cookie, body: encode(form, "scenarios:remove:2"))
+    assert {200, _, page} = request(url, body: encode(form, "scenarios:remove:2"))
     refute page =~ "NOT expose data"
-    assert {200, _, page} = request(url, cookie, body: encode(form, "scenarios:up:2"))
+    assert {200, _, page} = request(url, body: encode(form, "scenarios:up:2"))
     assert page =~ "NOT expose data"
     File.write!(Path.join(ctx.root, "account.ex"), "changed")
     pin = commit(ctx.root)
-    assert {409, _, page} = request(url, cookie, body: body)
+    assert {409, _, page} = request(url, body: body)
     assert page =~ "repin:" <> pin
-    assert {200, _, page} = request(url, cookie, body: encode(form, "repin:" <> pin))
+    assert {200, _, page} = request(url, body: encode(form, "repin:" <> pin))
     assert page =~ ~s(name="source" value="#{pin}")
     assert page =~ "Patch and tests"
   end
@@ -428,16 +372,16 @@ defmodule AgentTalk.PlanningTest do
 
   test "only a separate owner transfer, registration and CLI activation makes the export previewable",
        ctx do
-    %{auth: auth, form: form, root: root} = ctx
-    {env, url, cookie, _, _} = author(ctx)
+    %{context: context, form: form, root: root} = ctx
+    {env, url} = local_hub(ctx)
     assert %{"plan" => nil} = cli(root, env, ["status"])
     assert {[], []} = Store.snapshot()
-    form = browser_form(url, cookie, form)
-    assert {200, _, page} = request(url, cookie, body: encode(form, "validate"))
+    form = browser_form(url, form)
+    assert {200, _, page} = request(url, body: encode(form, "validate"))
     assert page =~ "Structure valid. Not approved"
-    assert {200, headers, zip} = request(url, cookie, body: encode(form))
+    assert {200, headers, zip} = request(url, body: encode(form))
     assert headers[~c"content-type"] == ~c"application/zip"
-    assert {200, _, ^zip} = request(url, cookie, body: encode(form))
+    assert {200, _, ^zip} = request(url, body: encode(form))
     assert {:ok, files} = :zip.extract(zip, [:memory])
 
     assert [
@@ -455,7 +399,7 @@ defmodule AgentTalk.PlanningTest do
       ~w(build/01af86549eb8-implement-backend.md base/8843e07b0273-ponytail.md)
 
     assert Enum.all?(tasks, &(&1["prompts"] == paths_in_task_order))
-    assert :ok = TaskDefinition.validate_set!(auth.catalog, auth.project.guidance, tasks)
+    assert :ok = TaskDefinition.validate_set!(context.catalog, context.project.guidance, tasks)
     assert git(root, ~w(status --porcelain)) == ""
     assert git(root, ~w(rev-parse HEAD)) == ctx.source
     assert %{"plan" => nil} = cli(root, env, ["status"])
@@ -495,7 +439,7 @@ defmodule AgentTalk.PlanningTest do
       |> put_in(~w(projects p1 profiles planned), profile)
 
     File.write!(ctx.config_file, JSON.encode!(raw))
-    config = Config.load!(auth.catalog, ctx.config_file)
+    config = Config.load!(context.catalog, ctx.config_file)
     env = serve(ctx, config)
 
     assert %{
@@ -510,7 +454,7 @@ defmodule AgentTalk.PlanningTest do
     active = cli(clone, env, ["status"])
 
     assert post(
-             %{auth | project: config.projects["p1"]},
+             %{context | project: config.projects["p1"]},
              %{form | "source" => plan["commit"]},
              "export"
            ).status == 200
@@ -535,7 +479,7 @@ defmodule AgentTalk.PlanningTest do
 
     # Local CLI can preview B without fabricating prerequisite attempts or evidence.
     project = Path.join(ctx.tmp_dir, "project.json")
-    File.write!(project, JSON.encode!(auth.project.guidance))
+    File.write!(project, JSON.encode!(context.project.guidance))
     paths = for id <- ~w(A B), do: Path.join(clone, ".agent-talk/tasks/#{id}.json")
 
     {local, 0} =

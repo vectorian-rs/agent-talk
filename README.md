@@ -2,7 +2,7 @@
 
 Agent Talk turns a software requirement into small tasks for coding agents. Each task gets a fresh session and produces one result someone else can check.
 
-**One person, one laptop.** Agent Talk is designed for 3–10 projects, typically 2–5 active at a time. These are working assumptions, not limits. Your tools already handle authentication. The [target design](docs/design.md#one-operator-one-laptop) adds no Agent Talk login or permission model. The [current hub](docs/hub.md) still uses API and review credentials.
+**One person, one trusted laptop.** Use your existing GitHub CLI and harness sign-ins. Agent Talk has no accounts, roles or project permissions. Keep the [hub](docs/hub.md) on loopback. Anyone who can reach it can inspect retained results and record assessments.
 
 **Plan thoroughly. Build incrementally. Verify independently. Deploy explicitly.**
 
@@ -43,7 +43,7 @@ The **execution plan** is the ordered list of tasks for a specification. The own
 
 ## What works today
 
-[Browse enabled projects locally](docs/hub.md#browse-projects-locally) to see approved specifications, plans and blockers. [Browser planning](docs/implementation/p2-planning-workspace.md) currently works only in tests. Browser execution is [proposed](docs/implementation/05a-dashboard.md#page-map).
+[Browse registered projects](docs/hub.md#browse-projects-locally), inspect plans and blockers, or [draft and export a plan](docs/implementation/p2-planning-workspace.md). Use the CLI to run or cancel work.
 
 1. Write the specification and tasks in Git. [Preview a task locally](WORKFLOW.md#preview-a-task) without running a model.
 2. Use the CLI to activate the plan, inspect the pinned inputs and [submit one approved task](docs/hub.md#run-one-planned-task). Enable [retention](docs/hub.md#retain-private-results) first if you need the result later.

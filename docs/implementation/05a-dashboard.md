@@ -16,14 +16,14 @@ Adapt the OpexOpt workspace style: Source Serif 4 headings, IBM Plex Sans body, 
 |---|---|---|---|
 | 5a | `/` | What is running? What finished and what was verified? | Loopback summary |
 | 5a | `/runs` | Which attempts match a project and execution state? | Loopback summary |
-| 5b | `/review` | Which attempt should I inspect? | Sign-in or private list |
-| 5b | `/review/:id` | What did it produce and what did I verify? | Private review |
-| P1 | `/projects` and `/projects/:id` | What is planned, verified or blocked? | [Local opt-in](../hub.md#browse-projects-locally) |
+| 5b | `/review` | Which attempt should I inspect? | Attempt list |
+| 5b | `/review/:id` | What did it produce and what did I verify? | Result review |
+| P1 | `/projects` and `/projects/:id` | What is planned, verified or blocked? | [Registered projects](../hub.md#browse-projects-locally) |
 | P2 | `/projects/:id/plan` | What behavior and tasks should I propose? | Draft authoring |
 | P3 | `/projects/:id/tasks/:task` | What would run with which permissions? | Preview |
 | P3 | `/projects/:id/attempts/:attempt` | What happened to this attempt? | Attempt read |
 
-5a, 5b and P1 are available. The [local project workflow](../mvp-spec.md#local-project-workflow) supersedes the earlier sign-in design. Submission and cancellation each require an explicit POST, never a link. Comparisons are deferred.
+5a, 5b, P1 and P2 are available. The [local project workflow](../mvp-spec.md#local-project-workflow) supersedes the earlier sign-in design. Submission and cancellation each require an explicit POST, never a link. Comparisons are deferred.
 
 ## Change and verify
 

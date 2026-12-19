@@ -1,7 +1,7 @@
 defmodule AgentTalk.Projects do
   @moduledoc "Read-only projection of registered projects and their active plans."
   import Plug.Conn
-  alias AgentTalk.{Browser, Checkout, Prompts, Store, View}
+  alias AgentTalk.{Checkout, Prompts, Store, View}
 
   def call(%{method: "GET", query_string: "", remote_ip: {127, 0, 0, 1}} = conn, config) do
     conn = put_resp_header(conn, "referrer-policy", "no-referrer")
@@ -11,28 +11,24 @@ defmodule AgentTalk.Projects do
   def call(conn, _), do: send_resp(conn, 403, "Forbidden")
 
   defp page(conn, "/projects", config) do
-    ids =
-      for id <- Map.keys(config.projects),
-          match?({:ok, _}, Browser.authorized_project(config, :project_read, id)),
-          do: id
+    ids = Map.keys(config.projects)
 
     render(conn, View.projects(Store.project_list(Enum.sort(ids))))
   end
 
   defp page(conn, "/projects/" <> id, config) do
-    case Browser.authorized_project(config, :project_read, id) do
-      {:ok, project} ->
+    case config.projects[id] do
+      nil ->
+        render(conn, View.project_error(), 404)
+
+      project ->
         overview = overview(config, id, project)
-        author = AgentTalk.Planning.Browser.session(conn, config, id) != nil
 
         render(
           conn,
-          View.project(id, overview, author),
+          View.project(id, overview),
           if(overview == :stale, do: 409, else: 200)
         )
-
-      :not_found ->
-        render(conn, View.project_error(), 404)
     end
   end
 

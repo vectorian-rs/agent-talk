@@ -1,6 +1,6 @@
 # P2. Draft a specification and a detailed execution plan
 
-**Browser route integrated; currently test-only.** Turn a request into an editable specification and ordered tasks ready for owner review in Git, even without an active plan.
+**Local browser workflow.** Turn a request into an editable specification and ordered tasks ready for owner review in Git, even without an active plan.
 
 ## Prepare a draft
 
@@ -20,7 +20,7 @@ Own the planning handler, its EEx templates and planning tests. Use bounded form
 
 ## Using the draft editor
 
-In the current test fixture, select **Projects → project → Create specification and plan** or open `/projects/:id/plan` directly. The [handler](../../lib/agent_talk/planning.ex) renders a form, not a saved draft. Start with a feature request, then add scenarios and tasks as needed. Use **MUST NOT** for refusals (start the MUST field with NOT). Give each scenario a stable ID. Reference those IDs in each task. Choose an activity from the prompt field suggestions or copy its exact [catalog path](../tasks.md#read-a-task-file) from the expandable list. Append optional paths separated by spaces. The activity comes first even if preview renders the base first. Move a task up to change its position; dependencies must refer to earlier tasks. **Check draft** shows coverage and ordered IDs. Resolve open questions before export. Nothing is generated or run.
+Select **Projects → project → Create specification and plan** or open `/projects/:id/plan` directly. The [handler](../../lib/agent_talk/planning.ex) renders a form, not a saved draft. Start with a feature request, then add scenarios and tasks as needed. Use **MUST NOT** for refusals (start the MUST field with NOT). Give each scenario a stable ID. Reference those IDs in each task. Choose an activity from the prompt field suggestions or copy its exact [catalog path](../tasks.md#read-a-task-file) from the expandable list. Append optional paths separated by spaces. The activity comes first even if preview renders the base first. Move a task up to change its position; dependencies must refer to earlier tasks. **Check draft** shows coverage and ordered IDs. Resolve open questions before export. Nothing is generated or run.
 
 For each dependency, identify the expected references in **Required inputs and formats**. A verified result transfers references, not source edits. If B needs code from A, record the gap in open questions. Integrate reviewed changes in Git first. Plan remaining work at the new commit and check paths, dependencies and inputs again. Progress does not transfer.
 
@@ -33,18 +33,16 @@ The form accepts up to 24 scenarios and 24 tasks, 4096 bytes per field and 128 K
 - `.agent-talk/specs/<spec>.md` — request, project, source pin, findings, decisions, behavior, checks and scenario coverage.
 - `.agent-talk/tasks/<id>.json` — one [v1 definition](../tasks.md#read-a-task-file) per task. Covered scenarios become acceptance entries. Inputs, output, decisions, simplification and retesting use constraints. Context holds paths; check holds independent domain criteria.
 
-Each file must fit in 64 KiB. Inspect the files separately before copying them into a clean review checkout. Review the diff, order and requested capabilities. The owner selects the **new reviewed commit**, specification ID and ordered task IDs in [private configuration](../hub.md#activate-a-reviewed-plan). The source pin in the specification describes the starting point. Export does not grant registration or execution authority.
+Each file must fit in 64 KiB. Inspect the files separately before copying them into a clean review checkout. Review the diff, order and requested capabilities. Select the **new reviewed commit**, specification ID and ordered task IDs in [private configuration](../hub.md#activate-a-reviewed-plan). The source pin in the specification describes the starting point. Export does not grant registration or execution authority.
 
 ## Local integration
 
 The [operator](../design.md#one-operator-one-laptop) should be able to open planning directly from a registered project. No separate permission to draft or export is needed. The server resolves the project and checks the source revision.
 
-**Current gap:** The [draft boundary](../../lib/agent_talk/planning/browser.ex) still requires a grant supplied only by tests. Remove that requirement rather than building a grant issuer. The normal hub cannot yet open the editor.
-
-GET requires no Origin. POST requires the exact loopback origin, URL-encoded body (512 KiB maximum), unique canonical fields and a session- and path-bound CSRF token. No query parameters. The page uses same-origin referrers so native form POSTs send the origin. Review retains its three-field decoder. Only HTML goes through the shared project layout.
+GET requires no Origin. POST requires the exact loopback origin, URL-encoded body (512 KiB maximum), unique canonical fields and a path-bound CSRF token. No query parameters. The page uses same-origin referrers so native form POSTs send the origin. Review retains its three-field decoder. Only HTML goes through the shared project layout.
 
 ## Verification boundary
 
-[Planning tests](../../test/planning_test.exs) exercise the loopback route, including grant removal between requests, stale commits and deterministic ZIP download. A separate owner fixture transfers the export to a disposable clone, commits it and registers the reviewed revision. CLI activation and preview check the first task. Local preview checks the dependent task; hub preview refuses it without verified prerequisite evidence. No tasks run.
+[Planning tests](../../test/planning_test.exs) exercise the loopback route, including unknown projects and forged forms, stale commits and deterministic ZIP download. A separate owner fixture transfers the export to a disposable clone, commits it and registers the reviewed revision. CLI activation and preview check the first task. Local preview checks the dependent task; hub preview refuses it without verified prerequisite evidence. No tasks run.
 
-See [PR #55](https://github.com/vectorian-rs/agent-talk/pull/55) for browser evidence. The remaining step is to verify the workflow on the normal local hub without test grants.
+Repeat the [browser checks](https://github.com/vectorian-rs/agent-talk/pull/55) on the normal local hub before release.
