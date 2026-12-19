@@ -6,7 +6,7 @@
   "harness": "pi",
   "model": "coding",
   "tools": ["read", "edit", "write", "bash"],
-  "prompts": ["build/implement", "tooling/git"],
+  "prompts": ["build/8c453864eec2-implement.md", "tooling/a218975d0621-git.md"],
   "task_description": {
     "objective": "Derive the project ID and checkout digest for a planned CLI request without asking for a project argument.",
     "context": ["docs/mvp-spec.md", "lib/agent_talk/cli.ex", "test/cli_test.exs"],
