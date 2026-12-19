@@ -191,6 +191,21 @@ These are requirements for [P1–P3](implementation-plan.md#parallel-development
 
 Require explicit, short-lived, revocable access. Check the project and action on every request. Deny by default. Never expose secrets, private prompts, raw stdin or retained task bodies. Draft export covers only the operator’s proposed definitions. GET never mutates state. Protect every change with the same origin and form checks as private review. No browser scope can approve, deploy or grant general API access.
 
+#### Project grants for owner review
+
+Bind a project session to explicit (registered project, action) pairs on the server. Never combine a list of projects with a list of actions: a user who can draft for A and read B must not be able to draft for B. Recheck expiry, revocation and registration on each request. A route ID selects a resource; it does not grant access. Reject an unknown or unauthorized project without revealing which it is.
+
+| Action | Permitted operation only |
+|---|---|
+| Project read | List only readable registrations and show their approved details. |
+| Draft authoring | Refine, validate and explicitly export the operator's draft for that project. |
+| Task preview | Show a safe summary of one activated task. Do not return the CLI preview payload. |
+| Attempt read | Show state, exit and independent decision for a matching planned attempt. |
+| Submit | Request one approved task with both reviewed pins and a request ID. |
+| Cancel | Request cancellation of one matching active planned attempt. |
+
+No row implies another. Require preview and submit for the run form, and attempt read and cancel for the cancellation form. Recheck on POST even if the form was valid when rendered. After submission, show a receipt without attempt details unless attempt read is also granted. Test revocation between rendering and submission, and different grants on two projects in the same session. A review cookie alone must fail every row.
+
 ## Acceptance scenarios
 
 | ID | Exercise | Required result |
