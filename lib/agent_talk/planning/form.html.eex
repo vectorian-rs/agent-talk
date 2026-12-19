@@ -20,7 +20,7 @@
   <%= for {group, title} <- [scenarios: "Acceptance scenario", tasks: "Task"] do %>
     <h2><%= title %>s</h2>
     <%= if group == :tasks do %>
-      <p>Use one line per field except context. Separate IDs, tools and prompt names with spaces. Dependencies pass references, not edits. Use only earlier task IDs.</p>
+      <p>Use one line per field except context. Separate IDs, tools and prompt paths with spaces. Use the full catalog filenames, not short names. Dependencies pass references, not edits. Use only earlier task IDs.</p>
     <% else %><p>Add success and refusal cases. Use one line per field.</p><% end %>
     <%= for {row, i} <- Enum.with_index(Map.fetch!(draft, group), 1) do %>
       <fieldset><legend><%= title %> <%= i %></legend>

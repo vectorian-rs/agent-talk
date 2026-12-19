@@ -24,7 +24,7 @@ R2. Confirmation MUST sign the user in only once.
 
 ## Execution plan and tasks
 
-Review the [ordered task list](../WORKFLOW.md#2-split-the-work-into-tasks). Check unique IDs and earlier dependencies with [preview](tasks.md#preview-one-task-now). Check by hand that every scenario has a task and that each required input exists in the expected format. A dependency passes references, **not code**. If source is missing, integrate the reviewed changes and plan against the new commit.
+Review the [ordered task list](../WORKFLOW.md#2-split-the-work-into-tasks). Each task prompt must match an exact Markdown path in the pinned catalog. Never substitute by short name. Check unique IDs and earlier dependencies with [preview](tasks.md#preview-one-task-now). Check by hand that every scenario has a task and that each required input exists in the expected format. A dependency passes references, **not code**. If source is missing, integrate the reviewed changes and plan against the new commit.
 
 ### Decisions made during planning
 

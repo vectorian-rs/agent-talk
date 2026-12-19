@@ -52,7 +52,7 @@ Give the [review prompt](../prompts/verification/4a4496fa8315-design-review.md) 
 | Main `2ee5d99` | 7 | 6 | 6 | 8 | 8 | **7.0** |
 | PR #52 `5b447ce` | 8 | 9 | 7 | 7 | 9 | **8.0** |
 
-These are judgments before simplification, not measurements. The hierarchy and two review scopes clarified ownership and acceptance. A parallel task schema and two sign-in plans added work without helping users. Keep one task format, one example and [four contracts](contracts.md). Showing the plan and integrating reviewed changes remain [product gaps](implementation-plan.md#proposed-path-to-a-usable-mvp).
+These are judgments before simplification, not measurements. The hierarchy and two review scopes clarified ownership and acceptance. A parallel task schema and two sign-in plans added work without helping users. Keep one task format, one example and [four contracts](contracts.md). Drafting plans in the browser and integrating reviewed changes remain [product gaps](implementation-plan.md#product-roadmap).
 
 ## Where the design comes from
 

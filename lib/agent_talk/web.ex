@@ -28,6 +28,9 @@ defmodule AgentTalk.Web do
       not allowed_origin?(conn) ->
         send_resp(conn, 403, "Forbidden")
 
+      conn.request_path == "/projects" or String.starts_with?(conn.request_path, "/projects/") ->
+        AgentTalk.Projects.call(conn, config)
+
       conn.method == "GET" and conn.request_path in ["/assets/dashboard.css" | @fonts] ->
         "/assets/" <> file = conn.request_path
         type = if conn.request_path in @fonts, do: "font/woff2", else: "text/css"

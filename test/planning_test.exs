@@ -63,7 +63,7 @@ defmodule AgentTalk.PlanningTest do
       "retest" => "Run focused tests; expect 200",
       "check" => "Verify only own data",
       "target" => "api",
-      "prompts" => "build/implement-backend",
+      "prompts" => "build/01af86549eb8-implement-backend.md base/8843e07b0273-ponytail.md",
       "model" => "local",
       "harness" => "test",
       "tools" => "",
@@ -191,7 +191,8 @@ defmodule AgentTalk.PlanningTest do
           {~w(tasks 1 context), "../outside", "invalid task"},
           {~w(tasks 2 inputs), "", "Required inputs"},
           {~w(tasks 2 check), "", "Independent domain check"},
-          {~w(tasks 1 prompts), "build/unknown", "prompts"},
+          {~w(tasks 1 prompts), "build/implement-backend", "prompts"},
+          {~w(tasks 1 prompts), "build/000000000000-unknown.md", "pinned catalog"},
           {~w(tasks 2 covers), "R1", "Assign scenario R2"},
           {~w(tasks 2 covers), "R2 R3", "existing scenario"},
           {~w(spec questions), "Which input?", "Resolve open questions"},
@@ -274,6 +275,11 @@ defmodule AgentTalk.PlanningTest do
     assert md =~ "R2: MUST NOT expose data WHEN signed out THEN refuse access"
     assert md =~ "Tasks: B"
     tasks = Enum.map([a, b], &JSON.decode!/1)
+
+    paths_in_task_order =
+      ~w(build/01af86549eb8-implement-backend.md base/8843e07b0273-ponytail.md)
+
+    assert Enum.all?(tasks, &(&1["prompts"] == paths_in_task_order))
     assert :ok = TaskDefinition.validate_set!(auth.catalog, auth.project.guidance, tasks)
     assert git(root, ~w(status --porcelain)) == ""
     assert git(root, ~w(rev-parse HEAD)) == ctx.source
@@ -359,7 +365,10 @@ defmodule AgentTalk.PlanningTest do
         env: [{"MIX_ENV", "test"}]
       )
 
-    assert %{"depends_on" => ["A"], "input" => input} = JSON.decode!(local)
+    assert %{"depends_on" => ["A"], "input" => input, "components" => components} =
+             JSON.decode!(local)
+
+    assert components == Enum.reverse(paths_in_task_order)
     assert input =~ "Verify no data on refusal"
     assert input =~ "R2: MUST NOT expose data"
 

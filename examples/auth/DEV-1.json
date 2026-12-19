@@ -6,7 +6,7 @@
   "harness": "pi",
   "model": "review",
   "tools": ["read"],
-  "prompts": ["deploy/review-release-changes"],
+  "prompts": ["deploy/6ba42b356716-review-release-changes.md"],
   "task_description": {
     "objective": "Report whether the verified app is ready for dev.",
     "acceptance": [

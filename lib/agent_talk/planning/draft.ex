@@ -34,7 +34,7 @@ defmodule AgentTalk.Planning.Draft do
     {"harness", "Harness"},
     {"model", "Model"},
     {"tools", "Requested tools (optional)"},
-    {"prompts", "Prompt names, activity first"}
+    {"prompts", "Exact catalog paths relative to prompts/, activity first"}
   ]
 
   def fields(:spec), do: @spec_fields

@@ -76,7 +76,15 @@ defmodule AgentTalk.Prompts do
     digest = hash(bytes)
     %{"files" => pins, "profiles" => profiles} = decode_config!(bytes)
     files = Enum.reduce(pins, %{}, fn {path, digest}, acc -> add(root, path, digest, acc) end)
-    %{files: files, profiles: profiles, config: config_name(digest), config_digest: digest}
+    by_path = Map.new(files, fn {key, file} -> {file.path, key} end)
+
+    %{
+      files: files,
+      by_path: by_path,
+      profiles: profiles,
+      config: config_name(digest),
+      config_digest: digest
+    }
   end
 
   def validate!(root, bytes) do
@@ -150,8 +158,7 @@ defmodule AgentTalk.Prompts do
       do: raise(ArgumentError, "unknown composition identity")
 
     catalog = catalog!(root, config_bytes!(root, digest))
-    by_path = Map.new(catalog.files, fn {key, file} -> {file.path, key} end)
-    keys = Enum.map(paths, &by_path[&1])
+    keys = Enum.map(paths, &catalog.by_path[&1])
 
     with true <- Enum.all?(keys, &is_binary/1),
          {base, [activity | extras]} <- Enum.split_while(keys, &base?/1),

@@ -53,7 +53,11 @@ defmodule AgentTalk.Checkout do
     _ -> :error
   end
 
-  def review(id, %{directory: dir, plan: plan} = project, catalog) do
+  def review(id, project, catalog) do
+    with {:ok, definition, _, _} <- approved(id, project, catalog), do: {:ok, definition}
+  end
+
+  def approved(id, %{directory: dir, plan: plan} = project, catalog) do
     paths = [
       "agent-talk.toml",
       ".agent-talk/specs/#{plan["spec"]}.md"
@@ -61,13 +65,19 @@ defmodule AgentTalk.Checkout do
     ]
 
     tree = tree!(dir, plan["commit"], paths)
-    {review, tasks, _spec} = plan!(id, project, catalog, tree)
+    {review, tasks, spec} = plan!(id, project, catalog, tree)
     TaskDefinition.validate_set!(catalog, project.guidance, tasks)
     context = context(tasks)
     if context != [], do: check_context!(context, tree!(dir, plan["commit"], context))
-    {:ok, review}
+    targets = Map.new(tasks, &{&1["id"], &1["target"]})
+    {:ok, review, spec, targets}
   rescue
     _ -> :error
+  end
+
+  def matches?(definition, status) do
+    Map.take(status, ~w(commit settings spec)) == Map.take(definition, ~w(commit settings spec)) and
+      definition["tasks"] == Enum.map(status["tasks"], &Map.delete(&1, "attempts"))
   end
 
   def resolve!(id, project, catalog, task_id) do

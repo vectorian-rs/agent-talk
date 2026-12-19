@@ -59,16 +59,22 @@ defmodule AgentTalk.TaskDefinition do
   defp compose!(catalog, project, task, index) do
     stacks = project["targets"][task["target"]]
 
+    keys =
+      for path <- task["prompts"] do
+        catalog.by_path[path] ||
+          raise ArgumentError, "prompt not in pinned catalog at task #{index}"
+      end
+
     allowed = fn
       "stacks/" <> name -> name in stacks
       "tooling/" <> name -> name in project["tools"]
       _ -> true
     end
 
-    unless is_list(stacks) and Enum.all?(task["prompts"], allowed),
+    unless is_list(stacks) and Enum.all?(keys, allowed),
       do: raise(ArgumentError, "invalid target or guidance at task #{index}")
 
-    case Prompts.compose(catalog, task["prompts"]) do
+    case Prompts.compose(catalog, keys) do
       {:ok, pack} -> pack
       :error -> raise ArgumentError, "unknown or incompatible prompts at task #{index}"
     end

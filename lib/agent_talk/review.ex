@@ -5,34 +5,9 @@ defmodule AgentTalk.Review do
 
   @cookie "agent_talk_review"
   @options [path: "/review", http_only: true, same_site: "Strict"]
-  @limit 200_000
+  import AgentTalk.Browser, only: [csrf: 2, redirect: 2]
 
-  def call(conn) do
-    conn = conn |> put_resp_header("referrer-policy", "same-origin") |> fetch_cookies()
-    session = Map.get(conn.req_cookies, @cookie, "")
-    origin = get_req_header(conn, "origin")
-    path = conn.request_path
-
-    cond do
-      conn.method == "GET" and origin == [] ->
-        page(conn, session, path)
-
-      conn.method == "POST" and origin == ["http://127.0.0.1:#{get_sock_data(conn).port}"] and
-        conn.query_string == "" and
-          get_req_header(conn, "content-type") == ["application/x-www-form-urlencoded"] ->
-        with {:ok, body, conn} when byte_size(body) <= @limit <- read_body(conn, length: @limit),
-             fields = Enum.take(URI.query_decoder(body), 4),
-             form = Map.new(fields),
-             true <- length(fields) == map_size(form) and map_size(form) <= 3 do
-          submit(conn, path, session, form)
-        else
-          _ -> send_resp(conn, 400, "Invalid form")
-        end
-
-      true ->
-        send_resp(conn, 403, "Forbidden")
-    end
-  end
+  def call(conn), do: AgentTalk.Browser.call(conn, @cookie, &page/3, &submit/4)
 
   defp page(conn, session, "/review") do
     case View.filters(conn.query_string) do
@@ -117,10 +92,6 @@ defmodule AgentTalk.Review do
 
   defp action(_, _), do: :invalid
 
-  defp csrf(key, path),
-    do: :crypto.mac(:hmac, :sha256, key, path) |> Base.url_encode64(padding: false)
-
-  defp redirect(conn, path), do: conn |> put_resp_header("location", path) |> send_resp(303, "")
   defp error(conn, status, message), do: html(conn, View.review_error(message), status)
 
   defp signed_out(conn),
