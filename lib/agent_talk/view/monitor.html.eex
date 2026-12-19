@@ -1,0 +1,35 @@
+<div class="heading">
+  <h1>Task <%= h(a.task) %></h1>
+  <a href="/projects/<%= h(a.project) %>">Back to <%= h(a.project) %></a>
+</div>
+<p>Attempt <code><%= h(a.id) %></code><br>Plan revision <code><%= h(a.revision) %></code></p>
+<section>
+  <div class="heading">
+    <h2>Execution: <%= h(a.state) %></h2>
+    <a href="/projects/<%= h(a.project) %>/attempts/<%= h(a.id) %>">Refresh status</a>
+  </div>
+  <p>Started: <%= time(a.started_ms) %></p>
+  <%= if a.elapsed_ms do %>
+    <p>Ended: <%= time(a.started_ms + a.elapsed_ms) %> · <%= h(a.elapsed_ms) %> ms</p>
+  <% end %>
+  <p>Exit: <%= h(a.exit) %></p>
+  <%= if a.state == "finished" do %>
+    <p>Execution completed. <%= if a.exit == 0, do: "Execution succeeded.", else: "Execution did not succeed." %></p>
+  <% end %>
+  <%= for hint <- a.hints do %><p>Diagnostic hint: <%= h(hint) %></p><% end %>
+  <%= if csrf && a.state in ["accepted", "running"] do %>
+    <p>Cancellation requests a stop, not confirmation of cleanup. Refresh to see the result.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="<%= h(csrf) %>">
+      <button name="cancel" value="1" type="submit">Request cancellation</button>
+    </form>
+  <% end %>
+</section>
+<section>
+  <h2>Independent assessment</h2>
+  <p><%= case a.outcome do %>
+    <% "verified" -> %>Independently verified
+    <% "failed" -> %>Failed independent assessment
+    <% _ -> %>Unassessed. Exit 0 alone is not verification.
+  <% end %></p>
+</section>

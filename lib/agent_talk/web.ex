@@ -158,9 +158,7 @@ defmodule AgentTalk.Web do
        )
        when map_size(req) == 3 do
     with {:ok, project} <- Checkout.registered(config, id, root),
-         {:ok, job} <- Execution.resolve(config, id, project, Store.plan(id), task),
-         true <- Store.available?(job.execution.bindings),
-         do: {:ok, job.preview}
+         do: Execution.preview(config, id, project, Store.plan(id), task)
   end
 
   defp dispatch(
@@ -168,24 +166,16 @@ defmodule AgentTalk.Web do
          %{
            "project_id" => id,
            "root_digest" => root,
-           "task_id" => task,
+           "task_id" => _,
            "request_id" => key,
-           "prompt_pin" => prompt,
-           "task_pin" => pin
+           "prompt_pin" => _,
+           "task_pin" => _
          } = req,
          config
        )
        when map_size(req) == 6 do
     with true <- Plan.label?(key), {:ok, project} <- Checkout.registered(config, id, root) do
-      Store.submit(key, Config.pin(config, id, {:task, req}), fn status ->
-        with {:ok, %{preview: %{task_pin: ^pin, prompt_pin: ^prompt}} = job} <-
-               Execution.resolve(config, id, project, status.(id), task),
-             %{"pin" => ^pin, "id" => approval} <- project.approvals[task] do
-          {:ok, put_in(job, [:execution, :approval], approval)}
-        else
-          _ -> :error
-        end
-      end)
+      Execution.submit(config, project, req)
     end
   end
 

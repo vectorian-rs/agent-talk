@@ -12,6 +12,11 @@ defmodule AgentTalk.Store do
   def activate(project, review), do: GenServer.call(__MODULE__, {:activate, project, review})
   def cancel(id), do: GenServer.call(__MODULE__, {:cancel, id})
   def running(id), do: GenServer.cast(__MODULE__, {:running, id})
+
+  def planned_attempt(project, id),
+    do: GenServer.call(__MODULE__, {:planned_attempt, project, id})
+
+  def idle?, do: GenServer.call(__MODULE__, :idle)
   def details(id), do: GenServer.call(__MODULE__, {:details, id})
 
   def assess(id, outcome, refs \\ nil),
@@ -175,6 +180,40 @@ defmodule AgentTalk.Store do
     else
       _ -> {:reply, :unauthorized, s}
     end
+  end
+
+  def handle_call(:idle, _, s),
+    do: {:reply, is_nil(s.active) and AgentTalk.Runner.Group.available?(), s}
+
+  # Only immutable planned identities qualify. Never load retained artifacts for controls.
+  def handle_call({:planned_attempt, project, id}, _, s) do
+    sql = """
+    SELECT task,revision,state,started_ms,elapsed_ms,exit_code,outcome,summary
+    FROM history JOIN planned USING(id) LEFT JOIN diagnostics USING(id)
+    WHERE project=? AND id=?
+    """
+
+    attempt =
+      case query(s.db, sql, [project, id]) do
+        [[task, revision, state, start, elapsed, code, outcome, summary]] ->
+          %{
+            id: id,
+            project: project,
+            task: task,
+            revision: revision,
+            state: state,
+            started_ms: start,
+            elapsed_ms: elapsed,
+            exit: code,
+            outcome: outcome,
+            hints: if(summary, do: JSON.decode!(summary)["categories"] || [], else: [])
+          }
+
+        [] ->
+          nil
+      end
+
+    {:reply, attempt, s}
   end
 
   def handle_call({:details, id}, _from, %{db: db} = s) do
