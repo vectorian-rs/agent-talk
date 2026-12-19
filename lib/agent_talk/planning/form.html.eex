@@ -1,0 +1,44 @@
+<h1>Plan for <%= h(id) %></h1>
+<p>Source: <code><%= h(draft.source) %></code>. No draft is saved. Keep secrets and private prompts out of this form.</p>
+<%= if errors != [] do %>
+  <section role="alert"><h2>Resolve before export</h2>
+    <ul><%= for error <- errors do %><li><%= h(error) %></li><% end %></ul>
+  </section>
+<% end %>
+<%= if result == :valid do %><p role="status">Structure valid. Not approved. Review the coverage, input availability and independent checks by hand.</p><% end %>
+<form method="post" action="/projects/<%= h(id) %>/plan" autocomplete="off">
+  <input type="hidden" name="csrf" value="<%= h(csrf) %>">
+  <input type="hidden" name="source" value="<%= h(draft.source) %>">
+  <button name="action" value="validate">Check draft</button>
+  <%= if is_binary(result) do %><button name="action" value="repin:<%= h(result) %>">Update pin to current HEAD after review</button><% end %>
+  <p>IDs: 1–40 letters (ASCII), digits, underscores or hyphens. Up to 24 scenarios and 24 tasks. Limit each field to 4096 bytes and the draft to 128 KiB. Forms over the draft or row limit are refused without redisplay.</p>
+  <fieldset><legend>Specification</legend>
+    <%= for {key, label} <- Draft.fields(:spec) do %>
+      <label><%= h(label) %><textarea name="spec[<%= key %>]" maxlength="4096"><%= h(draft.spec[key]) %></textarea></label>
+    <% end %>
+  </fieldset>
+  <%= for {group, title} <- [scenarios: "Acceptance scenario", tasks: "Task"] do %>
+    <h2><%= title %>s</h2>
+    <%= if group == :tasks do %>
+      <p>Use one line per field except context. Separate IDs, tools and prompt names with spaces. Dependencies pass references, not edits. Use only earlier task IDs.</p>
+    <% else %><p>Add success and refusal cases. Use one line per field.</p><% end %>
+    <%= for {row, i} <- Enum.with_index(Map.fetch!(draft, group), 1) do %>
+      <fieldset><legend><%= title %> <%= i %></legend>
+        <%= for {key, label} <- Draft.fields(group) do %>
+          <label><%= h(label) %><textarea name="<%= group %>[<%= i %>][<%= key %>]" maxlength="4096" rows="2"><%= h(row[key]) %></textarea></label>
+        <% end %>
+        <%= if i > 1 do %><button name="action" value="<%= group %>:up:<%= i %>">Move up</button><% end %>
+        <button name="action" value="<%= group %>:remove:<%= i %>">Remove <%= title %> <%= i %></button>
+      </fieldset>
+    <% end %>
+    <button name="action" value="<%= group %>:add">Add <%= title %></button>
+  <% end %>
+  <h2>Coverage for human review</h2>
+  <ul><%= for {scenario, tasks} <- Draft.coverage(draft.scenarios, draft.tasks) do %>
+    <li><%= h(scenario) %>: <%= if tasks == [], do: "Missing coverage", else: h(Enum.join(tasks, ", ")) %></li>
+  <% end %></ul>
+  <p>Ordered task IDs for owner registration: <code><%= h(JSON.encode!(Enum.map(draft.tasks, & &1["id"]))) %></code></p>
+  <button name="action" value="validate">Check draft</button>
+  <button name="action" value="export">Validate and download Markdown and task JSON (ZIP)</button>
+  <p>Inspect in a separate checkout before Git review. Export does not register, activate, approve or run tasks.</p>
+</form>

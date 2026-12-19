@@ -1,0 +1,211 @@
+defmodule AgentTalk.Planning do
+  @moduledoc "Stateless planning handler. The server must authorize the project and verify POST origin and CSRF first."
+  import Plug.Conn
+  require EEx
+  alias AgentTalk.Checkout
+  alias AgentTalk.Planning.Draft
+
+  @limit 24
+
+  def call(
+        %{path_info: ["projects", id, "plan"]} = conn,
+        %{access: :draft_author, project_id: id, project: project, catalog: _, csrf: token} = auth
+      )
+      when is_binary(token) and token != "" do
+    conn = put_resp_header(conn, "cache-control", "private, no-store")
+
+    case Checkout.planning_source(id, project) do
+      {:ok, source} -> handle(conn, auth, source)
+      :error -> send_resp(conn, 409, "Cannot verify the registered project at HEAD.")
+    end
+  end
+
+  def call(conn, _), do: send_resp(conn, 403, "Draft authoring access required.")
+
+  defp handle(%{method: "GET"} = conn, auth, source) do
+    render(conn, auth, %{source: source, spec: %{}, scenarios: [], tasks: []}, [], 200)
+  end
+
+  defp handle(%{method: "POST", body_params: params} = conn, auth, source) do
+    with %{"source" => pin, "action" => action, "spec" => spec}
+         when is_binary(pin) and is_binary(action) and byte_size(action) <= 80 <- params,
+         true <- Regex.match?(~r/\A[a-f0-9]{40}(?:[a-f0-9]{24})?\z/, pin),
+         true <- Map.keys(params) -- ~w(source action csrf spec tasks scenarios) == [],
+         :ok <- check_row(spec, :spec),
+         {:ok, tasks} <- rows(params["tasks"] || %{}, :tasks),
+         {:ok, scenarios} <- rows(params["scenarios"] || %{}, :scenarios) do
+      draft = %{source: pin, spec: spec, tasks: tasks, scenarios: scenarios}
+
+      cond do
+        byte_size(JSON.encode!(draft)) > 131_072 ->
+          send_resp(conn, 413, "Reduce draft to 128 KiB.")
+
+        oversized?([spec | tasks ++ scenarios]) ->
+          render(conn, auth, draft, ["Reduce each field to 4096 bytes."], 413)
+
+        action == "repin:" <> source ->
+          render(conn, auth, %{draft | source: source}, [], 200)
+
+        source != pin ->
+          render(
+            conn,
+            auth,
+            draft,
+            ["Stale source revision. Review changes at #{source} before updating the pin."],
+            409,
+            source
+          )
+
+        action in ~w(validate export) ->
+          validate(conn, auth, draft, action)
+
+        true ->
+          edit(conn, auth, draft, action)
+      end
+    else
+      :large ->
+        send_resp(
+          conn,
+          413,
+          "Use at most #{@limit} rows per section."
+        )
+
+      _ ->
+        send_resp(conn, 400, "Malformed planning form.")
+    end
+  end
+
+  defp handle(conn, _, _), do: send_resp(conn, 405, "Use GET or POST.")
+
+  defp rows(map, group) when is_map(map) and map_size(map) <= @limit do
+    rows = for i <- 1..map_size(map)//1, do: map[to_string(i)]
+
+    case Enum.find(Enum.map(rows, &check_row(&1, group)), &(&1 != :ok)) do
+      nil -> {:ok, rows}
+      error -> error
+    end
+  end
+
+  defp rows(map, _) when is_map(map), do: :large
+  defp rows(_, _), do: :invalid
+
+  defp check_row(row, group) when is_map(row) do
+    values = Map.values(row)
+    keys = Enum.map(Draft.fields(group), &elem(&1, 0))
+
+    cond do
+      Map.keys(row) -- keys != [] -> :invalid
+      not Enum.all?(values, &is_binary/1) -> :invalid
+      Enum.all?(values, &(String.valid?(&1) and not String.contains?(&1, <<0>>))) -> :ok
+      true -> :invalid
+    end
+  end
+
+  defp check_row(_, _), do: :invalid
+
+  defp oversized?(rows) do
+    Enum.any?(rows, fn row -> Enum.any?(row, fn {_, value} -> byte_size(value) > 4096 end) end)
+  end
+
+  defp edit(conn, auth, draft, action) do
+    with [name, op | index] <- String.split(action, ":"),
+         true <- name in ~w(scenarios tasks),
+         group = String.to_existing_atom(name),
+         rows = Map.fetch!(draft, group),
+         {:ok, changed} <- change(rows, op, index) do
+      render(conn, auth, Map.put(draft, group, changed), [], 200)
+    else
+      :full -> render(conn, auth, draft, ["Use at most #{@limit} rows per section."], 422)
+      _ -> send_resp(conn, 400, "Unknown planning action.")
+    end
+  end
+
+  defp change(rows, "add", []) when length(rows) < @limit, do: {:ok, rows ++ [%{}]}
+  defp change(_, "add", []), do: :full
+
+  defp change(rows, op, [id]) when byte_size(id) <= 2 do
+    case Integer.parse(id) do
+      {i, ""} when i > 0 and i <= length(rows) and op == "remove" ->
+        {:ok, List.delete_at(rows, i - 1)}
+
+      {i, ""} when i > 1 and i <= length(rows) and op == "up" ->
+        {row, rest} = List.pop_at(rows, i - 1)
+        {:ok, List.insert_at(rest, i - 2, row)}
+
+      _ ->
+        :error
+    end
+  end
+
+  defp change(_, _, _), do: :error
+
+  defp validate(conn, auth, draft, action) do
+    clean = fn row, group ->
+      Map.new(Draft.fields(group), fn {key, _} ->
+        {key, Map.get(row, key, "") |> String.replace("\r\n", "\n") |> String.trim()}
+      end)
+    end
+
+    normalized = %{
+      draft
+      | spec: clean.(draft.spec, :spec),
+        tasks: Enum.map(draft.tasks, &clean.(&1, :tasks)),
+        scenarios: Enum.map(draft.scenarios, &clean.(&1, :scenarios))
+    }
+
+    case Draft.validate(normalized, auth) do
+      {:error, errors} ->
+        render(conn, auth, draft, errors, 422)
+
+      {:ok, files} when action == "export" ->
+        if Checkout.planning_source(auth.project_id, auth.project) == {:ok, draft.source} do
+          download(conn, files)
+        else
+          render(conn, auth, draft, ["Source changed during export. Check the draft again."], 409)
+        end
+
+      {:ok, _} ->
+        render(conn, auth, normalized, [], 200, :valid)
+    end
+  end
+
+  defp download(conn, files) do
+    entries =
+      for {path, data} <- files do
+        info = %File.Stat{
+          type: :regular,
+          size: byte_size(data),
+          mode: 0o100644,
+          uid: 0,
+          gid: 0,
+          atime: :undefined,
+          ctime: :undefined,
+          mtime: {{2000, 1, 1}, {0, 0, 0}}
+        }
+
+        {String.to_charlist(path), data, File.Stat.to_record(info)}
+      end
+
+    {:ok, {_, bytes}} = :zip.create(~c"proposal.zip", entries, [:memory])
+
+    conn
+    |> put_resp_content_type("application/zip", nil)
+    |> put_resp_header("content-disposition", "attachment; filename=proposal.zip")
+    |> send_resp(200, bytes)
+  end
+
+  defp render(conn, auth, draft, errors, status, result \\ nil) do
+    body = form(auth.project_id, auth.csrf, draft, errors, result)
+    conn |> put_resp_content_type("text/html") |> send_resp(status, body)
+  end
+
+  defp h(value), do: Plug.HTML.html_escape(to_string(value))
+
+  EEx.function_from_file(
+    :defp,
+    :form,
+    Path.join(__DIR__, "planning/form.html.eex"),
+    [:id, :csrf, :draft, :errors, :result],
+    trim: true
+  )
+end
