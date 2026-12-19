@@ -1,4 +1,6 @@
-# 5d. Record one independent assessment
+# 5d. Record one task review decision
+
+This increment records a review decision for one finished attempt using `assess`. A [specification review](../contracts.md#specification-review) instead checks an integrated candidate and remains outside this API. Neither grants authority to deploy.
 
 Follow the [session rules](../implementation-plan.md#session-rules) after 5c. Read [R3](../mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) and the [page map](05a-dashboard.md#page-map).
 
@@ -10,7 +12,7 @@ AUTH-4 requires AUTH-1 and AUTH-3. If a reviewer omits evidence for AUTH-1, expl
 
 ## Record one decision
 
-- For structured profiles, validate the [agent report](../contracts.md#4-result) separately from process exit and assessment. Mark missing or malformed reports incomplete.
+- For structured profiles, validate the [agent report](../contracts.md#artifacts) separately from process exit and assessment. Mark missing or malformed reports incomplete.
 - Accept one explicit assessment after a finished attempt. Never infer acceptance from the exit status. Leave uncertain results unassessed.
 - Before accepting `verified`, check whether another task depends on this task in the attempt's own plan revision. If so, require both output and evidence references. Reject a missing or invalid pair without writing a decision, references or an assessment event. Preserve simple standalone assessments.
 - Record whether each reference is local or external. Keep external references available without local retention. Never treat missing local content as external. The reviewer must inspect the external result. A digest alone proves neither correctness nor availability. Validate local references against the approved artifacts for this attempt.

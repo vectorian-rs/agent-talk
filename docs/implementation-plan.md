@@ -1,6 +1,26 @@
 # Server MVP implementation plan
 
-[PR #44](https://github.com/vectorian-rs/agent-talk/pull/44) brought steps 1–4 to `main`. See the [specification](mvp-spec.md) and [implementation review](mvp-verification.md) for outstanding acceptance checks.
+[PR #44](https://github.com/vectorian-rs/agent-talk/pull/44) brought steps 1–4 to `main`. [PR #51](https://github.com/vectorian-rs/agent-talk/pull/51) completed integration through 5d. See the [specification](mvp-spec.md) and [implementation review](mvp-verification.md) for outstanding acceptance checks.
+
+## Proposed path to a usable MVP
+
+Proposed increments for the [first demonstration](delivery.svg), not mandatory workflow stages. Target the latest `main` after each merge.
+
+| Order | What the operator can do | How to demonstrate it |
+|---|---|---|
+| 1. Projects | Choose a registered repository and see its specification, plan and progress. | Explain an empty plan or a blocked task without opening SQLite. |
+| 2. Specification and planning | Refine observable requirements, inspect the repository and agree on decisions before execution. | Trace every scenario to a task, its inputs, expected output, domain review and independent check. Save Markdown and v1 JSON in Git. |
+| 3. Execution | Preview one approved task, start it explicitly, monitor or cancel it. | Reject stale inputs. Run only the chosen task in a fresh session. Show exit separately from review. |
+| 4. Artifacts | Inspect the actual diff, retrieve a patch and integrate it explicitly. | Apply a reviewed change in a clean checkout. Show what was not retained. Never silently modify the owner's checkout. |
+| 5. Review | Request a change or pass one result, then review the whole revision against the specification. | Show a passing task and a failing integrated scenario. Fix it and review the new revision. Preserve prior decisions. |
+| 6. Acceptance | Deliver a small feature end to end. | Repeat with deterministic fixtures, then one separately approved Pi trial. Hand the passing revision to the owner. Stop before deployment unless separately authorized. |
+
+**Today:** the CLI controls execution. Browser access covers public summaries and private result review. Before adding private project views, authoring, execution or cancellation, revise [R4](mvp-spec.md#r4-inspect-work-and-review-results) and test each permission separately. Keep release authority outside the browser.
+
+The demonstration does not replace the [release gates](mvp-verification.md#release-gates). Keep controlled comparisons and prompt optimization out of the demonstration. Offline evaluation evidence remains a separate server requirement.
+
+## Server milestones
+
 First usable review: submit one approved task with the CLI, open [private review](hub.md#review-in-the-browser), inspect the answer and changed files, run independent checks and record a decision. No comparison, scoring or optimization infrastructure is needed for this trial.
 
 | Order | Implementation prompt | Result to verify |

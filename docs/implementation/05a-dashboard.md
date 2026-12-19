@@ -16,8 +16,8 @@ Adapt the OpexOpt workspace style: Source Serif 4 headings, IBM Plex Sans body, 
 |---|---|---|---|
 | 5a | `/` | What is running? What finished and what was verified? | Loopback summary |
 | 5a | `/runs` | Which attempts match a project and execution state? | Loopback summary |
-| Later | `/projects` | Which registered projects have active plans? | Authenticated |
-| Later | `/projects/:id` | Which tasks depend on others and which are verified? | Authenticated |
+| Later | `/projects` | Which projects have an active execution plan? | Authenticated |
+| Later | `/projects/:id` | Which specification and execution plan apply? Which tasks depend on others and which are verified? | Authenticated |
 | 5b | `/review` | Which attempt should I inspect? | Sign-in or private list |
 | 5b | `/review/:id` | What did it produce and what did I verify? | Authenticated |
 | Later | `/comparisons` | How do comparable profiles and prompt versions perform? | Authenticated |

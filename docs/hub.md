@@ -1,6 +1,6 @@
 # Run registered commands
 
-The hub is the local server. It runs one registered command at a time. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
+The hub is the local server. It runs one registered command at a time. For planned work it records [attempts, artifacts and review decisions](contracts.md#attempt) separately. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
 
 ## Command reference
 
@@ -96,6 +96,8 @@ Review grants access to approved results and assessment across the hub for 15 mi
 
 ## Activate a reviewed plan
 
+The owner selects the [execution plan](contracts.md#execution-plan-and-tasks) in the private `plan` field. Drafting tasks does not activate them. No separate plan file is needed.
+
 Commit `agent-talk.toml` at the Git worktree root with only `project_id = "web"`. Use the ID of the registered checkout. Commit the specification as `.agent-talk/specs/sign-in.md` and reviewed [task files](tasks.md#read-a-task-file) under `.agent-talk/tasks/`. Register the target `app` for the sign-in example.
 
 The owner adds this `plan` field to the **private server registration** for `web`, substituting the full reviewed Git commit. Restart the server to load the settings. This does not activate anything.
@@ -116,6 +118,8 @@ From that checkout or a subdirectory:
 `status` reads the active plan, dependencies and attempts from SQLite through the API. Before activation it returns `{"plan":null}`. Neither command starts work. Do not write progress files in the repository.
 
 ## Run one planned task
+
+A [category](design.md#task-categories) describes purpose. A profile and its approved pins govern execution. A `deploy/` prompt cannot authorize a rollout.
 
 A planned profile is a registered command with an extra `task` field. For example, the following field declares which requests the command can serve. The owner must configure the executable and arguments to enforce exactly these capabilities. This is not a sandbox. Never give the command access to approvals, credentials or deployment. Do not register an equivalent unrestricted command.
 
@@ -185,7 +189,7 @@ Compare the actual effects with acceptance criteria. A successful cat command ca
 "$AT" assess "$id" verified
 ~~~
 
-Use `failed` instead for a demonstrated failure. Leave missing evidence unassessed. Each completed attempt accepts one decision.
+Use `failed` for a demonstrated failure. Leave the decision open if evidence is missing. Each finished attempt accepts one decision. The [task review](design.md#one-review-two-scopes) can request an update in its findings, but `UPDATE` is not a CLI outcome. A correction requires a new attempt.
 
 ## Retain private results
 
@@ -203,7 +207,7 @@ Restart the hub. Preview the task again and review its new pin. For an answer on
 |---|---|
 | `task` | Task text from `run` or the selected task as JSON from `run-task`. A tracked command has no task body. |
 | `stdin` | Exact input prepared for the command, including instructions. This is not a record of what the model saw. |
-| `output` | Plain stdout or the final text of a complete Pi reply. Add `"report": "v1"` to require a [structured report](contracts.md#4-result). |
+| `output` | Plain stdout or the final text of a complete Pi reply. Add `"report": "v1"` to require a [structured report](contracts.md#artifacts). |
 | `changes` | Planned tasks only. A JSON list of changed paths with new text and executable flag, or `file: null` for deletion. Compare with the pinned commit. |
 | `evidence` | Independent check results submitted once by the reviewer, not the agent's report. |
 

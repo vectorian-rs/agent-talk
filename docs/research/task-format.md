@@ -1,6 +1,6 @@
 # What should a coding task contain?
 
-These research notes explain the [four contracts](../contracts.md). See the [task schema](../../priv/schemas/task-v1.schema.json) and [rendered example](../../examples/checkout/ROOT-1.preview.md).
+These notes explain how to divide a [specification into independently verifiable tasks](../contracts.md#execution-plan-and-tasks). The measurements concern v1 task rendering, not [task categories](../design.md#task-categories). See the [task schema](../../priv/schemas/task-v1.schema.json) and [rendered example](../../examples/checkout/ROOT-1.preview.md).
 
 ## One outcome, one fresh session, one independent check
 
@@ -67,12 +67,12 @@ Proposed checks, in order:
 
 ## Reproducibility boundary
 
-- **Git:** one proposed `.agent-talk/tasks/<id>.json` per task. The planning session proposes an ordered list of IDs for review. Validate earlier references in that order. Never infer the active plan from a directory scan, file names or timestamps.
-- **SQLite:** explicitly activate that ordered set at a reviewed commit as one immutable plan revision. A merge neither activates work nor changes progress. Bind each dependency to a specific attempt, output and evidence, not the latest retry. Keep approvals, progress and assessment out of task files.
+- **Git:** one `.agent-talk/tasks/<id>.json` per task. The planning session proposes an ordered list of IDs for review. Validate earlier references in that order. Never infer the active plan from a directory scan, file names or timestamps.
+- **SQLite:** explicitly activate that ordered set at a reviewed commit as one immutable plan revision. A merge neither activates work nor changes progress. Bind each dependency to a specific attempt, output and evidence, not the latest retry. Keep approvals, progress and review decisions out of task files.
 - **Server:** pin the source, spec, settings, catalog, effective instruction files in load order, profile, model resolution, dependency bindings and renderer. Recheck them at admission. Keep [prompt identity, private task identity and approval](../mvp-spec.md#requests) separate. Never include a task's own commit hash in its tracked contents.
 - **Renderer:** use the catalog's base-first composition, include project instructions once, then resolved input references, then the selected description. Render `objective`, `context`, `constraints`, `acceptance`, `check` in that order; omit absent sections. Use UTF-8, LF and one final newline. Ignore object key order, preserve array order. [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.txt) is an option for canonical identity bytes, not a Markdown renderer.
 
-Identical **resolved inputs** should give identical application-produced bytes. The same task file alone cannot freeze a moving model alias, a changed repository or harness-injected context. For stable result structure, validate a separate report such as `{ "summary": "…", "evidence": ["…"], "untested": [] }`. Invalid reports are incomplete, not passes. Model answers can differ; assessment remains independent.
+Identical **resolved inputs** should give identical application-produced bytes. The same task file alone cannot freeze a moving model alias, a changed repository or harness-injected context. For stable result structure, validate a separate report such as `{ "summary": "…", "evidence": ["…"], "untested": [] }`. Invalid reports are incomplete, not passes. Model answers can differ; review remains independent.
 
 ### Prototype checks
 
@@ -82,7 +82,7 @@ In a scratch test, all three examples validated against the draft. The schema re
 
 | Source | What to borrow or question |
 |---|---|
-| [GitHub Spec Kit](https://github.com/github/spec-kit/blob/main/templates/tasks-template.md), [OpenSpec](https://github.com/Fission-AI/OpenSpec/blob/main/schemas/spec-driven/schema.yaml) | Independent story checks, paths and dependencies. OpenSpec pairs verification with each session-sized change. Don't copy mutable progress checkboxes into task files. |
+| [GitHub Spec Kit](https://github.com/github/spec-kit/blob/ef49c03881f773da55019f50bc41156a6334ec43/templates/tasks-template.md), [OpenSpec](https://github.com/Fission-AI/OpenSpec/blob/3a369962f6b0345c59a553a38c7d1fe4ffe85aa0/schemas/spec-driven/schema.yaml#L219-L229) | Independent story checks, paths and dependencies. OpenSpec pairs verification with each session-sized change. Don't copy mutable progress checkboxes into task files. |
 | [Kiro](https://kiro.dev/docs/specs/feature-specs/), [EARS](https://alistairmavin.com/ears/), [GitHub Copilot](https://docs.github.com/en/copilot/tutorials/coding-agent/get-the-best-results) | Write trigger and observable response in plain English. File hints are useful, not mandatory. |
 | [Task Master](https://github.com/eyaltoledano/claude-task-master/blob/main/src/schemas/parse-prd.js), [Harbor](https://harborframework.com/docs/tasks) | Keep dependencies and test strategy. Distinguish the definition, trial and verifier; avoid a mutable tracker inside the definition. |
 | [SWE-bench](https://www.swebench.com/SWE-bench/guides/datasets/), [Verified review](https://openai.com/index/introducing-swe-bench-verified/), [agent evals](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) | Pin the starting revision. Check the desired change and regressions. Underspecified issues and tests that reject valid alternative solutions are separate failure modes. |

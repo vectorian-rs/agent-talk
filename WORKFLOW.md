@@ -4,13 +4,15 @@ A user wants to sign in by email and see their account. The app can already tell
 
 Follow the feature from the first request to a release in `dev`, the development environment. You decide when to continue. See [commands by step](#commands-by-step) when you need the exact syntax.
 
-![Plan: write the specification, split the work and review the plan. Build: implement and check one task at a time. Deploy: release the approved app to dev and check it.](docs/workflow.svg)
+The project is the `web` repository. [Categories](docs/design.md#task-categories) describe intent, not extra v1 fields. A prompt supplies instructions, not authority.
 
-## Plan
+[Full workflow with file types and handoffs](docs/delivery.svg) · [Where the files live](docs/tasks.md#where-files-live)
 
-First agree on what the app must do. Then decide how to build it. A **prompt** gives the agent instructions for one activity, such as writing a specification.
+## Plan · specification
 
 ### 1. Write the specification
+
+Plan directly from the project, before activating any tasks in the hub. **Input:** the owner’s request and existing account behavior. **Output:** a reviewed specification. No execution plan is required yet.
 
 A **specification** describes what users must be able to do and what the app must prevent. Read the project rules in `AGENTS.md`. Check what already works.
 
@@ -20,7 +22,7 @@ Ask the agent to [write a specification](prompts/plan/0c31605669cb-create-spec.m
 
 > Users need access to their account by email. A mail scanner can open a link before the user does. Write the success and refusal cases. List open decisions. Do not change code.
 
-Review these rules with the project owner. A **session** tells the app which user signed in. The browser sends a cookie to identify that session.
+Review these rules with the project owner. R1 and R2 link to the [specification excerpt](docs/contracts.md#project-and-specification). A **session** tells the app which user signed in. The browser sends a cookie to identify that session.
 
 | When | The app must |
 |---|---|
@@ -28,35 +30,41 @@ Review these rules with the project owner. A **session** tells the app which use
 | A user opens `/account` with a valid session | Show only that user’s account. |
 | A known user requests a link | Send a link to the test inbox. |
 | An unknown user requests a link | Send nothing. Show the same response as for a known user. |
-| A scanner opens the link | Leave the link usable. Create no session. |
-| The user confirms sign-in | Create one session. Refuse a second confirmation of the same link. |
+| R1. A scanner opens the link | Leave the link usable. Create no session. |
+| R2. The user confirms sign-in | Create one session. Refuse a second confirmation of the same link. |
 | The user signs out | Refuse the old cookie. Keep other sessions valid. |
 
 Agree on the test inbox, session store and `dev` target. Exclude package changes and production access. Save the specification in `.agent-talk/specs/sign-in.md`.
 
+## Plan · execution plan
+
 ### 2. Split the work into tasks
 
-A **plan** lists the work in order. Each **task** produces one result you can check. Give each task a short name, such as `AUTH-1`.
+Explore the account route, session store and authentication package. Decide interfaces, costs and checks now, not in seven separate sessions.
 
-A **dependency** is an earlier task whose result you need. For example, AUTH-4 needs the protected page from AUTH-1 and the link from AUTH-3.
+The **execution plan** orders tasks by dependency. Each task produces one checkable result. For example, AUTH-4 needs the protected page from AUTH-1 and the form from AUTH-3.
+
+**This is a plan, not a runnable chain.** Each run starts from the same pinned source. A dependency supplies references, not edits. If AUTH-4 needs code missing from that source, [integrate the reviewed changes](#integrate-and-review-against-the-specification) and plan the remaining work against the new commit. Progress does not transfer.
 
 | Task | Result | Needs |
 |---|---|---|
 | [AUTH-1](examples/auth/AUTH-1.json) | Protect `/account`. | — |
 | [AUTH-2](examples/auth/AUTH-2.json) | Request a sign-in link without revealing account membership. | — |
-| [AUTH-3](examples/auth/AUTH-3.json) | Open the link without signing in. | AUTH-2 |
-| [AUTH-4](examples/auth/AUTH-4.json) | Confirm once and open the protected page. | AUTH-1, AUTH-3 |
+| [AUTH-3](examples/auth/AUTH-3.json) | R1. Open the link without signing in. | AUTH-2 |
+| [AUTH-4](examples/auth/AUTH-4.json) | R2. Confirm once and open the protected page. | AUTH-1, AUTH-3 |
 | [AUTH-5](examples/auth/AUTH-5.json) | Sign out and revoke the session. | AUTH-4 |
 | [AUTH-6](examples/auth/AUTH-6.json) | Verify the full flow independently. | AUTH-5 |
 | [DEV-1](examples/auth/DEV-1.json) | Report whether the new version is ready for `dev`. | AUTH-6 |
 
-Each row links to a task file. [Read AUTH-4 field by field](docs/tasks.md#read-a-task-file) to see how to describe one result.
+All seven are **Build** tasks. AUTH-6 and DEV-1 produce reports, not live changes. [Inspect two task files](docs/tasks.md#read-a-task-file).
 
 To create a similar plan, give the [planning agent](prompts/plan/03305d06e5f4-create-plan.md) the specification and relevant facts about the code. Include the [project settings](examples/auth/project.json), [rules for task files](priv/schemas/task-v1.schema.json) and available [prompts](docs/prompts.md). The planning prompt `@plan` tells the agent not to use tools.
 
-> Write one JSON file per task. Keep focused tests with each change. List dependencies in `depends_on`. Stop if an input is missing.
+> Write one JSON file per task. Name exact inputs, files, interfaces, constraints, deliverable and focused test commands with expected results. Include a simplification pass and domain review. List dependencies in `depends_on`. Stop if an input is missing.
 
-### 3. Review the plan
+See [the decisions behind AUTH-4](docs/contracts.md#decisions-made-during-planning), including the POST route and atomic session creation.
+
+### 3. Review the execution plan
 
 A file can be valid and still describe the wrong work. Ask a second agent to [review the plan](prompts/plan/fd8143e3df02-verify-plan.md) without editing it:
 
@@ -68,31 +76,43 @@ A **preview** shows the instructions for one task without calling an agent. [Pre
 
 Resolve gaps. Get approval for the specification, plan, settings and prompt versions. Commit the specification and `.agent-talk/tasks/<id>.json` files. Keep progress, approvals and execution history out of Git.
 
-## Build
+## Build · one result at a time
 
 ### 4. Implement and check one task at a time
 
-For AUTH-1 through AUTH-5:
+Select one Build task. Before running it, [choose which files to retain](docs/hub.md#retain-private-results). The hub deletes its temporary checkout.
 
-1. Select one task. Check the source revision and each required earlier result. Dependency IDs do not supply code or evidence.
-2. Start a new conversation with the agent. Supply the reviewed prompt and exact versions of the inputs. Include project rules once. Put the task last.
-3. Reproduce the gap. Make the change and run focused tests. Request the diff, test results and untested cases.
-4. Check the result. For AUTH-1, try no cookie, an invalid cookie and a valid session. Inspect the response body and status.
-5. Save the revision and evidence. For a planned task such as AUTH-1, [retain the change and record independent checks](docs/hub.md#retain-private-results) before you verify it. Stop if a check fails or evidence is missing. Otherwise, choose the next task.
+1. **Check the inputs.** Inspect the pinned source and earlier results. Stop if a required input is missing.
+2. **Implement and test.** Use a fresh session for one task. Reproduce the gap, make the smallest complete change and run the prescribed checks. Return unresolved decisions to Plan.
+3. **Simplify.** Remove duplication and unnecessary complexity in the change. Leave clear code alone. Preserve behavior and rerun the focused checks after edits.
+4. **Review the exact result independently.** Check the task criteria and relevant risks below. [Record the observations](docs/hub.md#record-independent-checks). **UPDATE** names what to correct. **PASS** accepts this result only. With insufficient evidence, leave the review open. If the result changes, review the new version.
 
-Each run of a command is an **attempt**. You can [record a test run](#record-a-test-run) and review its result separately from the work that produced the code.
+| Review | What to check |
+|---|---|
+| Backend | Exercise access with missing, invalid and valid cookies. Race two confirmations. Verify one session and no token exposure. |
+| Frontend | Follow the actual form action, method and CSRF fields. Check focus, keyboard submission and refusal messages. |
+| Infrastructure | Inspect the proposed resource changes, target, permissions, cost and recovery path. Do not apply them during review. |
 
-For AUTH-6, give an independent reviewer the exact version you want to release and the specification. Use test accounts. Record pass, fail or untested for each row. Omit links, cookies and credentials. Ask the owner to approve the exact revision before merge.
+For example, if AUTH-1 exposes another user's account, request **UPDATE** with the failing case. The hub calls a demonstrated failure `failed`, not `UPDATE`. Only an explicit new attempt can produce a corrected result. Keep the original decision. A [registered test run](#record-a-test-run) is not the coding attempt.
 
-## Deploy
+### Integrate and review against the specification
+
+1. **Recover the change.** The hub captures named files, not a complete diff. In a separate checkout at the pinned commit, reconstruct the reviewed files, including modes and deletions. Inspect the diff, including new files.
+2. **Integrate explicitly.** Combine passing changes in Git. Review conflict resolutions and any changed results again. Pin the resulting candidate.
+3. **Check the whole feature.** For AUTH-6, give an independent reviewer that revision and the full specification. Use test accounts. Record expected and observed behavior for every row, including scanner visits, reuse and old cookies. Omit links, cookies and credentials.
+4. **Record the [specification review](docs/contracts.md#specification-review).** **FAIL** names unmet requirements. Return missing decisions to Plan or defects to Build. **PASS** requires the integrated candidate to satisfy every scenario. Keep the report with release evidence. A correct report can describe a failed candidate. Ask the owner to approve the exact passing revision before merge.
+
+## Deploy · a separate authorized change
 
 ### 5. Release the approved app to dev
+
+Stop unless the integrated candidate passed and the owner wants a release. The rollout happens outside the hub.
 
 1. [Preview the release review](#preview-a-task) by selecting `DEV-1` instead of `AUTH-4`. Compare the proposed version with the running version. Check the evidence, recovery procedure and conditions for stopping.
 2. Ask the release owner to approve the exact build for `dev`. A merge or a passing review does not grant release authority.
 3. Follow the app’s release procedure as the authorized operator. Without that procedure or approval, stop at the readiness report.
 4. Confirm the live revision. Repeat sign-in, link reuse and sign-out with a test account. Confirm that the old cookie no longer grants access.
-5. Record the revision, target and results. If a check fails, stop and follow the approved recovery procedure. Do not retry an uncertain release.
+5. Record the revision, target and results. Review the live deployment independently of the earlier readiness report. If a check fails, stop and follow the approved recovery procedure. Do not retry an uncertain release.
 
 ## Commands by step
 
@@ -103,19 +123,19 @@ The **hub** is a local service that runs registered commands and provides prompt
 | Step | Command | What it does |
 |---|---|---|
 | 1. Specify | `"$AT" compose --text plan/create-spec` | Show the instructions for writing a specification. |
-| 2. Plan | `"$AT" compose --text @plan` | Show the planner’s instructions. Give the agent the specification separately. |
+| 2. Prepare tasks | `"$AT" compose --text @plan` | Show the planner’s instructions. Give the agent the specification separately. |
 | 3. Review | `"$AT" compose --text plan/verify-plan` | Show the checks for the plan reviewer. |
 | 3–5. Inspect a task | [`mix task.preview`](#preview-a-task) | Validate all supplied files. Print one task with its prompt. |
 | 3. Activate | [`activate` and `status`](docs/hub.md#activate-a-reviewed-plan) | Save the reviewed order and recover progress. |
 | 4. Execute | [`preview` and `run-task`](docs/hub.md#run-one-planned-task) | Inspect one task and submit it after approval. |
 | 4. Run a check | [`"$AT" track`](docs/hub.md#run-the-hub-and-cli) | Run a registered command without adding instructions. Save the attempt ID. |
 | Any step with plain task text | [`"$AT" run`](docs/hub.md#try-a-prompt-without-a-model) | Add a reviewed prompt to the text. Send both to a registered command. |
-| After `track` or `run` | [`"$AT" show`](docs/hub.md#review-an-attempt) | Inspect one attempt by ID. Check the actual output separately. |
-| Before assessment | [`"$AT" evidence`](docs/hub.md#record-independent-checks) | Save independent check results if the owner enabled retention. |
+| After `track`, `run` or `run-task` | [`"$AT" show`](docs/hub.md#review-an-attempt) | Inspect one attempt by ID. Check the actual output separately. |
+| Before a decision | [`"$AT" evidence`](docs/hub.md#record-independent-checks) | Save independent check results if the owner enabled retention. |
 | After review | [`"$AT" assess`](docs/hub.md#review-an-attempt) | Record one decision for that attempt. This does not approve a release. |
-| 5. Deploy | `"$AT" compose --text deploy/review-release-changes` | Preview the release review prompt. The operator uses the app’s procedure to deploy. |
+| Before Deploy · check readiness | `"$AT" compose --text deploy/review-release-changes` | Preview the release review prompt. The operator uses the app’s procedure to deploy. |
 
-See [CLI syntax and options](docs/hub.md#command-reference). For older plans only, use [`mix plan.preview`](docs/tasks.md#older-array-format). Catalog maintainers use [`mix prompts.hash`](docs/prompts.md#publish-a-prompt) to publish new instructions.
+See [contracts and artifacts](docs/contracts.md) and [CLI syntax and options](docs/hub.md#command-reference). For older plans only, use [`mix plan.preview`](docs/tasks.md#older-array-format). Catalog maintainers use [`mix prompts.hash`](docs/prompts.md#publish-a-prompt) to publish new instructions.
 
 ### Preview a task
 
@@ -157,4 +177,4 @@ This example assumes the owner registered `mix test test/account_test.exs` as th
 "$AT" track web checks AUTH-1 --request-id account-check-1
 ~~~
 
-Here `AUTH-1` labels the test run. It does not load `AUTH-1.json`. Use the attempt ID from stdout to [inspect and assess the check](docs/hub.md#review-an-attempt), not the coding session.
+Here `AUTH-1` labels the test run. It does not load `AUTH-1.json`. Use the attempt ID from stdout to [review the check](docs/hub.md#review-an-attempt), not the coding session.

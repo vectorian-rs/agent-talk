@@ -1,7 +1,8 @@
 # Evaluate a planning prompt with GEPA
 
-This proposal uses synthetic cases. The owner selects the model, approves each export and sets the call budget.
-The trial changes one prompt: `plan/create-plan`. Command tracking works independently.
+This optional experiment evaluates how a specification becomes an [execution plan](contracts.md#execution-plan-and-tasks). Scores and dataset splits are not part of a task or its review. This proposal uses synthetic cases. The owner selects the model, approves each export and sets the call budget.
+
+The proposed trial changes one Markdown prompt: `plan/create-plan`. GEPA suggests edits to the text, not to a skill package. Save each candidate as a new [`<hash>-<slug>.md` file](prompts.md#publish-a-prompt). Keep the original for comparison and replay. Only the owner can select a replacement. Command tracking works independently.
 
 ## 1. Recover the prompt
 
