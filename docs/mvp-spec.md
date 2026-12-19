@@ -8,19 +8,25 @@ The [product workflow](design.md) separates task review, specification review an
 One operator submits one task from any project, closes the CLI and checks the result later.
 The server launches each accepted task at most once. The operator can compare attempts and recover approved evaluation evidence without Honeycomb.
 
+## Operating model
+
+[One operator, one laptop](design.md#one-operator-one-laptop). Expect 3–10 registered projects and 2–5 active projects at a time, not hard limits. Tools handle their own authentication. Agent Talk provides no additional authentication or human permission model in the target design. This supersedes earlier proposals for project grants.
+
+**Implementation gap:** The [current hub](hub.md) still checks an API credential and uses a separate Review sign-in. Browser planning currently requires a test fixture. These describe the existing implementation, not requirements for new features.
+
 ## Architecture
 
 Use one application with a persistent local server for all registered projects.
 
 ~~~mermaid
 flowchart LR
-  CLI <-->|Authenticated HTTP| API
+  CLI <-->|Loopback HTTP| API
   subgraph Server[Agent Talk server]
     API -->|Launch| Worker[Supervised worker]
     API <-->|Attempts and assessments| SQLite
     Worker -->|Status and usage| SQLite
     Worker -->|Approved content| Artifacts[Local artifacts]
-    Artifacts -->|Authorized retrieval| API
+    Artifacts -->|Local retrieval| API
     SQLite --> UI[Dashboard and private review]
   end
   Catalog[Prompt catalog and project settings] --> API
@@ -33,13 +39,12 @@ flowchart LR
 | Component | Responsibility |
 |---|---|
 | CLI | Read user input, call the API and print the response. Never start a harness or parse its output. |
-| API | Authenticate, validate, resolve prompts, persist attempts and supervise workers. Only the server records execution results. |
-| UI | Render public summaries. Require a separate reviewer session for results, independent checks and decisions. |
+| API | Validate requests, resolve prompts, persist attempts and supervise workers. Only the server records execution results. |
+| UI | Show project summaries, work in progress, results, independent checks and decisions. |
 
 ## R1. Submit and control one attempt
 
-Bind to `127.0.0.1:4737`. Reject foreign hosts and browser origins on API requests. Require a local credential for every API operation.
-Keep the API credential outside Git, command arguments, child environments and telemetry. By default expose only non-sensitive summaries without browser authentication. See R4 for the local development opt-in.
+Bind to `127.0.0.1:4737`. Reject foreign hosts and browser origins on API requests. Keep tool credentials outside Git, forms, command arguments and telemetry.
 
 Register each project once on the server. Map its opaque ID to a trusted directory and permitted execution profiles.
 For [planned tasks](tasks.md#runtask-contract), register project targets, stacks and tools once. Resolve one task per explicit request.
@@ -58,7 +63,7 @@ Reject executable paths, arguments, environment overrides, working directories a
 | `status` | `POST /tasks/status` | Inferred project and checkout → active plan revision and ordered task progress. Read only. |
 | `preview` | `POST /tasks/preview` | Inferred project and checkout, task ID → one resolved task and review pins. Create no attempt. |
 | `run-task` | `POST /tasks/run` | Same selection, reviewed pins and request ID → attempt ID. Never dispatch other tasks. |
-| `review` | `POST /review-code` | Empty JSON object → one short-lived sign-in code. Revoke any previous code or reviewer session. |
+| `review` | Open local review | Inspect results and record an explicit assessment without signing in. |
 | `show` | `GET /attempts/{id}` | Attempt ID → state, execution details, assessment and available output or its absence reason. |
 | `cancel` | `POST /cancel` | Attempt ID → cancellation status. Stop only that attempt's process group. |
 | `evidence` | `POST /evidence` | Finished attempt ID and independent observations → evidence reference, not a decision. |
@@ -76,10 +81,10 @@ The server records usage and exit status. With answer retention enabled, `show` 
 
 ### Planned-task API
 
-These are authenticated server operations, not the local `mix plan.preview` command.
+These are local server operations, not the local `mix plan.preview` command.
 Use the [four contracts](contracts.md) for the meaning of each object and the [v1 task format](tasks.md#read-a-task-file) for files. A Git commit supplies definitions, never progress or authority. The owner activates an explicit ordered set at a reviewed commit; do not infer it from a branch or directory scan.
 SQLite is the sole source of truth for the active plan and progress. Each project has at most one active plan. The server links attempts to an immutable plan revision and task ID so replacing a plan never carries progress over by task label alone.
-Clients and agents read state only through the authenticated API. Never read or write a repository state file. Keep approvals and input bindings outside agent write access.
+Clients and agents read state only through the local API. Never read or write a repository state file. Keep approvals and input bindings outside agent write access.
 
 #### Project discovery
 
@@ -175,48 +180,29 @@ Navigation, filters and pagination must work by URL with scripts disabled and no
 
 - Show active attempts, the newest 100 attempts and totals by project, profile, stage and prompt digest. Show duration, exit and assessment separately. Exclude unfinished attempts from mean duration.
 - Allow only existing non-sensitive summary fields on the public dashboard and attempts pages. Never put task labels, attempt IDs, private text or credentials in those pages.
-- Local development exception: an explicit `"local_browsing": true` on a registration makes its approved specification, pinned plan, task IDs and targets, dependencies, execution and verification summaries readable on loopback without signing in. Default to off. Reject writes and unknown or disabled projects. Never show prompts, task bodies, credentials, artifacts or reference values. This grants no other action. Revoke by changing the registration and restarting the hub.
-- The operator explicitly opens review access with the authenticated CLI. Exchange a short-lived, single-use code for one revocable local session. Never send the API credential to the browser. Require an exact same-origin POST and a session-bound form token for changes after sign-in. No credentials in URLs.
-- Private review may show attempt labels, state, exit, diagnostics, approved output, named changes and independent evidence. Revalidate permission and expiry on every read. Escape all content. Never render task bodies, stdin, private instructions or raw streams.
-- Allow only explicit independent checks and one irreversible decision through the existing assessment rules. Browser access grants no API, execution, cancellation, approval or deployment authority. Keep submission on the CLI for this increment.
+- Show the registered projects, including those without an active plan. Resolve the project on the server. Reject unknown projects and attempts belonging to another project.
+- Keep results and evidence on the relevant review page. Escape content. Never render task bodies, stdin, private instructions or raw streams. Record independent checks and one explicit assessment per finished attempt.
 
-### Proposed project access
+### Local project workflow
 
-Local browsing (P1) grants none of the actions below. These are requirements for [P2 and P3](implementation-plan.md#parallel-development), **not permissions granted by this specification or the current review session**. Before enabling each feature, review its authorization change separately. Keep the public pages and review permissions unchanged.
+The operator selects a project and works directly. No sign-in, project grants or role changes.
 
-| Feature | Narrowest proposed access | Must refuse |
-|---|---|---|
-| P2 Planning | Edit and export drafts for an authorized project. | Changing the registered checkout, committing, activating, approving or running a plan. |
-| P3 Execution | Inspect a permitted preview and attempt. Require separate authority to submit or cancel. | Unapproved tasks, stale pins, wrong-project attempts and client-supplied commands or policy. |
-
-Require explicit, short-lived, revocable access. Check the project and action on every request. Deny by default. Never expose secrets, private prompts, raw stdin or retained task bodies. Draft export covers only the operator’s proposed definitions. GET never mutates state. Protect every change with the same origin and form checks as private review. No browser scope can approve, deploy or grant general API access.
-
-#### Project grants for owner review
-
-Bind a project session to explicit (registered project, action) pairs on the server. Never combine a list of projects with a list of actions: a user who can draft for A and preview tasks in B must not be able to draft for B. Recheck expiry, revocation and registration on each request. A route ID selects a resource; it does not grant access. Reject an unknown or unauthorized project without revealing which it is.
-
-| Action | Permitted operation only |
-|---|---|
-| Draft authoring | Refine, validate and explicitly export the operator's draft for that project. |
-| Task preview | Show a safe summary of one activated task. Do not return the CLI preview payload. |
-| Attempt read | Show state, exit and independent decision for a matching planned attempt. |
-| Submit | Request one approved task with both reviewed pins and a request ID. |
-| Cancel | Request cancellation of one matching active planned attempt. |
-
-No row implies another. Require preview and submit for the run form, and attempt read and cancel for the cancellation form. Recheck on POST even if the form was valid when rendered. After submission, show a receipt without attempt details unless attempt read is also granted. Test revocation between rendering and submission, and different grants on two projects in the same session. A review cookie alone must fail every row.
+- **Planning:** Create and refine a specification and ordered tasks. Export proposed files without writing to the checkout, activating a plan or running tasks.
+- **Execution:** Preview the active task against its pinned inputs. Start or cancel only on explicit request. Check the registered command, revision, prerequisites and required approvals on the server.
+- **Browser safety:** GET never changes state. Require same-origin POSTs, bounded forms and protection against forged submissions. Never take commands, policy or registration data from the browser.
 
 ## Acceptance scenarios
 
 | ID | Exercise | Required result |
 |---|---|---|
 | R1.S1 | Preview, submit a pinned Pi fixture and close the CLI while the child waits. | Preview creates no attempt. Another CLI reads the same ID and final answer after release under approved retention. |
-| R1.S2 | Try invalid credentials, unknown profiles, command overrides, stale pins, duplicates and concurrent submissions. | Refusals launch nothing. Identical request IDs return one attempt. Conflicting requests and excess work fail. |
+| R1.S2 | Try foreign hosts, unknown profiles, command overrides, stale pins, duplicates and concurrent submissions. | Refusals launch nothing. Identical request IDs return one attempt. Conflicting requests and excess work fail. |
 | R1.S3 | Preview B1 from the repo root and run it from a subdirectory. Try a missing or mismatched `agent-talk.toml`. Restart the server, read `status` and request B2 separately with B1 as input. Change settings, pins, target or bound attempt; omit evidence or approval. | Resolve the same project and recover progress from SQLite without a state file. Launch only B1 until B2 is explicitly requested with valid bindings. Reject every invalid submission without creating an attempt, including a target change with the same prompt pin. |
 | R2.S1 | Run a plain command without Pi. Cancel another, trigger a timeout and restart during execution. | Preserve exit 7. Stop each affected group. Record each terminal state once. Launch no replacements. |
 | R2.S2 | Stream split, duplicate, malformed and oversized Pi records alongside stderr. Slow storage and disconnect Honeycomb. | Bound memory, drain both streams, preserve exit, flag loss and verify exported fields against a local collector. |
 | R3.S1 | Run two projects, restart, replay one manifest and race two assessments. | Preserve history, match exact bytes, reject altered files and accept one decision. Show correct totals and newest 100. |
 | R3.S2 | Evaluate passing, failing and incomplete synthetic cases with retention enabled and disabled. | Recover approved examples locally. Score 1, 0 or unset. Exclude private markers from exports and respect expiry. |
-| R4.S1 | Open the overview and filtered history directly without scripts. Try protected routes before sign-in, after sign-in and after expiry. | Show accurate summaries and stable navigation. Restrict details to authorized sessions. Keep summaries public and private results session-only. Reject forged writes. Record one explicit assessment without changing execution state. |
+| R4.S1 | Open projects, history and review directly without scripts or sign-in. Switch projects and try a forged submission. | Show the selected project’s data. Reject cross-project requests and forged writes. Record one explicit assessment without changing execution state. |
 
 ## Scope and release
 

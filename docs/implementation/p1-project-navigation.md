@@ -20,12 +20,12 @@ Own project pages, project tests and shared navigation, layout, CSS and access c
 
 ## Permission decision
 
-The owner chose [local browsing](../hub.md#browse-projects-locally) instead of a project login for P1. Only explicitly enabled registrations are visible. All local users can read those projects. There is no project cookie, sign-in code or expiry. Disable the setting and restart to revoke access. A Review session has no effect on visibility. This exception does not apply to P2 or P3.
+The owner chose [local browsing](../hub.md#browse-projects-locally) instead of a project login for P1. Only explicitly enabled registrations are visible. All local users can read those projects. There is no project cookie, sign-in code or expiry. Disable the setting and restart to revoke access. A Review session has no effect on visibility. This describes P1 as shipped. The [single-operator design](../design.md#one-operator-one-laptop) replaces the proposed separate permissions for P2 and P3.
 
 ## Integration
 
-- Route through `AgentTalk.Web`. For separate signed-in features use `Browser.call(conn, cookie, page, submit)`. The callbacks receive the connection, session key and request path; submit also receives the parsed form. Check `Browser.csrf(session, path)` and the exact fields on each signed-in POST. Keep feature-specific body limits and action checks.
-- `Browser.authorized_project(config, :project_read, id)` returns `{:ok, registration}` or `:not_found`. All other actions fail closed. Add separate checks for authenticated actions after owner review. Pass the server registration to the feature handler, never the template. P2 draft authoring and P3 preview, attempt read, submission and cancellation must not reuse read permission.
+- Route through `AgentTalk.Web`. Resolve the registration on the server and pass it to the handler, never the template. Do not add a project login or permission checks for the operator.
+- Keep host, origin and form checks. Validate the selected project, action and inputs on every request.
 - Wrap compiled, escaped EEx content with `View.project_page(body)`. Use the existing header, focus styles, `.heading` and `.projects` list. Do not expose raw registration or task maps. For P3 use only the active revision; P2 must support no active plan.
 
 Follow the [parallel development plan](https://github.com/vectorian-rs/agent-talk/blob/df3f8c42112ce9bebe4e75be34d708fbe41202b1/docs/implementation-plan.md#parallel-development) in [#53](https://github.com/vectorian-rs/agent-talk/pull/53). Coordinate shared files only through main. Check [R4](../mvp-spec.md#r4-inspect-work-and-review-results) before changing any access. Run [baseline checks](../mvp-verification.md#baseline-checks) and test through the real browser and CLI before merge. No live trials or deployment.

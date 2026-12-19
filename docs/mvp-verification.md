@@ -6,9 +6,9 @@ The [contract tests](../test/contracts_test.exs) preview the documented tasks an
 
 ## Product status
 
-The [roadmap](implementation-plan.md#product-roadmap) tracks both shipped and proposed capabilities. The [CLI](hub.md) already supports activation, preview, execution, status and cancellation. The browser supports a public dashboard, private result review and opt-in local project browsing. [Draft authoring](implementation/p2-planning-workspace.md) works with isolated test grants only. Production authorization and browser task controls remain open. Named file retention is not Git integration. A verified attempt is not a specification review.
+The [roadmap](implementation-plan.md#product-roadmap) tracks both shipped and proposed capabilities. The [CLI](hub.md) already supports activation, preview, execution, status and cancellation. The browser supports a public dashboard, private result review and opt-in local project browsing. [Draft authoring](implementation/p2-planning-workspace.md) works with isolated test grants only. The [single-operator workflow](design.md#one-operator-one-laptop) without Agent Talk authentication is not yet implemented. Named file retention is not Git integration. A verified attempt is not a specification review.
 
-For P2 and P3, test direct navigation, normal use and refusal through the loopback server. Try a public visitor, a review-only session, the wrong project, an expired grant and an authorized operator. Prove rejected requests leave Git and execution state unchanged. Record the tested revision and evidence before marking a feature complete.
+For P2 and P3, test direct navigation, normal use and refusal through the loopback server. Switch among registered projects without signing in. Try an unknown project, a mismatched attempt and a forged submission. Prove rejected requests leave Git and execution state unchanged. Record the tested revision and evidence before marking a feature complete.
 
 ## Findings
 
@@ -84,7 +84,7 @@ The following gates apply to the server MVP. Keep any unverified gate open acros
 - Agree on submission latency, memory, output size and retention limits before acceptance testing.
 - Measure 100 sequential submissions after warmup. Release each child after the CLI exits. Report CLI median, p95 and errors separately from execution time.
 - Compare 100 MiB and 10 GiB streams under slow writes. Measure VM memory, queues, throughput and discarded records.
-- Test direct links, back/forward navigation, empty states, narrow screens and keyboard use with scripts disabled. Check authenticated page access, logout and expiry.
+- Test direct links, back/forward navigation, empty states, narrow screens and keyboard use with scripts disabled. Check direct local access without a sign-in step and reject cross-origin changes.
 - Check dashboard totals and p95 with 100 and 10,000 attempts. Exclude unfinished attempts from mean duration.
 - Model two clients, cancellation, completion, restart and assessment in TLA+. Check the model and a broken guard with tla-checker.
 - Replay the counterexample through HTTP. Confirm separate pin and assessment mutations fail their tests.

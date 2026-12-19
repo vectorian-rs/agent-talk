@@ -2,6 +2,8 @@
 
 The hub is the local server. It runs one registered command at a time. For planned work it records [attempts, artifacts and review decisions](contracts.md#attempt) separately. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
 
+**Current implementation:** The API credential and Review sign-in described below are still required by the existing hub. The [single-operator design](design.md#one-operator-one-laptop) relies on tools’ existing authentication instead. This guide describes what works today.
+
 ## Command reference
 
 In the examples, [`"$AT"`](#run-the-hub-and-cli) points to `bin/agent-talk`. Brackets mark optional arguments.
@@ -98,7 +100,7 @@ Review grants access to approved results and assessment across the hub for 15 mi
 
 In the private server configuration, add `"local_browsing": true` inside each project registration you want to share. Restart the hub and open [Projects](http://127.0.0.1:4737/projects). No sign-in or cookie is needed. Remove the field or set it to `false` and restart to disable sharing. The default is off.
 
-**Anyone who can reach the loopback listener can read enabled projects.** Use this only on a trusted development machine. Do not forward the port. This setting grants no access to private Review pages, draft authoring, API operations or execution controls. The [planning workspace](implementation/p2-planning-workspace.md) has no production grant issuer.
+**Anyone who can reach the loopback listener can read enabled projects.** Use this only on a trusted development machine. Do not forward the port. This setting grants no access to private Review pages, draft authoring, API operations or execution controls. The [planning workspace](implementation/p2-planning-workspace.md) currently works only in tests.
 
 Select a registration in **Projects**. A project can have no active plan. Otherwise check the pinned Git commit and plan revision. The page shows the specification as text, including decisions recorded there, plus task targets, order and dependencies. Keep secrets and private instructions out of approved specifications. Private task descriptions are not a source of browser-visible decisions.
 

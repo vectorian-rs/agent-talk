@@ -4,6 +4,14 @@
 
 Keep three questions separate: **Where does a task belong?** (structure) **What is it for?** (category) **What goes in and comes out?** ([contracts](contracts.md))
 
+## One operator, one laptop
+
+Design for one person managing 3–10 projects on a trusted laptop, with 2–5 active at a time. Active means the operator is working on them, not that tasks run concurrently. Make switching projects easy. Do not enforce these numbers as limits.
+
+Use the tools the operator has already signed into. Agent Talk should not issue credentials, ask the operator to sign in again or manage users, roles or project permissions. Register a project once so the server knows which checkout and commands to use. The operator can then browse, plan, run and review work without switching identities.
+
+Keep the hub on loopback. Do not expose it on a shared network. Validate requests and keep execution, verification, approval and deployment separate. These checks protect the work; they do not require multiple people or accounts.
+
 ## Project structure
 
 A project is a Git repository. Each specification describes observable behavior. Its execution plan orders tasks, each with one checkable result. An attempt runs one task in a fresh session. A review checks the result independently.
