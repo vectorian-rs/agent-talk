@@ -87,11 +87,15 @@ defmodule AgentTalk.Config do
              canonical_dir?(directory, :project),
            do: raise(ArgumentError, "Expected an existing canonical project directory")
 
-    guidance = Map.drop(project, ~w(directory profiles plan approvals bindings))
+    local_browsing = Map.get(project, "local_browsing", false)
+    unless is_boolean(local_browsing), do: raise(ArgumentError, "Expected boolean local_browsing")
+
+    guidance = Map.drop(project, ~w(directory profiles plan approvals bindings local_browsing))
     Plan.validate_project!(catalog, guidance)
 
     %{
       directory: directory,
+      local_browsing: local_browsing,
       guidance: guidance,
       approvals: optional!(project, "approvals", &approval!/1),
       bindings:

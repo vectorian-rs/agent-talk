@@ -94,6 +94,16 @@ Both pages are read-only and available to local users without a credential. They
 
 Review grants access to approved results and assessment across the hub for 15 minutes or until sign-out or restart. Use a trusted local browser and host: HTTP cookies are not isolated by port. Do not share the code, session or screen. Task bodies and stdin remain CLI/API-only. Both review and the public dashboard work without scripts.
 
+## Browse projects locally
+
+In the private server configuration, add `"local_browsing": true` inside each project registration you want to share. Restart the hub and open [Projects](http://127.0.0.1:4737/projects). No sign-in or cookie is needed. Remove the field or set it to `false` and restart to disable sharing. The default is off.
+
+**Anyone who can reach the loopback listener can read enabled projects.** Use this only on a trusted development machine. Do not forward the port. This setting grants no access to private Review pages, API operations or execution controls.
+
+Select a registration in **Projects**. A project can have no active plan. Otherwise check the pinned Git commit and plan revision. The page shows the specification as text, including decisions recorded there, plus task targets, order and dependencies. Keep secrets and private instructions out of approved specifications. Private task descriptions are not a source of browser-visible decisions.
+
+An exit code describes execution. Only independent verification counts toward progress. A verified result still needs a server-selected binding with available result and evidence references. References do not integrate code or authorize a run. Refresh to see changes. If the registration and active revision disagree, the page withholds the combined view. Ask the owner to check the pinned definitions; browsing never activates a plan.
+
 ## Activate a reviewed plan
 
 The owner selects the [execution plan](contracts.md#execution-plan-and-tasks) in the private `plan` field. Drafting tasks does not activate them. No separate plan file is needed.

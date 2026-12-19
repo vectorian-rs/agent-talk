@@ -28,6 +28,12 @@ mix test --warnings-as-errors --seed 27
 mix hex.audit
 ~~~
 
+### Project navigation (P1)
+
+[Loopback tests](../test/project_test.exs) use per-registration [local browsing](hub.md#browse-projects-locally) and the CLI. Two registrations include one without a plan. The tests distinguish unassessed exit 0, independent verification, missing bindings and expired evidence. They check stale task sets and replacement commits, escaped markup, default denial, disabled registrations with a review cookie, invalid settings, origin/host/peer checks, rejected writes and unchanged attempts and Git state.
+
+A separate Brave check with JavaScript disabled exercised cookie-free direct navigation, keyboard focus and activation, project selection, back/forward and widths from 320 to 1280 pixels. This does not close general accessibility or release gates.
+
 ### Local result checks
 
 Two separate hub processes used the same temporary configuration and SQLite database. After restart the standalone CLI retrieved the submitted task, exact stdin, matching command output, independent checks and decision. The command was the example `/bin/cat` profile, not a model.

@@ -1,0 +1,17 @@
+<h1>Projects</h1>
+<section>
+  <%= if rows == [] do %>
+    <p>No projects enabled for local browsing. Ask the owner to enable a registration.</p>
+  <% else %>
+    <h2>Registered projects</h2>
+    <p>Select a project to inspect its active plan and verified progress.</p>
+    <ul class="projects">
+      <%= for {id, active} <- rows do %>
+        <li class="heading">
+          <a href="/projects/<%= h(id) %>"><%= h(id) %></a>
+          <p><%= if active, do: "Active plan", else: "No active plan" %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
