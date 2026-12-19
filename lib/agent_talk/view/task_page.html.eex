@@ -1,0 +1,44 @@
+<div class="heading">
+  <h1>Preview · <%= h(task) %></h1>
+  <a href="/projects/<%= h(project) %>">Back to <%= h(project) %></a>
+</div>
+<p>Plan revision <code><%= h(revision) %></code><br>Git commit <code><%= h(commit) %></code></p>
+<%= if d = model.details do %>
+  <section>
+    <h2>Execution profile · <%= h(d.profile) %></h2>
+    <p>Target: <%= h(d.target) %> · Harness: <%= h(d.permissions["harness"]) %> <%= h(d.permissions["version"]) %> · Model: <%= h(d.permissions["model"]) %></p>
+    <p>Requested tools: <%= tools(d.requested) %><br>Permitted tools: <%= tools(d.permissions["tools"]) %></p>
+    <h2>Prompt components</h2>
+    <ol><%= for path <- d.components do %><li><code><%= h(path) %></code></li><% end %></ol>
+    <p>Prompt pin: <code><%= h(d.prompt_pin) %></code><br>Task pin: <code><%= h(d.task_pin) %></code></p>
+    <p>Owner approval: <%= cond do %>
+      <% is_nil(d.task_pin) -> %>Pending input bindings
+      <% d.approved -> %>Matches this task pin
+      <% true -> %>Missing or stale
+    <% end %></p>
+  </section>
+<% end %>
+<section>
+  <h2>Input bindings</h2>
+  <%= if is_nil(model.deps) do %><p>Unavailable</p><% end %>
+  <%= if model.deps == [] do %><p>No dependencies</p><% end %>
+  <%= for {dep, attempt, status} <- model.deps || [] do %>
+    <p><%= h(dep) %> · <%= h(status) %> · Attempt <code><%= h(attempt) %></code></p>
+  <% end %>
+</section>
+<section>
+  <h2>Submission</h2>
+  <%= for reason <- model.blockers do %><p>Blocked: <%= h(reason) %></p><% end %>
+  <%= if form do %>
+    <p>Start one new attempt. The server checks approval and inputs again.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="<%= h(form.csrf) %>">
+      <input type="hidden" name="request_id" value="<%= h(form.request) %>">
+      <input type="hidden" name="pins" value="<%= h(model.details.task_pin) %>:<%= h(model.details.prompt_pin) %>">
+      <button type="submit">Run task</button>
+    </form>
+  <% else %>
+    <%= if model.blockers == [] do %><p>Preview only. Submission access required.</p><% end %>
+  <% end %>
+  <a href="/projects/<%= h(project) %>/tasks/<%= h(task) %>">Refresh preview</a>
+</section>

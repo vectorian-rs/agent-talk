@@ -1,6 +1,6 @@
 # P3. Preview, run, monitor and cancel a single approved task
 
-**Proposed result:** Inspect the authorized inputs, explicitly request one fresh attempt, follow it by ID and cancel only that attempt.
+**Implemented behind a closed boundary.** Inspect the authorized inputs, explicitly request one fresh attempt, follow it by ID and cancel only that attempt.
 
 ## Control one attempt
 
@@ -16,10 +16,16 @@ Own task and attempt handlers, their EEx templates and control tests. Use an ind
 
 Use the [P1 layout and routing conventions](p1-project-navigation.md#integration). Local browsing is read-only and optional. It cannot authorize any P3 operation. Check the [project and action grants](../mvp-spec.md#proposed-project-access) separately. Keep the existing private review form limits unchanged.
 
-- Extract the planned preview and submission operations from [Web](../../lib/agent_talk/web.ex) at integration. Keep API request validation in Web. Pass the server-resolved registration to the shared operations. Do not call the API with a browser credential or introduce a second admission policy.
+- [Web](../../lib/agent_talk/web.ex) still validates API requests. Both callers use `Execution.preview/5` and `Execution.submit/3`. A missing binding allows a partial summary but no task pin or submission. The CLI still refuses unresolved or unavailable inputs.
 - Preview with `Execution.resolve/5` and `Store.available?/1`. Build an allowlisted display model, not a redacted copy of the CLI payload. Submit through the existing `Store.submit/3` fingerprint and resolver callback. Keep pin and approval checks inside that callback so an identical retry can recover the original ID without launching again.
 - Require preview and submit for the run form. Redirect to details only with attempt read; otherwise return a receipt. Require attempt read and cancel for the cancel form. Check the stored planned attempt belongs to the authorized project before display or cancellation. The existing `Store.cancel/1` matches the active ID only; it is not an authorization check. Never fall back to cancelling whichever attempt is active.
 - Test two projects with different grants, a non-plan attempt, a grant revoked after preview, and a completed attempt replaced by another before cancel. Verify no cross-project disclosure, extra launch or cancellation of the replacement.
+
+### Connection still required
+
+- After owner approval, route **only** GET and POST on the two paths above to [TaskControls.call/3](../../lib/agent_talk/task_controls.ex) after Web's loopback host and response headers, before the API origin filter and P1 catch-all. The feature delegates exact same-origin forms to `Browser.call/4`. Keep the existing three-field limit: the run form pairs both pins in one field. Add authorized entry links on the project page without granting new access to P1 readers.
+- Provide a server lookup for the separate `agent_talk_project` cookie. Return `nil` for unknown or revoked keys, otherwise `%{expires: monotonic_seconds, grants: MapSet.new([{project_id, action}, ...])}`. Actions are `:task_preview`, `:attempt_read`, `:submit` and `:cancel`. Owner decisions remain on grant issuance, lifetime, revocation and the permitted project/action pairs. Neither Review nor local browsing is an issuer.
+- [Handler tests](../../test/task_controls_test.exs) use synthetic sessions, registered Git fixtures, real SQLite and the CLI over loopback. No session issuer, route or test bypass ships here. Repeat the scenarios with real browser authorization, scripts disabled, keyboard and narrow screens before requesting merge.
 
 ## Acceptance
 
