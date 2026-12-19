@@ -10,7 +10,7 @@ A **project** represents one Git repository. The owner registers its checkout an
 
 ![A project has a specification with an execution plan. The plan lists Task 1, Task 2 and Task 3. Task 3 shows one attempt and its assessment.](design.svg)
 
-[Full-size diagram](design.svg) · [Typed records and detailed example](contracts.md) · [JSON Schema](../priv/schemas/workflow-v1.schema.json)
+[Full-size diagram](design.svg) · [Suggested types and worked example](contracts.md#suggested-types) · [JSON Schema](../priv/schemas/workflow-v1.schema.json)
 
 A project can have several specifications. A specification can have successive execution plans. The hub activates at most one plan per project. A task can have many attempts; each finished attempt gets at most one assessment. Never replace a failed attempt with a retry.
 
@@ -57,7 +57,7 @@ These are practices we chose from specific versions, not evidence that they redu
 | [Paseo handoff](https://github.com/getpaseo/paseo/blob/9ef2f5f61f59f5841f1f823cd02ac5eb0463f595/skills/paseo-handoff/SKILL.md#L25-L53) | Assume a fresh agent has no conversation history. | Supply only relevant decisions, constraints, paths and verified references, not the planning transcript. |
 | [Superpowers planning](https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/writing-plans/SKILL.md#L96-L109) and [review](https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/subagent-driven-development/SKILL.md#L8-L10) | Specify interfaces and tests; review each task and the combined change. | Require a domain review and a separate specification assessment. No automatic dispatch. |
 | [Ponytail](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail/SKILL.md#L23-L35) and [Anthropic code simplifier](https://github.com/anthropics/claude-plugins-official/blob/ceb9b72b4c4c20ad39efce780edd0aabe80ebce3/plugins/code-simplifier/agents/code-simplifier.md#L7-L14) | Reuse existing behavior and simplify the changed code without changing what it does. | Check every Build result. Leave already clear code alone. Rerun tests after edits. |
-| [Agent Skills review](https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-review-and-quality/SKILL.md#L26-L62) and [shipping](https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/shipping-and-launch/SKILL.md#L8-L23) | Review correctness and architecture; define success and recovery before rollout. | Select domain-specific risks. Separate readiness evidence, owner approval and live checks. |
+| [Agent Skills review](https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-review-and-quality/SKILL.md#L26-L62) and [shipping](https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/shipping-and-launch/SKILL.md#L8-L23) | Review correctness and architecture; define success and recovery before rollout. | Adapt the checklists as Markdown prompts only. Keep findings, independent assessment and owner approval separate. |
 
 The three categories, two assessment scopes and explicit server authority are **Agent Talk design choices**. See [prompt influences](prompts.md#design-references), [research and limitations](research/task-format.md#evidence-behind-the-choices) and the [full walkthrough](../WORKFLOW.md).
 

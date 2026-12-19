@@ -2,14 +2,24 @@
 
 [Project → Specification → Execution plan → Task → Attempt → Assessment](design.md) describes **where work belongs**. `category` says **why** we do it. `inputs` and `outputs` say **what** crosses the task boundary.
 
-| Work | Inputs | Outputs |
-|---|---|---|
-| Plan · specify | Project, request, existing behavior | Specification with acceptance scenarios |
-| Plan · estimate cost | Traffic assumptions, infrastructure design, unit prices | Monthly forecast with assumptions and range |
-| Plan · break down work | Reviewed specification, repository findings, decisions | Ordered `Task[]` |
-| Build · implement | Selected requirements, source revision, agreed interface | Patch with focused tests |
-| Build · review | Exact candidate, requirements, domain checks | Review report, not a decision or release authority |
-| Deploy · apply | Verified candidate, named target, separate authorization | Changed running system and deployment record |
+## Suggested types
+
+This is a proposal, not ten new schemas or workflow steps. Plan, Build and Deploy remain task categories.
+
+| Suggested type | Input | Output | Reuse |
+|---|---|---|---|
+| Project | Git repository | Project identity and context | Git |
+| Specification | Request, project context | Requirements and scenarios | OpenSpec: MUST, WHEN, THEN |
+| Execution Plan | Specification, codebase, constraints | Ordered `Task[]` | Spec Kit and Superpowers planning patterns |
+| Task | Objective, context, dependencies | Typed inputs, expected result and checks | Agent Talk JSON Schema |
+| Artifact | Task inputs | Code, document, schema, patch or PR | Native formats and Git |
+| Attempt | Task, execution profile | Execution state and result references | Agent Talk hub |
+| Review | Artifact, domain criteria | Findings and recommendations | Agent Skills guidance as Markdown prompts only |
+| Evidence | Actual result, independent checks | Recorded observations | Agent Talk evidence records |
+| Assessment | Task or specification, result, evidence | Verified or failed | Agent Talk assessment rules |
+| Deployment | Verified release, target, owner approval | Running revision and deployment record | Existing deployment tools |
+
+Use Markdown for human-authored documents, JSON Schema for structured records, Git for definitions and SQLite for execution state. A review report is an artifact, not an assessment. The [design comparison](design.md#where-the-design-comes-from) explains which practices we would reuse.
 
 [Workflow v1](../priv/schemas/workflow-v1.schema.json) defines **logical records**. Validate each JSON example separately, or select a type such as `#/$defs/task`. These synthetic examples are **not** API bodies, new CLI files or execution state to commit. See [current storage](#current-storage) before using the CLI.
 

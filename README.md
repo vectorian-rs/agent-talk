@@ -50,7 +50,7 @@ A Plan task can start directly in the project to create the first specification 
 
 One run is an **attempt**. A reviewer assesses its result independently. Then check the **whole candidate** against the specification: the form and handler can each pass tests but disagree on the route. Fix the mismatch before release. Approval for a specific artifact and target remains a separate owner decision.
 
-See the [detailed execution plan](docs/contracts.md#execution-plan-and-tasks) and [what we adopted from other projects](docs/design.md#where-the-design-comes-from).
+See the [suggested input and output types](docs/contracts.md#suggested-types), [detailed execution plan](docs/contracts.md#execution-plan-and-tasks) and [what we adopted from other projects](docs/design.md#where-the-design-comes-from).
 
 ## How we improve the process
 
@@ -78,7 +78,7 @@ A better prompt can remind an agent to check who opens a link. It cannot make a 
 | Tool selection | What is the smallest set of tools the task needs? Can we omit all tools when we supply the facts for planning? |
 | Tool speed | Do `fd` for finding files and `rg` for searching text reduce the time to finish a task? |
 | Editing tools | Does [Hashline](https://stencil.so/blog/the-harness-problem), which checks a line’s content before editing it, reduce failed edits and repeated reads? |
-| Skills and engineering methods | Does [Ponytail](https://ponytail.dev/) help the agent reuse the existing session check instead of building another one? |
+| Prompt instructions | Does guidance from [Ponytail](https://ponytail.dev/) help the agent reuse the existing session check instead of building another one? |
 
 Start with only the tools the task needs. Suppose the logs show that agents repeatedly search for a symbol, open several files and search again. Test a tool that returns the definition and its callers together. Keep it only if it improves verified delivery. Fewer calls alone do not prove that.
 

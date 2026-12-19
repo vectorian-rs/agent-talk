@@ -240,7 +240,9 @@ Use `--check-liveness` only with explicit temporal properties and fairness assum
 
 ## Design references
 
-These prompts summarize practices from the following sources. Compare the [workflow design choices](design.md#where-the-design-comes-from) with these prompt-specific adaptations. Each file contains only Markdown.
+We propose using Agent Skills as a source of **prompt text only**. For example, adapt review questions to the domain and [publish a Markdown prompt](#publish-a-prompt). We have no comparison showing that packaging the same instructions as a skill improves results in Agent Talk. No separate skill loader or format is proposed.
+
+Compare the [workflow design choices](design.md#where-the-design-comes-from) with these prompt-specific adaptations.
 
 | Reference | Adopt | Leave out |
 |---|---|---|
