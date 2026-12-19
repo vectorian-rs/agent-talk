@@ -4,8 +4,7 @@ defmodule AgentTalk.Execution do
 
   def resolve(config, id, project, status, task) do
     {plan, pack} = Checkout.resolve!(id, project, config.catalog, task)
-    true = Map.take(status, ~w(commit settings spec)) == Map.take(plan, ~w(commit settings spec))
-    true = plan["tasks"] == Enum.map(status["tasks"], &Map.delete(&1, "attempts"))
+    true = Checkout.matches?(plan, status)
     request = Map.take(pack.definition, ~w(harness model tools target))
 
     [{name, profile}] =

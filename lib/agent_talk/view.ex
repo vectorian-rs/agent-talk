@@ -36,6 +36,15 @@ defmodule AgentTalk.View do
   def reviews(rows, page, more, csrf), do: layout("Review", review_list(rows, page, more, csrf))
   def result(details, csrf), do: layout("Review", review_result(details, csrf))
 
+  @doc "Wrap compiled, already escaped feature HTML in the shared project layout."
+  def project_page(body), do: layout("Projects", body)
+  def project_login(pending, message), do: project_page(project_sign_in(pending, message))
+  def projects(rows, csrf), do: project_page(project_list(rows, csrf))
+  def project(id, overview), do: project_page(project_detail(id, overview))
+
+  def project_error,
+    do: project_page(~s(<h1>Project unavailable</h1><a href="/projects">Back to projects</a>))
+
   def review_error(message),
     do:
       layout(
@@ -66,6 +75,9 @@ defmodule AgentTalk.View do
         summary: [:active, :stats, :rows, :groups],
         runs: [:project, :state, :page, :rows, :more, :states],
         login: [:message],
+        project_sign_in: [:pending, :message],
+        project_list: [:rows, :csrf],
+        project_detail: [:id, :overview],
         review_list: [:rows, :page, :more, :csrf],
         review_result: [:d, :csrf],
         attempts: [:rows]

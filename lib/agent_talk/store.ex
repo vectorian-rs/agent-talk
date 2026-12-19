@@ -20,6 +20,13 @@ defmodule AgentTalk.Store do
   def available?(bindings), do: GenServer.call(__MODULE__, {:available, bindings})
   def evidence(id, bytes), do: GenServer.call(__MODULE__, {:evidence, id, bytes})
 
+  # Server only. No API or CLI issuer pending owner review.
+  def project_login?, do: GenServer.call(__MODULE__, :project_login?)
+  def project_code(ids) when is_list(ids), do: GenServer.call(__MODULE__, {:project_code, ids})
+
+  def project_access(key, action) when is_binary(key),
+    do: GenServer.call(__MODULE__, {:project_access, :crypto.hash(:sha256, key), action})
+
   def review_code, do: GenServer.call(__MODULE__, :review_code)
 
   def review(key, action) when is_binary(key),
@@ -71,6 +78,7 @@ defmodule AgentTalk.Store do
       config: config,
       otlp_port: config.otlp_port,
       purge_cursor: 0,
+      projects: nil,
       review: nil
     }
 
@@ -117,6 +125,48 @@ defmodule AgentTalk.Store do
 
   def handle_call({:cancel, _}, _, s), do: {:reply, false, s}
 
+  def handle_call(:project_login?, _, s) do
+    now = System.monotonic_time(:second)
+    pending = match?({%{kind: :code, expires: expires}, _} when expires > now, s.projects)
+    {:reply, pending, s}
+  end
+
+  def handle_call({:project_code, ids}, _, s) do
+    code = new_id()
+    ids = Map.take(s.config.projects, ids) |> Map.keys() |> Enum.sort()
+    {:reply, code, %{s | projects: {access(:code, code, 120), ids}}}
+  end
+
+  def handle_call({:project_access, digest, op}, _, s) do
+    with {grant, ids} <- s.projects, true <- valid_access?(grant, digest, op) do
+      case op do
+        :login ->
+          key = new_id()
+          {:reply, {:ok, key}, %{s | projects: {access(:session, key, 900), ids}}}
+
+        :logout ->
+          {:reply, :ok, %{s | projects: nil}}
+
+        :project_list ->
+          rows =
+            for id <- ids do
+              active = query(s.db, "SELECT 1 FROM plans WHERE project=? LIMIT 1", [id]) != []
+              {id, active}
+            end
+
+          {:reply, {:ok, rows}, s}
+
+        :project_read ->
+          {:reply, {:ok, ids}, s}
+
+        _ ->
+          {:reply, :unauthorized, s}
+      end
+    else
+      _ -> {:reply, :unauthorized, s}
+    end
+  end
+
   # Serialize code exchange, revocation and review operations with the records they protect.
   def handle_call(:review_code, _, s) do
     code = new_id()
@@ -124,11 +174,7 @@ defmodule AgentTalk.Store do
   end
 
   def handle_call({:review, digest, op}, from, s) do
-    kind = if op == :login, do: :code, else: :session
-
-    with %{kind: ^kind, digest: expected, expires: expires} <- s.review,
-         true <-
-           expires > System.monotonic_time(:second) and :crypto.hash_equals(expected, digest) do
+    if valid_access?(s.review, digest, op) do
       case op do
         :login ->
           key = new_id()
@@ -161,7 +207,7 @@ defmodule AgentTalk.Store do
           handle_call({:assess, id, outcome, refs}, from, s)
       end
     else
-      _ -> {:reply, :unauthorized, s}
+      {:reply, :unauthorized, s}
     end
   end
 
@@ -297,6 +343,13 @@ defmodule AgentTalk.Store do
     end
   end
 
+  defp valid_access?(nil, _, _), do: false
+
+  defp valid_access?(grant, digest, op) do
+    grant.kind == if(op == :login, do: :code, else: :session) and
+      grant.expires > System.monotonic_time(:second) and :crypto.hash_equals(grant.digest, digest)
+  end
+
   defp access(kind, key, lifetime),
     do: %{
       kind: kind,
@@ -374,14 +427,15 @@ defmodule AgentTalk.Store do
   defp status(db, project) do
     with {revision, plan} <- latest(db, project) do
       sql =
-        "SELECT task,id,state,outcome,output,reference FROM planned JOIN history USING(id) LEFT JOIN evidence USING(id) WHERE revision=? ORDER BY seq"
+        "SELECT task,id,state,outcome,output,reference,exit_code FROM planned JOIN history USING(id) LEFT JOIN evidence USING(id) WHERE revision=? ORDER BY seq"
 
       attempts =
         query(db, sql, [revision])
-        |> Enum.group_by(&hd/1, fn [_, id, state, outcome, output, reference] ->
+        |> Enum.group_by(&hd/1, fn [_, id, state, outcome, output, reference, exit] ->
           %{
             "id" => id,
             "state" => state,
+            "exit" => exit,
             "outcome" => outcome,
             "output" => output,
             "evidence" => reference

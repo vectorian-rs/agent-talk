@@ -1,0 +1,23 @@
+<div class="heading">
+  <h1>Projects</h1>
+  <form method="post" action="/projects">
+    <input type="hidden" name="csrf" value="<%= h(csrf) %>">
+    <button name="logout" value="1">Sign out of projects</button>
+  </form>
+</div>
+<section>
+  <%= if rows == [] do %>
+    <p>No registered projects are available with this access.</p>
+  <% else %>
+    <h2>Registered projects</h2>
+    <p>Select a project to inspect its active plan and verified progress.</p>
+    <ul class="projects">
+      <%= for {id, active} <- rows do %>
+        <li class="heading">
+          <a href="/projects/<%= h(id) %>"><%= h(id) %></a>
+          <p><%= if active, do: "Active plan", else: "No active plan" %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

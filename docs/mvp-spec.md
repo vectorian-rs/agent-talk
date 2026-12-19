@@ -95,7 +95,7 @@ The CLI sends `project_id` and `root_digest` (SHA-256 of the canonical absolute 
 
 #### Requests
 
-`agent-talk status` sends only the inferred project fields. Return the active plan revision and ordered task IDs with their dependencies, attempt IDs, execution states and assessments. Report no active plan explicitly. A successful exit alone never marks a task verified. Reading status never starts work.
+`agent-talk status` sends only the inferred project fields. Return the active plan revision and ordered task IDs with their dependencies, attempt IDs, execution states, exit codes and assessments. Report no active plan explicitly. A successful exit alone never marks a task verified. Reading status never starts work.
 
 1. `agent-talk preview TASK` sends the inferred project fields plus `task_id`. Resolve the [selected task](tasks.md#runtask-contract) and its explicit dependencies on the server. Return the selected task, target, resolved input references, prompt and manifest, execution profile, effective permissions and the two pins below. Preview neither grants authority nor starts work.
 2. `agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID` sends the same selection plus `prompt_pin`, `task_pin` and `request_id`. Reject client-supplied task text, selections, paths, input bindings and approvals. Apply the same deduplication, capacity, stdin and HTTP 202 rules as `run`. Return the original attempt ID on identical retries without re-executing.

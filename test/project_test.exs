@@ -245,6 +245,151 @@ defmodule AgentTalk.ProjectTest do
     {code, Map.new(headers), body}
   end
 
+  test "project navigation requires separate access", ctx do
+    assert {200, _, home} = browser(ctx, "/")
+    assert home =~ ~s(href="/projects")
+    assert {401, _, _} = browser(ctx, "/projects/p1")
+    review = sign_in(ctx)
+    assert {401, _, _} = browser(ctx, "/projects/p1", review)
+
+    assert {401, _, _} =
+             browser(ctx, "/projects/p1", String.replace(review, "_review", "_projects"))
+  end
+
+  defp project_login(ctx, ids) do
+    code = Store.project_code(ids)
+    assert {403, _, _} = browser(ctx, "/projects", "", %{code: code}, "null")
+    assert {303, headers, _} = browser(ctx, "/projects", "", %{code: code})
+    assert headers[~c"location"] == ~c"/projects"
+    header = to_string(headers[~c"set-cookie"])
+    for attr <- ["HttpOnly", "SameSite=Strict", "path=/projects"], do: assert(header =~ attr)
+    assert {403, _, _} = browser(ctx, "/projects", "", %{code: code})
+    hd(String.split(header, ";"))
+  end
+
+  test "project access is scoped, revocable and cannot review or execute", ctx do
+    assert {200, _, public} = browser(ctx, "/projects")
+    refute public =~ "Project code"
+    cookie = project_login(ctx, ["missing"])
+    assert {200, _, empty} = browser(ctx, "/projects", cookie)
+    assert empty =~ "No registered projects"
+    scoped = project_login(ctx, ["p1"])
+    assert {401, _, _} = browser(ctx, "/projects/p1", cookie)
+    assert {200, _, list} = browser(ctx, "/projects", scoped)
+    assert list =~ "/projects/p1"
+    refute list =~ "/projects/p2"
+    assert {404, _, denied} = browser(ctx, "/projects/p2", scoped)
+    assert {404, _, ^denied} = browser(ctx, "/projects/missing", scoped)
+    assert {403, _, _} = browser(ctx, "/projects/p1", scoped, %{action: "run"})
+    assert {401, _, _} = browser(ctx, "/tasks/run", scoped)
+
+    assert {200, _, review} =
+             browser(ctx, "/review", String.replace(scoped, "_projects", "_review"))
+
+    assert review =~ "agent-talk review"
+    assert {403, _, _} = browser(ctx, "/projects", scoped, %{logout: 1, csrf: "wrong"})
+    assert {303, _, _} = browser(ctx, "/projects", scoped, %{logout: 1, csrf: csrf(list)})
+    assert {401, _, _} = browser(ctx, "/projects/p1", scoped)
+    cookie = project_login(ctx, ["p1"])
+
+    :sys.replace_state(Store, fn %{projects: {grant, ids}} = state ->
+      %{state | projects: {%{grant | expires: System.monotonic_time(:second) - 1}, ids}}
+    end)
+
+    assert {401, _, _} = browser(ctx, "/projects/p1", cookie)
+    assert {[], []} = Store.snapshot()
+  end
+
+  test "a matching commit alone cannot authorize a different task set", ctx do
+    ctx = review(ctx)
+    plan = json(ctx, ["activate"])
+    ctx = review(ctx, ["B1"])
+    cookie = project_login(ctx, ["p1"])
+    assert {409, _, stale} = browser(ctx, "/projects/p1", cookie)
+    assert stale =~ "Plan unavailable"
+    refute stale =~ "Sign in once."
+    assert plan == json(ctx, ["status"])
+  end
+
+  test "browse pinned requirements, dependency checks and replacement through the hub", ctx do
+    spec = Path.join(ctx.root, ".agent-talk/specs/auth.md")
+    File.write!(spec, "Decision: POST only. <script>alert(1)</script>")
+    ctx = policy(%{ctx | commit: commit(ctx.root)})
+    plan = json(ctx, ["activate"])["plan"]
+    preview = json(ctx, ~w(preview B1))
+    ctx = approve(ctx, preview)
+    {out, 0} = cli(ctx, run_args(preview, "browse"))
+    id = String.trim(out)
+    assert finished(ctx, id)["exit"] == 0
+    assert File.read!(Path.join(ctx.tmp_dir, "received")) == preview["input"]
+    cookie = project_login(ctx, ~w(p2 p1))
+    assert {200, _, list} = browser(ctx, "/projects", cookie)
+    for name <- ~w(p1 p2), do: assert(list =~ "/projects/" <> name)
+    assert list =~ "Active plan"
+    assert list =~ "No active plan"
+    assert {200, _, empty} = browser(ctx, "/projects/p2", cookie)
+    assert empty =~ "No active plan"
+    status = json(ctx, ["status"])
+    assert {200, headers, page} = browser(ctx, "/projects/p1", cookie)
+    assert headers[~c"cache-control"] == ~c"no-store"
+
+    for value <- [
+          ctx.commit,
+          plan["revision"],
+          "Decision: POST only. &lt;script&gt;",
+          "0 of 2",
+          "Exit 0 · Unassessed",
+          "Depends on <strong>B1",
+          "Blocked: independent verification required"
+        ],
+        do: assert(page =~ value)
+
+    for secret <- [
+          "<script>",
+          ctx.root,
+          ctx.raw["token"],
+          preview["prompt_pin"],
+          preview["task_pin"],
+          id,
+          preview["task"]["task_description"]["objective"]
+        ],
+        do: refute(page =~ secret)
+
+    assert json(ctx, ["status"]) == status
+    output = Prompts.hash("revision")
+    evidence = Prompts.hash("checked fixture input")
+
+    assert {"", 0} =
+             cli(ctx, ["assess", id, "verified", "--output", output, "--evidence", evidence])
+
+    assert {200, _, updated} = browser(ctx, "/projects/p1", cookie)
+    assert updated =~ "1 of 2"
+    assert updated =~ "Blocked: select a verified result"
+    refute updated =~ evidence
+    raw = put_in(ctx.raw, ["projects", "p1", "bindings"], %{"B2" => %{"B1" => id}})
+    ctx = review(%{ctx | raw: raw})
+    assert {401, _, _} = browser(ctx, "/projects/p1", cookie)
+    cookie = project_login(ctx, ["p1"])
+    File.write!(spec, "Replacement requirements")
+    next = commit(ctx.root)
+    assert {200, _, pinned} = browser(ctx, "/projects/p1", cookie)
+    assert pinned =~ "Verified references selected"
+    refute pinned =~ "Replacement requirements"
+    ctx = review(%{ctx | commit: next})
+    cookie = project_login(ctx, ["p1"])
+    assert {409, _, stale} = browser(ctx, "/projects/p1", cookie)
+    for value <- ["Replacement requirements", "1 of 2", "Decision:"], do: refute(stale =~ value)
+    replacement = json(ctx, ["activate"])
+    assert {200, _, fresh} = browser(ctx, "/projects/p1", cookie)
+    assert fresh =~ "Replacement requirements"
+    assert fresh =~ "0 of 2"
+    refute fresh =~ plan["revision"]
+    refute fresh =~ "Attempt 1"
+    assert json(ctx, ["status"]) == replacement
+    assert {_, [_]} = Store.snapshot()
+    assert git(ctx.root, ~w(status --porcelain)) == ""
+  end
+
   defp sign_in(ctx) do
     {out, 0} = cli(ctx, ["review"])
     code = String.trim(out)
@@ -467,6 +612,10 @@ defmodule AgentTalk.ProjectTest do
 
     assert {_, 1} = cli(ctx, ~w(preview B2))
     assert {_, 1} = cli(ctx, run_args(b, "expired"))
+    assert {200, _, page} = browser(ctx, "/projects/p1", project_login(ctx, ["p1"]))
+    assert page =~ "1 of 2"
+    assert page =~ "Blocked: result or evidence unavailable"
+    for private <- ["private-checks", report, output, evidence], do: refute(page =~ private)
     assert json(ctx, ["show", id])["outcome"] == "verified"
 
     for private <- ["private-checks", "private-unlisted", "after ✓", report],
