@@ -82,7 +82,7 @@ After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id exam
 
 [Attempts](http://127.0.0.1:4737/runs) shows up to 100 attempts per page, newest first. Enter an exact project ID, choose a state or combine both. Bookmark the resulting URL, for example [finished attempts for p1](http://127.0.0.1:4737/runs?project=p1&state=finished). Use **Refresh** to read the latest state. Times are UTC. A dash means no value was recorded.
 
-Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the CLI to start or cancel work. Open **Review** for private results. The [planned project pages](implementation/05a-dashboard.md#page-map) are not available yet.
+Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the CLI to start or cancel work. Open **Review** for private results. [Project browsing](#browse-projects-locally) requires a separate opt-in per registration.
 
 ### Review in the browser
 
@@ -93,6 +93,16 @@ Both pages are read-only and available to local users without a credential. They
 5. Choose **Verified** or **Failed** and record the decision once. Leave the decision open if you lack evidence. It does not approve or start anything. Sign out when finished.
 
 Review grants access to approved results and assessment across the hub for 15 minutes or until sign-out or restart. Use a trusted local browser and host: HTTP cookies are not isolated by port. Do not share the code, session or screen. Task bodies and stdin remain CLI/API-only. Both review and the public dashboard work without scripts.
+
+## Browse projects locally
+
+In the private server configuration, add `"local_browsing": true` inside each project registration you want to share. Restart the hub and open [Projects](http://127.0.0.1:4737/projects). No sign-in or cookie is needed. Remove the field or set it to `false` and restart to disable sharing. The default is off.
+
+**Anyone who can reach the loopback listener can read enabled projects.** Use this only on a trusted development machine. Do not forward the port. This setting grants no access to private Review pages, API operations or execution controls.
+
+Select a registration in **Projects**. A project can have no active plan. Otherwise check the pinned Git commit and plan revision. The page shows the specification as text, including decisions recorded there, plus task targets, order and dependencies. Keep secrets and private instructions out of approved specifications. Private task descriptions are not a source of browser-visible decisions.
+
+An exit code describes execution. Only independent verification counts toward progress. A verified result still needs a server-selected binding with available result and evidence references. References do not integrate code or authorize a run. Refresh to see changes. If the registration and active revision disagree, the page withholds the combined view. Ask the owner to check the pinned definitions; browsing never activates a plan.
 
 ## Activate a reviewed plan
 

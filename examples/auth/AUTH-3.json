@@ -6,7 +6,7 @@
   "harness": "pi",
   "model": "coding",
   "tools": ["read", "edit", "write", "bash"],
-  "prompts": ["build/implement-backend"],
+  "prompts": ["build/01af86549eb8-implement-backend.md"],
   "task_description": {
     "objective": "Show a confirmation page when a user opens a sign-in link.",
     "acceptance": [

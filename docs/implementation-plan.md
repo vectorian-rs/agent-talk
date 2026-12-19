@@ -19,7 +19,7 @@ See the [current implementation](mvp-verification.md), [browser permissions](mvp
 
 ## Parallel development
 
-P1–P3 can start from the same approved `main` commit in three isolated sessions. Each PR targets `main` directly. Do not build on another agent's branch. This is a development arrangement, not concurrent hub execution.
+P1 is available through [opt-in local browsing](hub.md#browse-projects-locally). P2 and P3 can develop independently from `main` in isolated sessions. Each PR targets `main` directly. Do not build on another agent's branch. This is a development arrangement, not concurrent hub execution.
 
 | Agent | Owns during parallel work | Independent fixture |
 |---|---|---|
@@ -27,11 +27,11 @@ P1–P3 can start from the same approved `main` commit in three isolated session
 | P2 | Planning forms, draft validation and export | A request and pinned repository, no active plan |
 | P3 | Task preview, attempt status and explicit controls | An owner-activated plan and a synthetic command |
 
-Only P1 edits shared routing, session handling, layout and CSS during parallel work. P2 and P3 develop their own handlers, templates and tests against the existing server. Test feature handlers with synthetic requests; never add a production authentication bypass. Report shared changes needed rather than copying another branch.
+Use the [P1 integration contract](implementation/p1-project-navigation.md#integration) for shared routing, sessions and layout. Local browsing grants no authoring or execution access. P2 and P3 develop their own handlers, templates and tests against the existing server. Test feature handlers with synthetic requests; never add a production authentication bypass. Report shared changes needed rather than copying another branch.
 
 Use the [page map](implementation/05a-dashboard.md#page-map) as the handoff. Each feature accepts a Plug request and returns a response. The server checks the action and supplies the authorized project from registration, never from form data. P2 exports Git files, not execution state. P3 reads only an activated plan, never P2 drafts.
 
-**Integrate one at a time.** Review the documentation and permission boundary first. Land P1 before connecting P2 or P3. Update each remaining branch from the latest merged `main`, connect only its own routes and rerun the real browser and CLI checks before requesting merge. Handler tests alone are not acceptance. P3 does not require P2 to create a plan.
+**Integrate one at a time.** Review the documentation and permission boundary first. Update each remaining branch from the latest merged `main`, connect only its own routes and rerun the real browser and CLI checks before requesting merge. Handler tests alone are not acceptance. P3 does not require P2 to create a plan.
 
 ## Server milestones
 

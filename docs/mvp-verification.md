@@ -6,9 +6,9 @@ The [contract tests](../test/contracts_test.exs) preview the documented tasks an
 
 ## Product status
 
-The [roadmap](implementation-plan.md#product-roadmap) describes intended capabilities, not shipped pages. The [CLI](hub.md) already supports activation, preview, execution, status and cancellation. The browser supports a public dashboard and private result review. Project navigation, draft authoring and browser task controls remain open. Named file retention is not Git integration. A verified attempt is not a specification review.
+The [roadmap](implementation-plan.md#product-roadmap) tracks both shipped and proposed capabilities. The [CLI](hub.md) already supports activation, preview, execution, status and cancellation. The browser supports a public dashboard, private result review and opt-in local project browsing. Draft authoring and browser task controls remain open. Named file retention is not Git integration. A verified attempt is not a specification review.
 
-For each new page, test direct navigation, normal use and refusal through the loopback server. Try a public visitor, a review-only session, the wrong project, an expired grant and an authorized operator. Prove rejected requests leave Git and execution state unchanged. Record the tested revision and evidence before marking a feature complete.
+For P2 and P3, test direct navigation, normal use and refusal through the loopback server. Try a public visitor, a review-only session, the wrong project, an expired grant and an authorized operator. Prove rejected requests leave Git and execution state unchanged. Record the tested revision and evidence before marking a feature complete.
 
 ## Findings
 
@@ -33,6 +33,12 @@ mix compile --warnings-as-errors
 mix test --warnings-as-errors --seed 27
 mix hex.audit
 ~~~
+
+### Project navigation (P1)
+
+[Loopback tests](../test/project_test.exs) use per-registration [local browsing](hub.md#browse-projects-locally) and the CLI. Two registrations include one without a plan. The tests distinguish unassessed exit 0, independent verification, missing bindings and expired evidence. They check stale task sets and replacement commits, escaped markup, default denial, disabled registrations with a review cookie, invalid settings, origin/host/peer checks, rejected writes and unchanged attempts and Git state.
+
+A separate Brave check with JavaScript disabled exercised cookie-free direct navigation, keyboard focus and activation, project selection, back/forward and widths from 320 to 1280 pixels. This does not close general accessibility or release gates.
 
 ### Local result checks
 

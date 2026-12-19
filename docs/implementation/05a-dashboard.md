@@ -18,12 +18,12 @@ Adapt the OpexOpt workspace style: Source Serif 4 headings, IBM Plex Sans body, 
 | 5a | `/runs` | Which attempts match a project and execution state? | Loopback summary |
 | 5b | `/review` | Which attempt should I inspect? | Sign-in or private list |
 | 5b | `/review/:id` | What did it produce and what did I verify? | Private review |
-| P1 | `/projects` and `/projects/:id` | What is planned, verified or blocked? | Project read |
+| P1 | `/projects` and `/projects/:id` | What is planned, verified or blocked? | [Local opt-in](../hub.md#browse-projects-locally) |
 | P2 | `/projects/:id/plan` | What behavior and tasks should I propose? | Draft authoring |
 | P3 | `/projects/:id/tasks/:task` | What would run with which permissions? | Preview |
 | P3 | `/projects/:id/attempts/:attempt` | What happened to this attempt? | Attempt read |
 
-Only 5a and 5b exist today. [P1–P3](../implementation-plan.md#parallel-development) are proposals subject to [separate access checks](../mvp-spec.md#proposed-project-access). Submission and cancellation each require an explicit authorized POST, never a link. Comparisons are deferred.
+5a, 5b and P1 are available. [P2 and P3](../implementation-plan.md#parallel-development) are proposals subject to [separate access checks](../mvp-spec.md#proposed-project-access). Submission and cancellation each require an explicit authorized POST, never a link. Comparisons are deferred.
 
 ## Change and verify
 
