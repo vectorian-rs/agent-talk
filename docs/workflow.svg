@@ -25,7 +25,7 @@
   <path class="rule" marker-end="url(#arrow)" d="M315 546V575"/>
   <rect x="28" y="104" width="574" height="82" rx="9" fill="#e2ebf8"/>
   <text x="48" y="136" class="head">Plan · Decide what and how</text>
-  <text x="48" y="166">Review the specification, interfaces and ordered tasks.</text>
+  <text x="48" y="166">Write the specification and a detailed execution plan.</text>
   <rect x="28" y="216" width="574" height="132" rx="9" fill="#dcefe7"/>
   <text x="48" y="249" class="head green">Build · One task at a time</text>
   <text x="48" y="285">Implement and test. Simplify and retest.</text>

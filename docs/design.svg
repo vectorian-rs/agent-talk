@@ -1,46 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="634" viewBox="0 0 920 634" role="img" aria-labelledby="title desc">
-  <title id="title">Project structure and task categories</title>
-  <desc id="desc">The web repository contains a sign-in specification. Its execution plan lists OPEN, CONFIRM, PROXY and DEV. OPEN has a finished attempt and a verified assessment. Two Plan tasks belong directly to the project and create the specification and execution plan.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="624" viewBox="0 0 920 624" role="img" aria-labelledby="title desc">
+  <title id="title">Project structure</title>
+  <desc id="desc">A project is a Git repository. Its specification has an execution plan with Task 1, Task 2 and Task 3. Task 3 is expanded to show an attempt and its assessment. Any task can have attempts.</desc>
   <style>
     text { font: 18px Arial, sans-serif; fill: #223330 }
     .title { font: bold 30px Georgia, serif }
     .head { font: bold 22px Arial, sans-serif }
-    .label { font: bold 15px monospace; letter-spacing: 1px; fill: #475b57 }
     .box { fill: #fff; stroke: #ccd6d2; stroke-width: 1.5 }
     .rule { fill: none; stroke: #627976; stroke-width: 2 }
-    .green { fill: #075c47 }
-    .rust { fill: #934116 }
   </style>
-  <rect width="920" height="634" rx="16" fill="#f7f8f5"/>
-  <text x="28" y="46" class="title">Where work belongs</text>
-  <rect x="28" y="68" width="864" height="56" rx="8" fill="#dcefe7"/>
-  <text x="48" y="103" class="head green">Project</text>
-  <text x="214" y="102">web · Git repository</text>
-  <path class="rule" d="M52 124V175H75 M98 202V252H120 M144 279V532H168 M144 328H168 M144 396H168 M144 464H168 M790 124V148"/>
-  <rect class="box" x="75" y="148" width="482" height="54" rx="8"/>
-  <text x="94" y="182" class="head">Specification</text>
-  <text x="280" y="181">Sign in by email</text>
-  <rect class="box" x="120" y="225" width="437" height="54" rx="8"/>
-  <text x="138" y="259" class="head">Execution plan</text>
-  <text x="330" y="258">Ordered tasks</text>
+  <rect width="920" height="624" rx="16" fill="#f7f8f5"/>
+  <text x="28" y="46" class="title">Project structure</text>
+  <path class="rule" d="M50 122V162H72 M94 188V228H116 M138 254V426H160 M138 294H160 M138 360H160 M182 452V492H204 M226 518V558H248"/>
+  <rect x="28" y="70" width="864" height="52" rx="8" fill="#dcefe7"/>
+  <text x="46" y="104" class="head">Project</text>
+  <text x="436" y="103">Git repository</text>
+  <rect x="72" y="136" width="820" height="52" rx="8" fill="#e2ebf8"/>
+  <text x="90" y="170" class="head">Specification</text>
+  <text x="436" y="169">Requirements and acceptance scenarios</text>
+  <rect x="116" y="202" width="776" height="52" rx="8" fill="#e2ebf8"/>
+  <text x="134" y="236" class="head">Execution Plan</text>
+  <text x="436" y="235">Ordered list of tasks</text>
   <g class="box">
-    <rect x="168" y="301" width="389" height="54" rx="8"/>
-    <rect x="168" y="369" width="389" height="54" rx="8"/>
-    <rect x="168" y="437" width="389" height="54" rx="8"/>
-    <rect x="168" y="505" width="389" height="54" rx="8"/>
+    <rect x="160" y="268" width="250" height="52" rx="8"/>
+    <rect x="160" y="334" width="250" height="52" rx="8"/>
+    <rect x="160" y="400" width="250" height="52" rx="8"/>
+    <rect x="204" y="466" width="688" height="52" rx="8"/>
+    <rect x="248" y="532" width="644" height="52" rx="8"/>
   </g>
-  <text x="187" y="335">1 · OPEN</text><text x="451" y="334" class="label green">BUILD</text>
-  <text x="187" y="403">2 · CONFIRM</text><text x="451" y="402" class="label green">BUILD</text>
-  <text x="187" y="471">3 · PROXY</text><text x="451" y="470" class="label green">BUILD</text>
-  <text x="187" y="539">4 · DEV</text><text x="451" y="538" class="label rust">DEPLOY</text>
-  <rect x="600" y="148" width="292" height="131" rx="8" fill="#e2ebf8"/>
-  <text x="618" y="178" class="label">PROJECT-LEVEL TASKS</text>
-  <text x="618" y="212">Plan · Write the specification</text>
-  <text x="618" y="247">Plan · Break down the work</text>
-  <path class="rule" d="M557 328H600 M746 355V388"/>
-  <rect class="box" x="600" y="301" width="292" height="54" rx="8"/>
-  <text x="618" y="335" class="head">Attempt</text><text x="772" y="334">Finished</text>
-  <rect x="600" y="388" width="292" height="54" rx="8" fill="#dcefe7"/>
-  <text x="618" y="422" class="head green">Assessment</text><text x="772" y="421">Verified</text>
-  <text x="28" y="604">One verified attempt does not verify the whole specification or authorize a deployment.</text>
+  <text x="178" y="302" class="head">Task 1</text>
+  <text x="178" y="368" class="head">Task 2</text>
+  <text x="178" y="434" class="head">Task 3</text>
+  <text x="436" y="342">Each task has one checkable result.</text>
+  <text x="436" y="374">Any task can have multiple attempts.</text>
+  <text x="222" y="500" class="head">Attempt</text>
+  <text x="436" y="499">One run in a fresh session</text>
+  <text x="266" y="566" class="head">Assessment</text>
+  <text x="436" y="565">Independent decision on that attempt</text>
 </svg>

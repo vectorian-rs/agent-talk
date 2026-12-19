@@ -8,7 +8,7 @@ Three questions describe a task: **Where does it belong? What kind of work is it
 
 A **project** represents one Git repository. The owner registers its checkout and settings. The **specification** describes what must be true. The **execution plan** is an ordered array of tasks for that specification. Each **task** asks for one independently checkable result. An **attempt** is one explicit run in a fresh session. An **assessment** records an independent decision on that attempt.
 
-![Project, specification, execution plan, tasks, attempts and assessments. Project-level Plan tasks can write the specification and execution plan before either exists.](design.svg)
+![A project has a specification with an execution plan. The plan lists Task 1, Task 2 and Task 3. Task 3 shows one attempt and its assessment.](design.svg)
 
 [Full-size diagram](design.svg) · [Typed records and detailed example](contracts.md) · [JSON Schema](../priv/schemas/workflow-v1.schema.json)
 

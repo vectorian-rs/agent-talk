@@ -66,6 +66,8 @@ A second project-level Plan task turns the reviewed specification into an **orde
 
 ### Decisions made during planning
 
+The names below belong only to this sign-in example. The frontend task (`OPEN`) displays a form. The backend task (`CONFIRM`) handles submission. The infrastructure task (`PROXY`) defines how requests reach the app. A separate deployment task (`DEV`) changes the running development environment. These are not required tasks or categories.
+
 In this example the repository already has a session store, CSRF protection, a test mailbox and a dev reverse proxy. Reuse them. Opening the link is read-only. The form posts to `/sign-in/confirm` with a token and CSRF field. The proxy must forward both routes unchanged. Only a successful atomic claim creates a session. No new service, production access or credentials. If these assumptions are false, stop and revise the plan.
 
 Review the array first. The **activated** record (`#/$defs/executionPlan`) adds project and spec IDs, the Git `commit` fixing the spec, source and definitions, and the `revision` assigned by the hub. This example includes a separately authorized deployment; omit it when delivery ends at a patch.
