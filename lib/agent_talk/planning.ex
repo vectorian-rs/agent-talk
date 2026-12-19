@@ -112,25 +112,27 @@ defmodule AgentTalk.Planning do
          true <- name in ~w(scenarios tasks),
          group = String.to_existing_atom(name),
          rows = Map.fetch!(draft, group),
-         {:ok, changed} <- change(rows, op, index) do
-      render(conn, auth, Map.put(draft, group, changed), [], 200)
+         {:ok, changed, focus} <- change(rows, op, index) do
+      render(conn, auth, Map.put(draft, group, changed), [], 200, {:focus, group, focus})
     else
       :full -> render(conn, auth, draft, ["Use at most #{@limit} rows per section."], 422)
       _ -> send_resp(conn, 400, "Unknown planning action.")
     end
   end
 
-  defp change(rows, "add", []) when length(rows) < @limit, do: {:ok, rows ++ [%{}]}
+  defp change(rows, "add", []) when length(rows) < @limit,
+    do: {:ok, rows ++ [%{}], length(rows) + 1}
+
   defp change(_, "add", []), do: :full
 
   defp change(rows, op, [id]) when byte_size(id) <= 2 do
     case Integer.parse(id) do
       {i, ""} when i > 0 and i <= length(rows) and op == "remove" ->
-        {:ok, List.delete_at(rows, i - 1)}
+        {:ok, List.delete_at(rows, i - 1), min(i, length(rows) - 1)}
 
       {i, ""} when i > 1 and i <= length(rows) and op == "up" ->
         {row, rest} = List.pop_at(rows, i - 1)
-        {:ok, List.insert_at(rest, i - 2, row)}
+        {:ok, List.insert_at(rest, i - 2, row), i - 1}
 
       _ ->
         :error
@@ -195,8 +197,43 @@ defmodule AgentTalk.Planning do
   end
 
   defp render(conn, auth, draft, errors, status, result \\ nil) do
-    body = form(auth.project_id, auth.csrf, draft, errors, result)
-    conn |> put_resp_content_type("text/html") |> send_resp(status, body)
+    {activities, extras} =
+      auth.catalog.by_path
+      |> Enum.sort_by(&elem(&1, 1))
+      |> Enum.split_with(fn {_, key} -> AgentTalk.Prompts.activity?(key) end)
+
+    targets = Map.keys(auth.project.guidance["targets"]) |> Enum.sort()
+    body = form(auth.project_id, auth.csrf, draft, errors, result, activities, extras, targets)
+
+    conn
+    |> put_resp_content_type("text/html")
+    |> send_resp(status, AgentTalk.View.project_page(body))
+  end
+
+  defp hint(group, key, value, checked) do
+    cond do
+      byte_size(value) > 4096 ->
+        "Shorten this field to 4096 bytes."
+
+      key == "questions" and String.trim(value) != "" ->
+        "Unresolved — move decisions into the specification and clear this field."
+
+      not checked ->
+        nil
+
+      Draft.required?(key) and String.trim(value) == "" ->
+        "Required before export."
+
+      key in ~w(spec id) and not AgentTalk.Plan.label?(String.trim(value)) ->
+        "Use 1–40 letters, digits, underscores or hyphens."
+
+      group != :spec and key not in ~w(context covers tools depends_on prompts) and
+          String.contains?(String.trim(value), ["\n", "\r"]) ->
+        "Use a single line."
+
+      true ->
+        nil
+    end
   end
 
   defp h(value), do: Plug.HTML.html_escape(to_string(value))
@@ -205,7 +242,7 @@ defmodule AgentTalk.Planning do
     :defp,
     :form,
     Path.join(__DIR__, "planning/form.html.eex"),
-    [:id, :csrf, :draft, :errors, :result],
+    [:id, :csrf, :draft, :errors, :result, :activities, :extras, :targets],
     trim: true
   )
 end

@@ -98,7 +98,7 @@ Review grants access to approved results and assessment across the hub for 15 mi
 
 In the private server configuration, add `"local_browsing": true` inside each project registration you want to share. Restart the hub and open [Projects](http://127.0.0.1:4737/projects). No sign-in or cookie is needed. Remove the field or set it to `false` and restart to disable sharing. The default is off.
 
-**Anyone who can reach the loopback listener can read enabled projects.** Use this only on a trusted development machine. Do not forward the port. This setting grants no access to private Review pages, API operations or execution controls.
+**Anyone who can reach the loopback listener can read enabled projects.** Use this only on a trusted development machine. Do not forward the port. This setting grants no access to private Review pages, draft authoring, API operations or execution controls. The [planning workspace](implementation/p2-planning-workspace.md) has no production grant issuer.
 
 Select a registration in **Projects**. A project can have no active plan. Otherwise check the pinned Git commit and plan revision. The page shows the specification as text, including decisions recorded there, plus task targets, order and dependencies. Keep secrets and private instructions out of approved specifications. Private task descriptions are not a source of browser-visible decisions.
 

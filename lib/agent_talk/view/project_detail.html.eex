@@ -2,6 +2,7 @@
   <h1><%= h(id) %></h1>
   <a href="/projects">All projects</a>
 </div>
+<%= if author do %><a href="/projects/<%= h(id) %>/plan">Create specification and plan</a><% end %>
 <%= case overview do %>
   <% :empty -> %>
     <section>

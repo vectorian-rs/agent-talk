@@ -23,7 +23,13 @@ defmodule AgentTalk.Projects do
     case Browser.authorized_project(config, :project_read, id) do
       {:ok, project} ->
         overview = overview(config, id, project)
-        render(conn, View.project(id, overview), if(overview == :stale, do: 409, else: 200))
+        author = AgentTalk.Planning.Browser.session(conn, config, id) != nil
+
+        render(
+          conn,
+          View.project(id, overview, author),
+          if(overview == :stale, do: 409, else: 200)
+        )
 
       :not_found ->
         render(conn, View.project_error(), 404)

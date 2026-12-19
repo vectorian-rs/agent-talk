@@ -1,44 +1,64 @@
 <h1>Plan for <%= h(id) %></h1>
-<p>Source: <code><%= h(draft.source) %></code>. No draft is saved. Keep secrets and private prompts out of this form.</p>
-<%= if errors != [] do %>
-  <section role="alert"><h2>Resolve before export</h2>
-    <ul><%= for error <- errors do %><li><%= h(error) %></li><% end %></ul>
-  </section>
-<% end %>
-<%= if result == :valid do %><p role="status">Structure valid. Not approved. Review the coverage, input availability and independent checks by hand.</p><% end %>
-<form method="post" action="/projects/<%= h(id) %>/plan" autocomplete="off">
+<p>Pinned source: <code><%= h(draft.source) %></code></p>
+<p>No draft is saved. Leaving or refreshing may lose edits. Keep secrets and private prompts out of this form.</p>
+<form class="planning" method="post" action="/projects/<%= h(id) %>/plan" autocomplete="off">
   <input type="hidden" name="csrf" value="<%= h(csrf) %>">
   <input type="hidden" name="source" value="<%= h(draft.source) %>">
+  <a href="#spec">1. Specification</a> · <a href="#scenarios">2. Scenarios</a> · <a href="#tasks">3. Tasks</a> · <a href="#coverage">4. Review and export</a>
+  <%= if errors != [] do %>
+    <section role="alert"><h2>Resolve before export</h2>
+      <ul><%= for error <- errors do %><li><%= h(error) %></li><% end %></ul>
+    </section>
+  <% end %>
+  <%= if result == :valid do %><p role="status">Structure valid. Not approved. <a href="#coverage">Review coverage and export</a> after checking inputs and evidence by hand.</p><% end %>
   <button name="action" value="validate">Check draft</button>
   <%= if is_binary(result) do %><button name="action" value="repin:<%= h(result) %>">Update pin to current HEAD after review</button><% end %>
-  <p>IDs: 1–40 letters (ASCII), digits, underscores or hyphens. Up to 24 scenarios and 24 tasks. Limit each field to 4096 bytes and the draft to 128 KiB. Forms over the draft or row limit are refused without redisplay.</p>
-  <fieldset><legend>Specification</legend>
-    <%= for {key, label} <- Draft.fields(:spec) do %>
-      <label><%= h(label) %><textarea name="spec[<%= key %>]" maxlength="4096"><%= h(draft.spec[key]) %></textarea></label>
-    <% end %>
-  </fieldset>
-  <%= for {group, title} <- [scenarios: "Acceptance scenario", tasks: "Task"] do %>
-    <h2><%= title %>s</h2>
+  <p>Start with the request. Complete all fields before export unless marked optional. IDs: 1–40 ASCII letters, digits, underscores or hyphens. Up to 24 scenarios and 24 tasks. Limit each field to 4096 bytes and the draft to 128 KiB. Larger drafts may not be redisplayed.</p>
+  <datalist id="activities">
+    <%= for {path, name} <- activities do %><option value="<%= h(path) %>"><%= h(name) %></option><% end %>
+  </datalist>
+  <%= for {group, title, rows} <- [{:spec, "Specification", [draft.spec]}, {:scenarios, "Acceptance scenario", draft.scenarios}, {:tasks, "Task", draft.tasks}] do %>
+    <h2 id="<%= group %>"><%= if group == :spec, do: title, else: title <> "s" %></h2>
+    <%= if group == :scenarios do %><p>Add success and refusal cases. Give each a stable ID. Use one line per field.</p><% end %>
     <%= if group == :tasks do %>
-      <p>Use one line per field except context. Separate IDs, tools and prompt paths with spaces. Use the full catalog filenames, not short names. Dependencies pass references, not edits. Use only earlier task IDs.</p>
-    <% else %><p>Add success and refusal cases. Use one line per field.</p><% end %>
-    <%= for {row, i} <- Enum.with_index(Map.fetch!(draft, group), 1) do %>
-      <fieldset><legend><%= title %> <%= i %></legend>
+      <p>Plan one checkable result per task. Use only earlier task IDs. Separate IDs, tools and prompt paths with spaces. Use one line per field except context. Ask the owner for harness and model names. Targets: <%= h(Enum.join(targets, ", ")) %>.</p>
+      <p><strong>Dependencies pass references, not source edits.</strong> If B needs code from A, verification alone is not enough. Record the missing code under open questions. Integrate reviewed changes in Git, then plan the remaining work against the new commit. Progress does not transfer.</p>
+      <details id="catalog"><summary>Catalog: exact paths for activities and optional components</summary>
+        <p>Choose one activity first. Append optional paths in the same field, even when a base renders first in preview.</p>
+        <%= for {path, name} <- activities ++ extras do %><p><%= h(name) %> · <code><%= h(path) %></code></p><% end %>
+      </details>
+    <% end %>
+    <%= for {row, i} <- Enum.with_index(rows, 1) do %>
+      <fieldset id="<%= group %>-<%= i %>"><legend><%= title %><%= if group != :spec, do: " #{i}" %></legend>
         <%= for {key, label} <- Draft.fields(group) do %>
-          <label><%= h(label) %><textarea name="<%= group %>[<%= i %>][<%= key %>]" maxlength="4096" rows="2"><%= h(row[key]) %></textarea></label>
+          <% name = if group == :spec, do: "spec[#{key}]", else: "#{group}[#{i}][#{key}]" %>
+          <% value = row[key] || "" %>
+          <%= if key == "prompts" do %><a href="#catalog">Catalog paths</a> · Pick an activity, then append optional paths.<% end %>
+          <label><%= h(label) %>
+            <%= if key == "prompts" and not String.contains?(value, ["\r", "\n"]) do %>
+              <input name="<%= name %>" list="activities" maxlength="4096" value="<%= h(value) %>">
+            <% else %>
+              <textarea name="<%= name %>" maxlength="4096" rows="2"<%= if key == "id" and result == {:focus, group, i}, do: " autofocus" %>><%= "\n" <> h(value) %></textarea>
+            <% end %>
+            <%= if message = hint(group, key, value, errors != []) do %><strong><%= h(message) %></strong><% end %>
+          </label>
         <% end %>
         <%= if i > 1 do %><button name="action" value="<%= group %>:up:<%= i %>">Move up</button><% end %>
-        <button name="action" value="<%= group %>:remove:<%= i %>">Remove <%= title %> <%= i %></button>
+        <%= if group != :spec do %><button name="action" value="<%= group %>:remove:<%= i %>">Remove <%= title %> <%= i %></button><% end %>
       </fieldset>
     <% end %>
-    <button name="action" value="<%= group %>:add">Add <%= title %></button>
+    <%= if group != :spec do %><button name="action" value="<%= group %>:add"<%= if result == {:focus, group, 0}, do: " autofocus" %>>Add <%= title %></button><% end %>
   <% end %>
-  <h2>Coverage for human review</h2>
+  <h2 id="coverage">Coverage for human review</h2>
+  <p>Check the draft after edits to refresh this summary. Does each check prove the scenario? Are all inputs available at the pin?</p>
   <ul><%= for {scenario, tasks} <- Draft.coverage(draft.scenarios, draft.tasks) do %>
     <li><%= h(scenario) %>: <%= if tasks == [], do: "Missing coverage", else: h(Enum.join(tasks, ", ")) %></li>
   <% end %></ul>
+  <ol><%= for {task, i} <- Enum.with_index(draft.tasks, 1) do %>
+    <li><a href="#tasks-<%= i %>"><%= h(task["id"]) %></a> · <%= if String.trim(task["depends_on"] || "") == "", do: "No dependencies", else: "Needs references from " <> h(task["depends_on"]) %></li>
+  <% end %></ol>
   <p>Ordered task IDs for owner registration: <code><%= h(JSON.encode!(Enum.map(draft.tasks, & &1["id"]))) %></code></p>
   <button name="action" value="validate">Check draft</button>
   <button name="action" value="export">Validate and download Markdown and task JSON (ZIP)</button>
-  <p>Inspect in a separate checkout before Git review. Export does not register, activate, approve or run tasks.</p>
+  <p>Inspect the files in a separate checkout. Give the owner the reviewed commit, specification ID and ordered task IDs for registration and activation. Export does not approve or run tasks.</p>
 </form>

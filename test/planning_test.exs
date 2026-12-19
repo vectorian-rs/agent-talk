@@ -248,6 +248,179 @@ defmodule AgentTalk.PlanningTest do
     [{"AGENT_TALK_PORT", to_string(port)}, {"AGENT_TALK_CONFIG", ctx.config_file}]
   end
 
+  defp author(ctx) do
+    grants = :ets.new(:grants, [:set])
+    session = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
+    grant = {session, {"p1", :draft_author}}
+    :ets.insert(grants, {grant, System.monotonic_time(:second) + 300})
+    lookup = fn key, pair -> :ets.lookup_element(grants, {key, pair}, 2, nil) end
+
+    config =
+      ctx.config
+      |> put_in([:projects, "p1", :local_browsing], true)
+      |> Map.put(:draft_expiry, lookup)
+
+    env = serve(ctx, config)
+    url = "http://127.0.0.1:" <> Map.fetch!(Map.new(env), "AGENT_TALK_PORT")
+    {env, url, "agent_talk_project=" <> session, grants, grant}
+  end
+
+  defp request(url, cookie, opts \\ []) do
+    target = to_charlist(url <> Keyword.get(opts, :path, @path))
+    headers = [{~c"cookie", to_charlist(cookie)}]
+
+    {method, req} =
+      if body = opts[:body] do
+        origin = Keyword.get(opts, :origin, url)
+        headers = if origin, do: [{~c"origin", to_charlist(origin)} | headers], else: headers
+
+        {:post,
+         {target, headers, Keyword.get(opts, :type, ~c"application/x-www-form-urlencoded"), body}}
+      else
+        {:get, {target, headers}}
+      end
+
+    {:ok, {{_, status, _}, headers, bytes}} =
+      :httpc.request(method, req, [autoredirect: false], body_format: :binary)
+
+    {status, Map.new(headers), bytes}
+  end
+
+  defp browser_form(url, cookie, form) do
+    assert {200, headers, page} = request(url, cookie)
+    assert headers[~c"referrer-policy"] == ~c"same-origin"
+    assert headers[~c"cache-control"] == ~c"private, no-store"
+    assert page =~ "/assets/dashboard.css"
+    assert page =~ "build/01af86549eb8-implement-backend.md"
+    [_, token] = Regex.run(~r/name="csrf" value="([^"]+)"/, page)
+    Map.put(form, "csrf", token)
+  end
+
+  defp encode(form, action \\ "export"),
+    do: Plug.Conn.Query.encode(Map.put(form, "action", action))
+
+  test "normal server configuration has no grant issuer, even on a shared registration", ctx do
+    config = put_in(ctx.config, [:projects, "p1", :local_browsing], true)
+    env = serve(ctx, config)
+    url = "http://127.0.0.1:" <> Map.fetch!(Map.new(env), "AGENT_TALK_PORT")
+    cookie = "agent_talk_project=untrusted"
+    assert {404, _, _} = request(url, cookie)
+    assert {404, _, _} = request(url, cookie, body: encode(ctx.form))
+    assert {200, _, page} = request(url, cookie, path: "/projects/p1")
+    refute page =~ @path
+    conn = Plug.Test.conn(:get, "http://127.0.0.1" <> @path)
+
+    for invalid <- [
+          %{conn | host: "localhost"},
+          %{conn | remote_ip: {10, 0, 0, 1}},
+          %{conn | method: "PUT"},
+          Plug.Conn.put_req_header(conn, "origin", "null")
+        ] do
+      assert Web.call(invalid, config).status == 403
+    end
+  end
+
+  test "loopback planning requires a live grant for this project and action on every request",
+       ctx do
+    {_, url, cookie, grants, {session, _} = grant} = author(ctx)
+    assert {200, _, page} = request(url, cookie, path: "/projects/p1")
+    assert page =~ @path
+    assert page =~ "No active plan"
+    assert {200, _, reader} = request(url, "", path: "/projects/p1")
+    refute reader =~ @path
+    form = browser_form(url, cookie, ctx.form)
+    body = encode(form)
+    {:ok, review} = Store.review(Store.review_code(), :login)
+
+    for other <- ["", "agent_talk_review=" <> review, "agent_talk_project=" <> review] do
+      assert {404, _, _} = request(url, other)
+      assert {404, _, _} = request(url, other, body: body)
+    end
+
+    :ets.insert(grants, {{session, {"p2", :preview}}, System.monotonic_time(:second) + 60})
+
+    for id <- ~w(p2 unknown) do
+      path = "/projects/#{id}/plan"
+      assert {404, _, _} = request(url, cookie, path: path)
+      assert {404, _, _} = request(url, cookie, path: path, body: body)
+    end
+
+    :ets.insert(grants, {grant, System.monotonic_time(:second)})
+    assert {404, _, _} = request(url, cookie)
+    assert {404, _, _} = request(url, cookie, body: body)
+    :ets.insert(grants, {grant, System.monotonic_time(:second) + 60})
+    assert {200, _, _} = request(url, cookie)
+    :ets.delete(grants, grant)
+    assert {404, _, _} = request(url, cookie)
+    assert {404, _, _} = request(url, cookie, body: body)
+    assert {[], []} = Store.snapshot()
+    assert git(ctx.root, ~w(status --porcelain)) == ""
+  end
+
+  test "planning rejects ambiguous and oversized forms, cross-origin and forged submissions",
+       ctx do
+    {_, url, cookie, _, {session, _}} = author(ctx)
+    form = browser_form(url, cookie, ctx.form)
+    body = encode(form)
+
+    for options <- [
+          [origin: nil],
+          [origin: "null"],
+          [origin: url <> "1"],
+          [type: ~c"application/json"],
+          [path: @path <> "?action=export"]
+        ] do
+      assert {403, _, _} = request(url, cookie, [body: body] ++ options)
+    end
+
+    for token <- [
+          "",
+          AgentTalk.Browser.csrf(session, "/projects/p2/plan"),
+          AgentTalk.Browser.csrf("another", @path)
+        ] do
+      assert {403, _, _} = request(url, cookie, body: encode(%{form | "csrf" => token}))
+    end
+
+    assert {403, _, _} = request(url, cookie, body: encode(Map.delete(form, "csrf")))
+
+    for extra <-
+          ~w(action=validate %61ction=export spec[request]=again tasks=bad tasks[1]=bad tasks[01][id]=x tasks[1][id]extra=a tasks[][id]=x tasks[1][id][x]=x csrf[]=x project_id=p2 spec[bad]=%ZZ spec[bad]=%FF) do
+      assert {400, _, _} = request(url, cookie, body: body <> "&" <> extra)
+    end
+
+    assert {413, _, _} = request(url, cookie, body: String.duplicate("x", 524_289))
+    assert {400, _, _} = request(url, cookie, body: String.duplicate("x", 524_288))
+
+    large =
+      Map.new(
+        1..20,
+        &{to_string(&1),
+         %{"inputs" => String.duplicate("x", 4096), "check" => String.duplicate("y", 4096)}}
+      )
+
+    assert {413, _, _} = request(url, cookie, body: encode(%{form | "tasks" => large}))
+
+    assert {422, _, page} =
+             request(url, cookie, body: encode(put_in(form, ~w(spec questions), "Still open")))
+
+    assert page =~ "Still open"
+    assert page =~ "Unresolved"
+    assert page =~ "Dependencies pass references, not source edits"
+    assert page =~ ~s(list="activities")
+    assert page =~ "Patch and tests"
+    assert {200, _, page} = request(url, cookie, body: encode(form, "scenarios:remove:2"))
+    refute page =~ "NOT expose data"
+    assert {200, _, page} = request(url, cookie, body: encode(form, "scenarios:up:2"))
+    assert page =~ "NOT expose data"
+    File.write!(Path.join(ctx.root, "account.ex"), "changed")
+    pin = commit(ctx.root)
+    assert {409, _, page} = request(url, cookie, body: body)
+    assert page =~ "repin:" <> pin
+    assert {200, _, page} = request(url, cookie, body: encode(form, "repin:" <> pin))
+    assert page =~ ~s(name="source" value="#{pin}")
+    assert page =~ "Patch and tests"
+  end
+
   defp cli(root, env, args) do
     {body, 0} = System.cmd(@cli, args, cd: root, env: env, stderr_to_stdout: true)
     JSON.decode!(body)
@@ -256,14 +429,16 @@ defmodule AgentTalk.PlanningTest do
   test "only a separate owner transfer, registration and CLI activation makes the export previewable",
        ctx do
     %{auth: auth, form: form, root: root} = ctx
-    env = serve(ctx, ctx.config)
+    {env, url, cookie, _, _} = author(ctx)
     assert %{"plan" => nil} = cli(root, env, ["status"])
     assert {[], []} = Store.snapshot()
-    assert post(auth, form).status == 200
-    zip = post(auth, form, "export")
-    assert zip.status == 200
-    assert zip.resp_body == post(auth, form, "export").resp_body
-    assert {:ok, files} = :zip.extract(zip.resp_body, [:memory])
+    form = browser_form(url, cookie, form)
+    assert {200, _, page} = request(url, cookie, body: encode(form, "validate"))
+    assert page =~ "Structure valid. Not approved"
+    assert {200, headers, zip} = request(url, cookie, body: encode(form))
+    assert headers[~c"content-type"] == ~c"application/zip"
+    assert {200, _, ^zip} = request(url, cookie, body: encode(form))
+    assert {:ok, files} = :zip.extract(zip, [:memory])
 
     assert [
              {~c".agent-talk/specs/account.md", md},
@@ -343,6 +518,9 @@ defmodule AgentTalk.PlanningTest do
     assert cli(clone, env, ["status"]) == active
     assert git(clone, ~w(status --porcelain)) == ""
     preview = cli(clone, env, ~w(preview A))
+    assert preview["commit"] == plan["commit"]
+    assert preview["manifest"]["components"] == Enum.reverse(paths_in_task_order)
+    assert preview["task"]["task_description"]["context"] == ["account.ex"]
 
     for text <- [
           "Session cookie",

@@ -1,6 +1,6 @@
 # P2. Draft a specification and a detailed execution plan
 
-**Handler implemented; browser route not enabled.** Turn a request into an editable specification and ordered tasks ready for owner review in Git, even without an active plan.
+**Browser route integrated; production authoring denied pending owner review.** Turn a request into an editable specification and ordered tasks ready for owner review in Git, even without an active plan.
 
 ## Prepare a draft
 
@@ -20,7 +20,9 @@ Own the planning handler, its EEx templates and planning tests. Use bounded form
 
 ## Using the draft editor
 
-The [handler](../../lib/agent_talk/planning.ex) renders a form, not a saved draft. Start with a feature request, then add scenarios and tasks as needed. Use **MUST NOT** for refusals (start the MUST field with NOT). Give each scenario a stable ID. Reference those IDs in each task. Use exact [catalog paths](../tasks.md#read-a-task-file) in activity-first order, not preview render order. Move a task up to change its position; dependencies must refer to earlier tasks. **Check draft** shows coverage and ordered IDs. Resolve open questions before export. Nothing is generated or run.
+An authorized author on a shared project can select **Projects → project → Create specification and plan** or open `/projects/:id/plan` directly. The [handler](../../lib/agent_talk/planning.ex) renders a form, not a saved draft. Start with a feature request, then add scenarios and tasks as needed. Use **MUST NOT** for refusals (start the MUST field with NOT). Give each scenario a stable ID. Reference those IDs in each task. Choose an activity from the prompt field suggestions or copy its exact [catalog path](../tasks.md#read-a-task-file) from the expandable list. Append optional paths separated by spaces. The activity comes first even if preview renders the base first. Move a task up to change its position; dependencies must refer to earlier tasks. **Check draft** shows coverage and ordered IDs. Resolve open questions before export. Nothing is generated or run.
+
+For each dependency, identify the expected references in **Required inputs and formats**. A verified result transfers references, not source edits. If B needs code from A, record the gap in open questions. Integrate reviewed changes in Git first. Plan remaining work at the new commit and check paths, dependencies and inputs again. Progress does not transfer.
 
 The pin is the registered checkout’s committed HEAD, not uncommitted changes or the active plan. The handler checks the project identity at that commit. If HEAD moves, review the new revision and explicitly update the pin. Check context again. Validation checks paths against Git, not the working directory. It cannot prove the findings, completeness of coverage, availability of external inputs or suitability of the checks.
 
@@ -33,17 +35,16 @@ The form accepts up to 24 scenarios and 24 tasks, 4096 bytes per field and 128 K
 
 Each file must fit in 64 KiB. Inspect the files separately before copying them into a clean review checkout. Review the diff, order and requested capabilities. The owner selects the **new reviewed commit**, specification ID and ordered task IDs in [private configuration](../hub.md#activate-a-reviewed-plan). The source pin in the specification describes the starting point. Export does not grant registration or execution authority.
 
-## Integration with P1 after authoring access review
+## Access and integration contract
 
-Worker 1 / route integrator:
+[Web](../../lib/agent_talk/web.ex) routes the exact planning path to the [draft boundary](../../lib/agent_talk/planning/browser.ex). Production configuration supplies no grant lookup or sign-in mechanism. Local browsing and Review cannot authorize planning. The project detail link requires both P1 visibility and a current author grant. Direct access requires registration and the grant, not an active plan. Unknown projects and missing grants both return 404.
 
-1. Mount GET and POST at `/projects/:id/plan`. Require an explicit, live, revocable **draft author** grant for that project and action on every request. Neither local browsing nor private review grants this access. The current `Browser.call/4` accepts at most three flat fields for Review. Keep that limit for Review and use a separate bounded decoder for the planning form. Resolve the registration on the server. No plan is required.
-2. Before dispatch, enforce the private browser host and origin checks. For POST, accept only bounded URL-encoded bodies (512 KiB wire limit), reject ambiguous keys, decode bracketed fields into `conn.body_params` and verify `csrf` against the session and path. Never merge query data. Do not log bodies. The handler does not implement session or CSRF verification.
-3. Call `AgentTalk.Planning.call(conn, %{access: :draft_author, project_id: id, project: config.projects[id], catalog: config.catalog, csrf: token})`. The path ID must match. Supply only a form token, never an API credential. GET returns a new form. POST actions are validate, export, repin to a displayed commit, and scenario/task add, remove or move up. Only export can return an attachment. Use the shared private response headers and wrap the HTML fragment in P1’s layout at the handler’s render step. Leave ZIP bytes untouched. Offer navigation only to authorized authors.
-4. Exercise direct navigation, normal use, denied project and action, public, read-only, expired and revoked sessions, wrong origin, CSRF, history, keyboard and download behavior through the actual loopback server. Owner approval of the permission boundary and these checks remain open.
+Only isolated tests inject a server function `draft_expiry(session, {project_id, :draft_author})`. It returns an absolute monotonic expiry in seconds or nil on denial or revocation. The boundary rechecks registration and the exact pair on every request, after reading the POST body. It accepts only 1–900 seconds remaining. The opaque project cookie is separate from Review. P3 must not use draft authority for any action. No shared grant store or grant issuance policy is defined here.
+
+GET requires no Origin. POST requires the exact loopback origin, URL-encoded body (512 KiB maximum), unique canonical fields and a session- and path-bound CSRF token. No query parameters. The page uses same-origin referrers so native form POSTs send the origin. Review retains its three-field decoder. Only HTML goes through the shared project layout.
 
 ## Verification boundary
 
-[Planning tests](../../test/planning_test.exs) use synthetic Plug requests, real Git commits, the v1 validator and a disposable loopback hub. A separate owner fixture transfers the export, registers the reviewed clone and uses the CLI for status, activation and preview. Local task preview checks the dependent task; hub preview must refuse it without verified prerequisite evidence. No tasks run. This does **not** establish browser acceptance.
+[Planning tests](../../test/planning_test.exs) exercise the loopback route, including grant removal between requests, stale commits and deterministic ZIP download. A separate owner fixture transfers the export to a disposable clone, commits it and registers the reviewed revision. CLI activation and preview check the first task. Local preview checks the dependent task; hub preview refuses it without verified prerequisite evidence. No tasks run.
 
-Follow the [parallel development plan](../implementation-plan.md#parallel-development). Develop against synthetic Plug requests in isolation. Coordinate shared changes through main and connect only this feature after permission review. Check [R4](../mvp-spec.md#r4-inspect-work-and-review-results) before changing any access. Run [baseline checks](../mvp-verification.md#baseline-checks) and test through the real browser and CLI before merge. No live trials or deployment.
+See [PR #55](https://github.com/vectorian-rs/agent-talk/pull/55) for browser evidence. The owner must decide who may issue and revoke a short-lived draft grant for an individual registered project before production access can be implemented.

@@ -25,6 +25,10 @@ defmodule AgentTalk.Web do
       conn.request_path == "/review" or String.starts_with?(conn.request_path, "/review/") ->
         AgentTalk.Review.call(conn)
 
+      match?(["projects", _, "plan"], conn.path_info) ->
+        [_, id, _] = conn.path_info
+        AgentTalk.Planning.Browser.call(conn, config, id)
+
       not allowed_origin?(conn) ->
         send_resp(conn, 403, "Forbidden")
 

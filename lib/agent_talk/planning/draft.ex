@@ -10,7 +10,7 @@ defmodule AgentTalk.Planning.Draft do
     {"constraints", "Constraints"},
     {"decisions", "Technical decisions"},
     {"verification", "Independent verification criteria"},
-    {"questions", "Open questions, decisions or missing inputs (clear once resolved)"}
+    {"questions", "Open questions, decisions or missing inputs (optional; clear once resolved)"}
   ]
   @scenario_fields [
     {"id", "Scenario ID"},
@@ -40,6 +40,8 @@ defmodule AgentTalk.Planning.Draft do
   def fields(:spec), do: @spec_fields
   def fields(:scenarios), do: @scenario_fields
   def fields(:tasks), do: @task_fields
+
+  def required?(key), do: key not in ~w(questions depends_on tools)
 
   def coverage(scenarios, tasks) do
     for s <- scenarios do
@@ -89,7 +91,7 @@ defmodule AgentTalk.Planning.Draft do
 
   defp required(row, group, label) do
     for {key, name} <- fields(group),
-        key not in ~w(questions depends_on tools),
+        required?(key),
         row[key] == "",
         do: "#{label}: #{name} is required."
   end

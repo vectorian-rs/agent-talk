@@ -6,7 +6,7 @@ The [contract tests](../test/contracts_test.exs) preview the documented tasks an
 
 ## Product status
 
-The [roadmap](implementation-plan.md#product-roadmap) tracks both shipped and proposed capabilities. The [CLI](hub.md) already supports activation, preview, execution, status and cancellation. The browser supports a public dashboard, private result review and opt-in local project browsing. Draft authoring and browser task controls remain open. Named file retention is not Git integration. A verified attempt is not a specification review.
+The [roadmap](implementation-plan.md#product-roadmap) tracks both shipped and proposed capabilities. The [CLI](hub.md) already supports activation, preview, execution, status and cancellation. The browser supports a public dashboard, private result review and opt-in local project browsing. [Draft authoring](implementation/p2-planning-workspace.md) works with isolated test grants only. Production authorization and browser task controls remain open. Named file retention is not Git integration. A verified attempt is not a specification review.
 
 For P2 and P3, test direct navigation, normal use and refusal through the loopback server. Try a public visitor, a review-only session, the wrong project, an expired grant and an authorized operator. Prove rejected requests leave Git and execution state unchanged. Record the tested revision and evidence before marking a feature complete.
 
