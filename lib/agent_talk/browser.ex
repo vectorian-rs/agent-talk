@@ -1,7 +1,6 @@
 defmodule AgentTalk.Browser do
   @moduledoc "Shared loopback form boundary. Each handler owns its cookie and permitted actions."
   import Plug.Conn
-  alias AgentTalk.Store
 
   @limit 200_000
 
@@ -37,16 +36,12 @@ defmodule AgentTalk.Browser do
 
   def redirect(conn, path), do: conn |> put_resp_header("location", path) |> send_resp(303, "")
 
-  def authorized_project(config, session, :project_read, id) do
-    with {:ok, ids} <- Store.project_access(session, :project_read),
-         true <- id in ids,
-         {:ok, project} <- Map.fetch(config.projects, id) do
-      {:ok, project}
-    else
-      :unauthorized -> :unauthorized
+  def authorized_project(config, :project_read, id) do
+    case config.projects[id] do
+      %{local_browsing: true} = project -> {:ok, project}
       _ -> :not_found
     end
   end
 
-  def authorized_project(_, _, _, _), do: :unauthorized
+  def authorized_project(_, _, _), do: :not_found
 end

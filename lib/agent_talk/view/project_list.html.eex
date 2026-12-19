@@ -1,13 +1,7 @@
-<div class="heading">
-  <h1>Projects</h1>
-  <form method="post" action="/projects">
-    <input type="hidden" name="csrf" value="<%= h(csrf) %>">
-    <button name="logout" value="1">Sign out of projects</button>
-  </form>
-</div>
+<h1>Projects</h1>
 <section>
   <%= if rows == [] do %>
-    <p>No registered projects are available with this access.</p>
+    <p>No projects enabled for local browsing. Ask the owner to enable a registration.</p>
   <% else %>
     <h2>Registered projects</h2>
     <p>Select a project to inspect its active plan and verified progress.</p>

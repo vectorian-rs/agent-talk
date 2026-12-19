@@ -3,60 +3,32 @@ defmodule AgentTalk.Projects do
   import Plug.Conn
   alias AgentTalk.{Browser, Checkout, Prompts, Store, View}
 
-  @cookie "agent_talk_projects"
-  @options [path: "/projects", http_only: true, same_site: "Strict"]
-
-  def call(%{query_string: ""} = conn, config) do
-    Browser.call(conn, @cookie, &page(&1, &2, &3, config), &submit/4)
+  def call(%{method: "GET", query_string: "", remote_ip: {127, 0, 0, 1}} = conn, config) do
+    conn = put_resp_header(conn, "referrer-policy", "no-referrer")
+    page(conn, conn.request_path, config)
   end
 
-  def call(conn, _), do: send_resp(conn, 400, "Unexpected parameters")
+  def call(conn, _), do: send_resp(conn, 403, "Forbidden")
 
-  defp page(conn, session, "/projects", _config) do
-    case Store.project_access(session, :project_list) do
-      {:ok, rows} ->
-        render(conn, View.projects(rows, Browser.csrf(session, "/projects")))
+  defp page(conn, "/projects", config) do
+    ids =
+      for id <- Map.keys(config.projects),
+          match?({:ok, _}, Browser.authorized_project(config, :project_read, id)),
+          do: id
 
-      :unauthorized ->
-        render(conn, View.project_login(Store.project_login?(), nil))
-    end
+    render(conn, View.projects(Store.project_list(Enum.sort(ids))))
   end
 
-  defp page(conn, session, "/projects/" <> id, config) do
-    with {:ok, project} <- Browser.authorized_project(config, session, :project_read, id),
-         overview = overview(config, id, project),
-         {:ok, ^project} <- Browser.authorized_project(config, session, :project_read, id) do
-      render(conn, View.project(id, overview), if(overview == :stale, do: 409, else: 200))
-    else
-      :unauthorized ->
-        render(conn, View.project_login(Store.project_login?(), "Project access required."), 401)
+  defp page(conn, "/projects/" <> id, config) do
+    case Browser.authorized_project(config, :project_read, id) do
+      {:ok, project} ->
+        overview = overview(config, id, project)
+        render(conn, View.project(id, overview), if(overview == :stale, do: 409, else: 200))
 
       :not_found ->
         render(conn, View.project_error(), 404)
     end
   end
-
-  defp submit(conn, "/projects", _, %{"code" => code} = fields) when map_size(fields) == 1 do
-    case Store.project_access(String.trim(code), :login) do
-      {:ok, session} ->
-        conn |> put_resp_cookie(@cookie, session, @options) |> Browser.redirect("/projects")
-
-      :unauthorized ->
-        render(conn, View.project_login(Store.project_login?(), "Invalid or expired code."), 403)
-    end
-  end
-
-  defp submit(conn, "/projects", session, %{"csrf" => token, "logout" => "1"} = fields)
-       when map_size(fields) == 2 do
-    if token == Browser.csrf(session, "/projects") and
-         Store.project_access(session, :logout) == :ok do
-      conn |> delete_resp_cookie(@cookie, @options) |> Browser.redirect("/projects")
-    else
-      send_resp(conn, 403, "Forbidden")
-    end
-  end
-
-  defp submit(conn, _, _, _), do: send_resp(conn, 403, "Forbidden")
 
   defp render(conn, body, status \\ 200),
     do: conn |> put_resp_content_type("text/html") |> send_resp(status, body)
