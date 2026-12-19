@@ -1,6 +1,6 @@
 # Run registered commands
 
-The hub is the local server. It runs one registered command at a time. For planned work it records [attempts, artifacts and assessments](contracts.md#attempt) separately. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
+The hub is the local server. It runs one registered command at a time. For planned work it records [attempts, artifacts and review decisions](contracts.md#attempt) separately. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
 
 ## Command reference
 
@@ -119,7 +119,7 @@ From that checkout or a subdirectory:
 
 ## Run one planned task
 
-The [task categories](design.md#task-categories) describe purpose. A profile and its approved pins govern execution. A `deploy/` prompt can produce a readiness report; it must not grant access to change a running target. The hub's `assess` command records one attempt decision, not a [specification assessment](contracts.md#specification-assessment) or release approval.
+The [task categories](design.md#task-categories) describe purpose. A profile and its approved pins govern execution. A `deploy/` prompt can produce a readiness report; it must not grant access to change a running target. The hub's `assess` command records one attempt decision, not a [specification review](contracts.md#specification-review) or release approval.
 
 A planned profile is a registered command with an extra `task` field. For example, the following field declares which requests the command can serve. The owner must configure the executable and arguments to enforce exactly these capabilities. This is not a sandbox. Never give the command access to approvals, credentials or deployment. Do not register an equivalent unrestricted command.
 
@@ -189,7 +189,7 @@ Compare the actual effects with acceptance criteria. A successful cat command ca
 "$AT" assess "$id" verified
 ~~~
 
-Use `failed` instead for a demonstrated failure. Leave missing evidence unassessed. Each completed attempt accepts one decision.
+Use `failed` for a demonstrated failure. Leave the decision open if evidence is missing. Each finished attempt accepts one decision. The [task review](design.md#one-review-two-scopes) can request an update in its findings, but `UPDATE` is not a CLI outcome. A correction requires a new attempt.
 
 ## Retain private results
 

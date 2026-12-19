@@ -16,7 +16,7 @@ This is a focused review, not a systematic survey. We searched OpenAlex and Hugg
 
 [MergeReady-Bench](https://arxiv.org/abs/2612.02506v1) ran six agent configurations three times on 50 tasks. Of 900 attempts, 400 passed the required tests. Only 172 also passed repository checks and received no change requests from a model acting as a reviewer. Of the 400, 178 passed repository checks but received only minor requests. The cutoff matters. This is not a human rejection rate, and the difference is not a count of bugs.
 
-**Project decision:** Keep command status, the agent’s report and independent assessment separate. In the sign-in example, repeat the check with a scanner. Do not equate missing evidence with a demonstrated failure.
+**Project decision:** Keep command status, the agent’s report and independent review separate. In the sign-in example, repeat the check with a scanner. Do not equate missing evidence with a demonstrated failure.
 
 ### 3. Should we add more instructions?
 

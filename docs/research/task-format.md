@@ -67,12 +67,12 @@ Proposed checks, in order:
 
 ## Reproducibility boundary
 
-- **Git:** one proposed `.agent-talk/tasks/<id>.json` per task. The planning session proposes an ordered list of IDs for review. Validate earlier references in that order. Never infer the active plan from a directory scan, file names or timestamps.
-- **SQLite:** explicitly activate that ordered set at a reviewed commit as one immutable plan revision. A merge neither activates work nor changes progress. Bind each dependency to a specific attempt, output and evidence, not the latest retry. Keep approvals, progress and assessment out of task files.
+- **Git:** one `.agent-talk/tasks/<id>.json` per task. The planning session proposes an ordered list of IDs for review. Validate earlier references in that order. Never infer the active plan from a directory scan, file names or timestamps.
+- **SQLite:** explicitly activate that ordered set at a reviewed commit as one immutable plan revision. A merge neither activates work nor changes progress. Bind each dependency to a specific attempt, output and evidence, not the latest retry. Keep approvals, progress and review decisions out of task files.
 - **Server:** pin the source, spec, settings, catalog, effective instruction files in load order, profile, model resolution, dependency bindings and renderer. Recheck them at admission. Keep [prompt identity, private task identity and approval](../mvp-spec.md#requests) separate. Never include a task's own commit hash in its tracked contents.
 - **Renderer:** use the catalog's base-first composition, include project instructions once, then resolved input references, then the selected description. Render `objective`, `context`, `constraints`, `acceptance`, `check` in that order; omit absent sections. Use UTF-8, LF and one final newline. Ignore object key order, preserve array order. [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.txt) is an option for canonical identity bytes, not a Markdown renderer.
 
-Identical **resolved inputs** should give identical application-produced bytes. The same task file alone cannot freeze a moving model alias, a changed repository or harness-injected context. For stable result structure, validate a separate report such as `{ "summary": "…", "evidence": ["…"], "untested": [] }`. Invalid reports are incomplete, not passes. Model answers can differ; assessment remains independent.
+Identical **resolved inputs** should give identical application-produced bytes. The same task file alone cannot freeze a moving model alias, a changed repository or harness-injected context. For stable result structure, validate a separate report such as `{ "summary": "…", "evidence": ["…"], "untested": [] }`. Invalid reports are incomplete, not passes. Model answers can differ; review remains independent.
 
 ### Prototype checks
 

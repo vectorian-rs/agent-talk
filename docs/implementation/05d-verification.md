@@ -1,6 +1,6 @@
-# 5d. Record one independent assessment
+# 5d. Record one task review decision
 
-This increment assesses a single finished attempt. A [specification assessment](../contracts.md#specification-assessment) instead checks an integrated candidate and remains outside this API. Neither grants authority to deploy.
+This increment records a review decision for one finished attempt using `assess`. A [specification review](../contracts.md#specification-review) instead checks an integrated candidate and remains outside this API. Neither grants authority to deploy.
 
 Follow the [session rules](../implementation-plan.md#session-rules) after 5c. Read [R3](../mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa) and the [page map](05a-dashboard.md#page-map).
 

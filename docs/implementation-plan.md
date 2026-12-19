@@ -2,15 +2,22 @@
 
 [PR #44](https://github.com/vectorian-rs/agent-talk/pull/44) brought steps 1–4 to `main`. [PR #51](https://github.com/vectorian-rs/agent-talk/pull/51) completed integration through 5d. See the [specification](mvp-spec.md) and [implementation review](mvp-verification.md) for outstanding acceptance checks.
 
-## Product workflow
+## Proposed path to a usable MVP
 
-Build around the [six records](design.md) and their [typed inputs and outputs](contracts.md). The milestones below describe development of Agent Talk, not stages that users must put in their execution plans.
+The first demonstration should take one real requirement from a Git repository to an independently reviewed revision. [Follow the workflow](delivery.svg). These are proposed product increments, not steps imposed on every project. Deliver one change at a time against the latest merged main branch.
 
-1. **Plan.** Select the repository. Start project-level Plan tasks to specify behavior, explore the code, settle design and cost questions, then produce a detailed execution plan. Review typed inputs, outputs, dependencies and independent checks before activation.
-2. **Build.** Explicitly run one approved task. Test, simplify, retest and review for the domain. Assess that attempt. Repeat by operator choice, then check the integrated candidate against the whole specification. Return gaps to Plan or Build.
-3. **Deploy.** Only if requested, after specification verification and separate approval for the exact artifact and target, change the running system and verify its live behavior.
+| Order | What the operator can do | How to demonstrate it |
+|---|---|---|
+| 1. Projects | Choose a registered repository and see its specification, plan and progress. | Explain an empty plan or a blocked task without opening SQLite. |
+| 2. Specification and planning | Refine observable requirements, inspect the repository and agree on decisions before execution. | Trace every scenario to a task, its inputs, expected output, domain review and independent check. Save Markdown and v1 JSON in Git. |
+| 3. Execution | Preview one approved task, start it explicitly, monitor or cancel it. | Reject stale inputs. Run only the chosen task in a fresh session. Show exit separately from review. |
+| 4. Artifacts | Inspect the actual diff, retrieve a patch and integrate it explicitly. | Apply a reviewed change in a clean checkout. Show what was not retained. Never silently modify the owner's checkout. |
+| 5. Review | Request a change or pass one result, then review the whole revision against the specification. | Show a passing task and a failing integrated scenario. Fix it and review the new revision. Preserve prior decisions. |
+| 6. Acceptance | Deliver a small feature end to end. | Repeat with deterministic fixtures, then one separately approved Pi trial. Hand the passing revision to the owner. Stop before deployment unless separately authorized. |
 
-These are categories, not a scheduler. Today authors use Git and the prompt catalog for planning. The hub handles activation, execution and attempt review. Category checks, specification assessment and deployment remain manual. Browser authoring or execution would require an explicit change to [R4](mvp-spec.md#r4-inspect-work-and-review-results).
+**Today:** the CLI controls execution. Browser access covers public summaries and private result review. Before adding private project views, authoring, execution or cancellation, revise [R4](mvp-spec.md#r4-inspect-work-and-review-results) and test each permission separately. Keep release authority outside the browser.
+
+The demonstration does not replace the [release gates](mvp-verification.md#release-gates). Keep controlled comparisons and prompt optimization out of the demonstration. Offline evaluation evidence remains a separate server requirement.
 
 ## Server milestones
 

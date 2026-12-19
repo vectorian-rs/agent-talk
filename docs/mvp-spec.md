@@ -3,13 +3,9 @@
 This specification defines the server MVP. [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27) supplies the client baseline and [implementation plan](implementation-plan.md).
 See the [implementation review](mvp-verification.md) for current behavior.
 
-Use the [product model](design.md): **Project → Specification → Execution plan → Task → Attempt → Assessment**. A project represents a Git repository. The specification defines observable behavior and refusal scenarios. The execution plan is an ordered array of tasks.
+The [product model](design.md) is **Project → Specification → Execution Plan → Task → Attempt → Review**. Plan, Build and Deploy describe intent, not permissions or mandatory stages. For each Build result, simplify, retest and seek independent domain review. Task review asks for UPDATE or PASS. Specification review checks the integrated candidate for PASS or FAIL. Missing evidence leaves either undecided. Only a passing candidate with separate owner approval for its exact release and target may be deployed.
 
-**Plan, Build and Deploy are task categories.** Plan resolves requirements, design, cost and dependencies; project-level Plan tasks can create the first spec and execution plan. Build creates or reviews an artifact. Deploy changes a running system. This natural order is not a required sequence. [Typed inputs and outputs](contracts.md#reading-a-task) do not select prompts or confer authority.
-
-For every Build result, simplify, rerun checks and review the exact candidate for its domain. Assess each task attempt separately from the integrated candidate's compliance with the specification. A failed or incomplete specification assessment blocks deployment. A verified candidate still requires explicit owner approval for its exact release and target.
-
-These are product rules. The server MVP uses v1 tasks and **attempt** assessments. It does not interpret typed declarations, enforce category-specific reviews, record whole-specification decisions or operate a deployment service.
+**Server boundary:** the hub uses v1 tasks. The existing API calls the decision on a finished attempt an *assessment* (`assess`, `verified` or `failed`). This is not an extra review step. It does not store UPDATE, interpret [logical types](contracts.md), enforce domain checks, record specification reviews or deploy.
 
 One operator submits one task from any project, closes the CLI and checks the result later.
 The server launches each accepted task at most once. The operator can compare attempts and recover approved evaluation evidence without Honeycomb.

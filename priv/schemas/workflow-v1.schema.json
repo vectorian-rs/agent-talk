@@ -8,8 +8,7 @@
     { "$ref": "#/$defs/executionPlan" },
     { "$ref": "#/$defs/task" },
     { "$ref": "#/$defs/attempt" },
-    { "$ref": "#/$defs/assessment" },
-    { "$ref": "#/$defs/specAssessment" },
+    { "$ref": "#/$defs/review" },
     { "$ref": "#/$defs/artifact" }
   ],
   "$defs": {
@@ -119,27 +118,46 @@
       "then": { "properties": { "exit": true }, "required": ["exit"] },
       "dependentSchemas": { "exit": { "properties": { "state": { "enum": ["finished", "cancelled", "timed_out"] } } } }
     },
-    "assessment": {
+    "review": {
       "type": "object", "additionalProperties": false,
-      "required": ["attempt", "outcome"],
+      "required": ["scope", "subject", "criteria", "outcome", "findings", "evidence"],
       "properties": {
-        "attempt": { "$ref": "#/$defs/id" },
-        "outcome": { "enum": ["verified", "failed"] },
-        "output": { "type": "string", "pattern": "^(local:(changes|output):)?[a-f0-9]{64}$" },
+        "scope": { "enum": ["task", "specification"] },
+        "subject": { "type": "object" },
+        "criteria": { "$ref": "#/$defs/text" },
+        "outcome": { "type": "string" },
+        "findings": { "$ref": "#/$defs/text" },
         "evidence": { "type": "string", "pattern": "^(local:evidence:)?[a-f0-9]{64}$" }
       },
-      "dependentRequired": { "output": ["evidence"], "evidence": ["output"] }
-    },
-    "specAssessment": {
-      "type": "object", "additionalProperties": false,
-      "required": ["project", "spec", "commit", "candidate", "outcome", "evidence"],
-      "properties": {
-        "project": { "$ref": "#/$defs/label" },
-        "spec": { "$ref": "#/$defs/label" },
-        "commit": { "$ref": "#/$defs/commit" },
-        "candidate": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "outcome": { "enum": ["verified", "failed"] },
-        "evidence": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      "if": { "properties": { "scope": { "const": "task" } } },
+      "then": {
+        "properties": {
+          "outcome": { "enum": ["UPDATE", "PASS"] },
+          "subject": {
+            "type": "object", "additionalProperties": false,
+            "required": ["attempt", "output"],
+            "properties": {
+              "attempt": { "$ref": "#/$defs/id" },
+              "output": { "type": "string", "pattern": "^(local:(changes|output):)?[a-f0-9]{64}$" }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "outcome": { "enum": ["PASS", "FAIL"] },
+          "evidence": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "subject": {
+            "type": "object", "additionalProperties": false,
+            "required": ["project", "spec", "commit", "candidate"],
+            "properties": {
+              "project": { "$ref": "#/$defs/label" },
+              "spec": { "$ref": "#/$defs/label" },
+              "commit": { "$ref": "#/$defs/commit" },
+              "candidate": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            }
+          }
+        }
       }
     },
     "artifact": {

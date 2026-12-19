@@ -2,7 +2,7 @@
 
 **Server MVP incomplete.** The server authenticates requests and runs registered commands. Partial means an existing test covers only part of the scenario.
 
-The [workflow schema tests](../test/workflow_schema_test.exs) check typed examples, including project-level planning and a verified task alongside a failed [specification assessment](contracts.md#specification-assessment). This tests the design records, not enforcement of the Build review loop or authorization to deploy. The scenarios below test the server. They do not tell us whether teams deliver software faster or at lower cost. The proposed [rebuild test](research/agent-workflows.md#the-rebuild-test) measures those product goals separately.
+The [workflow schema tests](../test/workflow_schema_test.exs) check typed examples, including project-level planning and one review type with two scopes: a passing task and a failed [specification review](contracts.md#specification-review). This tests the design records, not enforcement of the Build review loop or authorization to deploy. The scenarios below test the server. They do not tell us whether teams deliver software faster or at lower cost. The proposed [rebuild test](research/agent-workflows.md#the-rebuild-test) measures those product goals separately.
 
 ## Findings
 

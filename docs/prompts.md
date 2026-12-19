@@ -11,7 +11,7 @@
 | One change or a check on an exact result | `@build`, `@simplify`, `@verify-change`, `@verify-performance` or the TLA+ pair below |
 | Release readiness or incident diagnosis | `@deploy` or `@troubleshoot`; neither grants release authority |
 
-For each Build task, simplify the changed artifact, rerun focused checks and review the exact result for the domain (backend, frontend, infrastructure or another specialty). Select relevant instructions explicitly; these are not automatic follow-up calls. Keep focused tests with the change. If a test suite is a separate result, use one task to create it and another to verify it. Choose [methods](#verification-methods) by risk, not one task per method.
+For each Build task, simplify the changed artifact, rerun focused checks and request an independent [task review](design.md#one-review-two-scopes) of the exact result for the domain (backend, frontend, infrastructure or another specialty). Select relevant instructions explicitly; these are not automatic follow-up calls. Keep focused tests with the change. If a test suite is a separate result, use one task to create it and another to verify it. Choose [methods](#verification-methods) by risk, not one task per method.
 
 ## Profiles
 

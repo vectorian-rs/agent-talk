@@ -1,14 +1,19 @@
 # Task reference
 
-Start with the [sign-in workflow](../WORKFLOW.md). For each task, name the category, typed inputs and outputs, and independent check before choosing instructions. [Logical fields](contracts.md#reading-a-task) describe work; the [v1 file](#read-a-task-file) below is what the CLI accepts.
+**One JSON file per task.** TOML identifies the project. Markdown describes behavior. The owner selects the order in private server configuration. Start with the [two minimal task files](#read-a-task-file) or the [full sign-in walkthrough](../WORKFLOW.md).
 
-| Category | Input → output | Acceptance question |
+## Where files live
+
+| Location | Purpose | Example |
 |---|---|---|
-| Plan | Usage assumptions and pricing → cost forecast | Can the owner reproduce the estimate and see its uncertainty? |
-| Build | Infrastructure design → Terraform change set | Does the reviewed diff describe only the agreed resources? |
-| Deploy | Approved change set and named environment → changed infrastructure and record | Do the observed resources and access rules match the approved change? |
+| Git · `agent-talk.toml` | One key at the repository root. No tasks, paths or permissions. | `project_id = "web"` |
+| Git · `.agent-talk/specs/sign-in.md` | Observable requirements and scenarios | [Markdown example](contracts.md#project-and-specification) |
+| Git · `.agent-talk/tasks/<id>.json` | One [v1 object](../priv/schemas/task-v1.schema.json) per task. Filename matches ID. | `AUTH-1.json` |
+| Agent Talk prompt catalog · Markdown | Reusable, immutable instructions selected by name | `build/implement-backend` |
+| Private server configuration · JSON | [Plan selection](hub.md#activate-a-reviewed-plan): commit, spec ID, ordered task IDs. Also holds policy. | `"tasks": ["AUTH-1", "AUTH-2", "AUTH-3", "AUTH-4"]` |
+| Hub · SQLite | Active revision, attempts and decisions. Read via authenticated API. | `agent-talk status` |
 
-A Plan task may start directly in the project to create the specification or execution plan. Once a plan exists, it can contain any mix of categories. Only a separate, authorized procedure may change a running target.
+**No plan file to maintain.** The hub uses the owner's ordered selection, not a directory scan. The [example project.json](../examples/auth/project.json) supplies target and prompt settings to local preview only. It is not the project identifier, an execution plan or a hub credential. The [legacy array](#older-array-format) is not the format for new tasks.
 
 ## Write an execution plan
 
@@ -22,21 +27,36 @@ The logical task maps requirements and named inputs to one checkable result. Rec
 
 The directories [`plan/`](../prompts/plan/), [`build/`](../prompts/build/) and [`deploy/`](../prompts/deploy/) organize instructions. They do not determine the category. DEV-1 uses release instructions but is **Build**: it produces a readiness report. Actually applying the release is **Deploy**.
 
-For each Build task, implement and test, simplify the artifact, rerun checks and seek [domain-specific review](../WORKFLOW.md#4-implement-and-check-one-task-at-a-time). Record the independent task assessment against that attempt. Then check the combined candidate against the entire specification. Neither decision grants release authority.
+For each Build task, test, simplify and retest. Ask an independent reviewer to check the exact result for its [domain](../WORKFLOW.md#4-implement-and-check-one-task-at-a-time). Request an update or pass that result. Review the integrated revision separately against the specification.
 
 ## Read a task file
 
-A mail scanner can open a sign-in link before the user does. [AUTH-3](../examples/auth/AUTH-3.json) handles opening the link. [AUTH-4](../examples/auth/AUTH-4.json) handles confirmation. You can test each behavior separately.
+These two complete examples use only required fields. They come from the [same plan](../WORKFLOW.md#2-split-the-work-into-tasks). They are not a two-task plan: AUTH-4 also needs AUTH-3, which needs AUTH-2. Use [all four files in order](#preview-one-task-now) to preview AUTH-4.
+
+**[AUTH-1.json](../examples/auth/AUTH-1.json)** · No prerequisite.
 
 ~~~json
 {
-  "version": 1,
-  "id": "AUTH-4",
-  "target": "app",
-  "depends_on": ["AUTH-1", "AUTH-3"],
-  "harness": "pi",
-  "model": "coding",
-  "tools": ["read", "edit", "write", "bash"],
+  "version": 1, "id": "AUTH-1", "target": "app", "depends_on": [],
+  "harness": "pi", "model": "coding", "tools": ["read", "edit", "write", "bash"],
+  "prompts": ["build/implement-backend"],
+  "task_description": {
+    "objective": "Protect /account with the app’s existing session check.",
+    "acceptance": [
+      "Without a valid session, the response exposes no account data.",
+      "A valid session shows only the signed-in user’s account."
+    ],
+    "check": "Request the page with no cookie, an invalid cookie and a valid test session. Report the status and whether access matched the session. Omit personal data."
+  }
+}
+~~~
+
+**[AUTH-4.json](../examples/auth/AUTH-4.json)** · Depends on two earlier results.
+
+~~~json
+{
+  "version": 1, "id": "AUTH-4", "target": "app", "depends_on": ["AUTH-1", "AUTH-3"],
+  "harness": "pi", "model": "coding", "tools": ["read", "edit", "write", "bash"],
   "prompts": ["build/implement-backend"],
   "task_description": {
     "objective": "Use the auth package to confirm sign-in once and open /account.",
@@ -116,7 +136,7 @@ mix plan.preview examples/project.json examples/plan.json B1
 Keep two human checks:
 
 1. Before execution, the owner approves the specification, plan, project settings and prompt versions at exact revisions.
-2. Before merge, the owner approves the exact candidate revision after reviewing the evidence. Record release authority by artifact and target.
+2. Before merge, the owner approves the exact candidate revision after reviewing the evidence. Obtain separate release approval for the exact artifact and target.
 
 Recheck changed inputs. Retain all project controls. Merge approval alone grants no deployment authority.
 

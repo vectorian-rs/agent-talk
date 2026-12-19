@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="624" viewBox="0 0 920 624" role="img" aria-labelledby="title desc">
   <title id="title">Project structure</title>
-  <desc id="desc">A project is a Git repository. Its specification has an execution plan with Task 1, Task 2 and Task 3. Task 3 is expanded to show an attempt and its assessment. Any task can have attempts.</desc>
+  <desc id="desc">A project is a Git repository. Its specification has an execution plan with Task 1, Task 2 and Task 3. Task 3 is expanded to show an attempt and its review. Each task can have attempts. A specification review covers the integrated revision.</desc>
   <style>
     text { font: 18px Arial, sans-serif; fill: #223330 }
     .title { font: bold 30px Georgia, serif }
@@ -30,10 +30,10 @@
   <text x="178" y="302" class="head">Task 1</text>
   <text x="178" y="368" class="head">Task 2</text>
   <text x="178" y="434" class="head">Task 3</text>
-  <text x="436" y="342">Each task has one checkable result.</text>
-  <text x="436" y="374">Any task can have multiple attempts.</text>
+  <text x="436" y="342">Task review checks one result.</text>
+  <text x="436" y="374">Specification review checks the whole revision.</text>
   <text x="222" y="500" class="head">Attempt</text>
   <text x="436" y="499">One run in a fresh session</text>
-  <text x="266" y="566" class="head">Assessment</text>
-  <text x="436" y="565">Independent decision on that attempt</text>
+  <text x="266" y="566" class="head">Review</text>
+  <text x="436" y="565">Independent check of this result</text>
 </svg>
