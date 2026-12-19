@@ -4,7 +4,7 @@ Agent Talk turns a software requirement into small tasks for coding agents. Each
 
 **Plan thoroughly. Build incrementally. Verify independently. Deploy explicitly.**
 
-[Full workflow: files, processes and handoffs](docs/delivery.svg) · [Two task files](docs/tasks.md#read-a-task-file) · [Worked example](WORKFLOW.md) · [MVP plan](docs/implementation-plan.md)
+[Full workflow: files, processes and handoffs](docs/delivery.svg) · [Two task files](docs/tasks.md#read-a-task-file) · [Worked example](WORKFLOW.md) · [Six-step MVP roadmap](docs/implementation-plan.md#product-roadmap)
 
 ## Start with the hardest question
 
@@ -40,6 +40,8 @@ The **execution plan** is the ordered list of tasks for a specification. The own
 **Plan, Build and Deploy** describe what a task does, not its file format or permissions. [Project structure and categories](docs/design.md) · [Four contracts](docs/contracts.md) · [Repeat the design review](docs/design.md#repeat-the-design-review)
 
 ## What works today
+
+The [proposed project, planning and execution pages](docs/implementation/05a-dashboard.md#page-map) are not available yet.
 
 1. Write the specification and tasks in Git. [Preview a task locally](WORKFLOW.md#preview-a-task) without running a model.
 2. Use the CLI to activate the plan, inspect the pinned inputs and [submit one approved task](docs/hub.md#run-one-planned-task). Enable [retention](docs/hub.md#retain-private-results) first if you need the result later.

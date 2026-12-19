@@ -4,6 +4,12 @@
 
 The [contract tests](../test/contracts_test.exs) preview the documented tasks and validate sample review reports, not hub enforcement. The scenarios below test server behavior. The proposed [rebuild test](research/agent-workflows.md#the-rebuild-test) measures delivery time and cost separately.
 
+## Product status
+
+The [roadmap](implementation-plan.md#product-roadmap) describes intended capabilities, not shipped pages. The [CLI](hub.md) already supports activation, preview, execution, status and cancellation. The browser supports a public dashboard and private result review. Project navigation, draft authoring and browser task controls remain open. Named file retention is not Git integration. A verified attempt is not a specification review.
+
+For each new page, test direct navigation, normal use and refusal through the loopback server. Try a public visitor, a review-only session, the wrong project, an expired grant and an authorized operator. Prove rejected requests leave Git and execution state unchanged. Record the tested revision and evidence before marking a feature complete.
+
 ## Findings
 
 | Scenario | Status | Current evidence and remaining gaps |
