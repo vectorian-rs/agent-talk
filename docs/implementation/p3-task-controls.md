@@ -12,6 +12,13 @@
 
 Own task and attempt handlers, their EEx templates and control tests. Use an independently activated synthetic plan; never consume drafts. If shared admission code must move, identify the minimal extraction for integration rather than duplicating policy. Keep controls unreachable until the owner reviews execution and cancellation access.
 
+## Integration handoff
+
+- Extract the planned preview and submission operations from [Web](../../lib/agent_talk/web.ex) at integration. Keep API request validation in Web. Pass the server-resolved registration to the shared operations. Do not call the API with a browser credential or introduce a second admission policy.
+- Preview with `Execution.resolve/5` and `Store.available?/1`. Build an allowlisted display model, not a redacted copy of the CLI payload. Submit through the existing `Store.submit/3` fingerprint and resolver callback. Keep pin and approval checks inside that callback so an identical retry can recover the original ID without launching again.
+- Require preview and submit for the run form. Redirect to details only with attempt read; otherwise return a receipt. Require attempt read and cancel for the cancel form. Check the stored planned attempt belongs to the authorized project before display or cancellation. The existing `Store.cancel/1` matches the active ID only; it is not an authorization check. Never fall back to cancelling whichever attempt is active.
+- Test two projects with different grants, a non-plan attempt, a grant revoked after preview, and a completed attempt replaced by another before cancel. Verify no cross-project disclosure, extra launch or cancellation of the replacement.
+
 ## Acceptance
 
 1. Preview without launching. Reject stale pins, missing evidence, missing approval, forged forms, wrong-project IDs and a review-only session. Show zero new attempts on refusal.
