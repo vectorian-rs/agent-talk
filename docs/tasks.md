@@ -17,17 +17,11 @@
 
 ## Write an execution plan
 
-Start with the [specification and its scenarios](contracts.md#project-and-specification). Investigate the source, dependencies and interfaces before asking an agent to implement anything. Decide how to satisfy each requirement. Pass only the context each task needs. If a material decision is missing, return to the spec or execution plan.
-
-An [execution plan](contracts.md#execution-plan-and-tasks) is an ordered list of tasks. Give the planner the specification, [task schema](../priv/schemas/task-v1.schema.json), [project settings](../examples/auth/project.json) and available [prompts](prompts.md). Save one JSON object per task. Keep focused tests with the change. Split the work when the result, evidence or required permission changes.
-
-The logical task maps requirements and named inputs to one checkable result. Record prior decisions as constraints. In today's v1 files use `task_description.acceptance` for the behavior and `objective` for the deliverable. Use `context` for files to inspect and `constraints` for decisions the agent must preserve. Do not add new top-level keys.
+Explore the repository and decide interfaces, dependencies and checks before execution. Give the planner the [specification](contracts.md#project-and-specification), [task schema](../priv/schemas/task-v1.schema.json), [project settings](../examples/auth/project.json) and available [prompts](prompts.md). Record the [decisions](contracts.md#decisions-made-during-planning) in `task_description`, not new top-level fields. Keep focused tests with the change. Split tasks when the result, evidence or required permission changes.
 
 ## Choose instructions
 
 The directories [`plan/`](../prompts/plan/), [`build/`](../prompts/build/) and [`deploy/`](../prompts/deploy/) organize instructions. They do not determine the category. DEV-1 uses release instructions but is **Build**: it produces a readiness report. Actually applying the release is **Deploy**.
-
-For each Build task, test, simplify and retest. Ask an independent reviewer to check the exact result for its [domain](../WORKFLOW.md#4-implement-and-check-one-task-at-a-time). Request an update or pass that result. Review the integrated revision separately against the specification.
 
 ## Read a task file
 

@@ -96,7 +96,7 @@ Review grants access to approved results and assessment across the hub for 15 mi
 
 ## Activate a reviewed plan
 
-The **execution plan** selects one spec and an ordered list of tasks. The registration field `plan` names this selection. A Plan task can draft it without an active plan. The hub does not turn a draft into an activation request. Represent these [logical records](contracts.md#execution-plan-and-tasks) using the existing file formats and registration fields, not a second JSON plan file.
+The owner selects the [execution plan](contracts.md#execution-plan-and-tasks) in the private `plan` field. Drafting tasks does not activate them. No separate plan file is needed.
 
 Commit `agent-talk.toml` at the Git worktree root with only `project_id = "web"`. Use the ID of the registered checkout. Commit the specification as `.agent-talk/specs/sign-in.md` and reviewed [task files](tasks.md#read-a-task-file) under `.agent-talk/tasks/`. Register the target `app` for the sign-in example.
 
@@ -119,7 +119,7 @@ From that checkout or a subdirectory:
 
 ## Run one planned task
 
-The [task categories](design.md#task-categories) describe purpose. A profile and its approved pins govern execution. A `deploy/` prompt can produce a readiness report; it must not grant access to change a running target. The hub's `assess` command records one attempt decision, not a [specification review](contracts.md#specification-review) or release approval.
+A [category](design.md#task-categories) describes purpose. A profile and its approved pins govern execution. A `deploy/` prompt cannot authorize a rollout.
 
 A planned profile is a registered command with an extra `task` field. For example, the following field declares which requests the command can serve. The owner must configure the executable and arguments to enforce exactly these capabilities. This is not a sandbox. Never give the command access to approvals, credentials or deployment. Do not register an equivalent unrestricted command.
 

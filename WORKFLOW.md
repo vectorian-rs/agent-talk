@@ -4,7 +4,7 @@ A user wants to sign in by email and see their account. The app can already tell
 
 Follow the feature from the first request to a release in `dev`, the development environment. You decide when to continue. See [commands by step](#commands-by-step) when you need the exact syntax.
 
-The **project** is the `web` repository. [Plan, Build and Deploy](docs/design.md#task-categories) describe what tasks do. The [typed example](docs/contracts.md) shows a smaller slice of this feature in detail. This walkthrough uses the existing v1 files. Categories describe intent; they are not extra v1 fields. A **prompt** supplies instructions, not authority.
+The project is the `web` repository. [Categories](docs/design.md#task-categories) describe intent, not extra v1 fields. A prompt supplies instructions, not authority.
 
 [Full workflow with file types and handoffs](docs/delivery.svg) · [Where the files live](docs/tasks.md#where-files-live)
 
@@ -22,7 +22,7 @@ Ask the agent to [write a specification](prompts/plan/0c31605669cb-create-spec.m
 
 > Users need access to their account by email. A mail scanner can open a link before the user does. Write the success and refusal cases. List open decisions. Do not change code.
 
-Review these rules with the project owner. A **session** tells the app which user signed in. The browser sends a cookie to identify that session.
+Review these rules with the project owner. R1 and R2 link to the [specification excerpt](docs/contracts.md#project-and-specification). A **session** tells the app which user signed in. The browser sends a cookie to identify that session.
 
 | When | The app must |
 |---|---|
@@ -30,8 +30,8 @@ Review these rules with the project owner. A **session** tells the app which use
 | A user opens `/account` with a valid session | Show only that user’s account. |
 | A known user requests a link | Send a link to the test inbox. |
 | An unknown user requests a link | Send nothing. Show the same response as for a known user. |
-| A scanner opens the link | Leave the link usable. Create no session. |
-| The user confirms sign-in | Create one session. Refuse a second confirmation of the same link. |
+| R1. A scanner opens the link | Leave the link usable. Create no session. |
+| R2. The user confirms sign-in | Create one session. Refuse a second confirmation of the same link. |
 | The user signs out | Refuse the old cookie. Keep other sessions valid. |
 
 Agree on the test inbox, session store and `dev` target. Exclude package changes and production access. Save the specification in `.agent-talk/specs/sign-in.md`.
@@ -40,13 +40,9 @@ Agree on the test inbox, session store and `dev` target. Exclude package changes
 
 ### 2. Split the work into tasks
 
-**Input:** the specification and repository findings. **Output:** a detailed, ordered array of tasks. For a larger rollout, first estimate traffic and monthly cost and resolve infrastructure choices.
+Explore the account route, session store and authentication package. Decide interfaces, costs and checks now, not in seven separate sessions.
 
-Explore the existing account route, session store and authentication package now. Choose the integration points and check that each required input will be available. Do not leave those decisions to seven separate coding sessions.
-
-An **execution plan** lists the work in order. Each **task** produces one result you can check. Give each task a short name, such as `AUTH-1`.
-
-A **dependency** is an earlier task whose result you need. For example, AUTH-4 needs the protected page from AUTH-1 and the link from AUTH-3.
+The **execution plan** orders tasks by dependency. Each task produces one checkable result. For example, AUTH-4 needs the protected page from AUTH-1 and the form from AUTH-3.
 
 **This is a plan, not a runnable chain.** Each run starts from the same pinned source. A dependency supplies references, not edits. If AUTH-4 needs code missing from that source, [integrate the reviewed changes](#integrate-and-review-against-the-specification) and plan the remaining work against the new commit. Progress does not transfer.
 
@@ -54,19 +50,19 @@ A **dependency** is an earlier task whose result you need. For example, AUTH-4 n
 |---|---|---|
 | [AUTH-1](examples/auth/AUTH-1.json) | Protect `/account`. | — |
 | [AUTH-2](examples/auth/AUTH-2.json) | Request a sign-in link without revealing account membership. | — |
-| [AUTH-3](examples/auth/AUTH-3.json) | Open the link without signing in. | AUTH-2 |
-| [AUTH-4](examples/auth/AUTH-4.json) | Confirm once and open the protected page. | AUTH-1, AUTH-3 |
+| [AUTH-3](examples/auth/AUTH-3.json) | R1. Open the link without signing in. | AUTH-2 |
+| [AUTH-4](examples/auth/AUTH-4.json) | R2. Confirm once and open the protected page. | AUTH-1, AUTH-3 |
 | [AUTH-5](examples/auth/AUTH-5.json) | Sign out and revoke the session. | AUTH-4 |
 | [AUTH-6](examples/auth/AUTH-6.json) | Verify the full flow independently. | AUTH-5 |
 | [DEV-1](examples/auth/DEV-1.json) | Report whether the new version is ready for `dev`. | AUTH-6 |
 
-These are **Build** tasks. AUTH-6 and DEV-1 produce reports. Neither changes the running system. Each row links to a task file. [Read AUTH-4 field by field](docs/tasks.md#read-a-task-file) to see how to describe one result.
+All seven are **Build** tasks. AUTH-6 and DEV-1 produce reports, not live changes. [Inspect two task files](docs/tasks.md#read-a-task-file).
 
 To create a similar plan, give the [planning agent](prompts/plan/03305d06e5f4-create-plan.md) the specification and relevant facts about the code. Include the [project settings](examples/auth/project.json), [rules for task files](priv/schemas/task-v1.schema.json) and available [prompts](docs/prompts.md). The planning prompt `@plan` tells the agent not to use tools.
 
 > Write one JSON file per task. Name exact inputs, files, interfaces, constraints, deliverable and focused test commands with expected results. Include a simplification pass and domain review. List dependencies in `depends_on`. Stop if an input is missing.
 
-For example, agree **before implementation** on the POST path, CSRF field, atomic session creation and the response to reuse. The [worked contract](docs/contracts.md#decisions-made-during-planning) shows what the short summary rows leave out.
+See [the decisions behind AUTH-4](docs/contracts.md#decisions-made-during-planning), including the POST route and atomic session creation.
 
 ### 3. Review the execution plan
 
@@ -84,7 +80,7 @@ Resolve gaps. Get approval for the specification, plan, settings and prompt vers
 
 ### 4. Implement and check one task at a time
 
-Repeat for each Build task. The operator chooses each run. These activities are not an automatic chain.
+Select one Build task. Before running it, [choose which files to retain](docs/hub.md#retain-private-results). The hub deletes its temporary checkout.
 
 1. **Check the inputs.** Inspect the pinned source and earlier results. Stop if a required input is missing.
 2. **Implement and test.** Use a fresh session for one task. Reproduce the gap, make the smallest complete change and run the prescribed checks. Return unresolved decisions to Plan.
@@ -101,16 +97,16 @@ For example, if AUTH-1 exposes another user's account, request **UPDATE** with t
 
 ### Integrate and review against the specification
 
-1. **Recover the change.** Before running a task, select [which files to retain](docs/hub.md#retain-private-results). The hub deletes its temporary checkout. It captures named file contents and deletions, not a complete diff.
-2. **Integrate explicitly.** In a separate checkout at the pinned commit, reconstruct the reviewed files, including modes and deletions. Inspect the Git diff, including new files. Combine the passing changes and identify the resulting revision. Resolve conflicts and review any changed result again. Do not treat a reference as source code.
+1. **Recover the change.** The hub captures named files, not a complete diff. In a separate checkout at the pinned commit, reconstruct the reviewed files, including modes and deletions. Inspect the diff, including new files.
+2. **Integrate explicitly.** Combine passing changes in Git. Review conflict resolutions and any changed results again. Pin the resulting candidate.
 3. **Check the whole feature.** For AUTH-6, give an independent reviewer that revision and the full specification. Use test accounts. Record expected and observed behavior for every row, including scanner visits, reuse and old cookies. Omit links, cookies and credentials.
-4. **Record the [specification review](docs/contracts.md#specification-review).** **FAIL** names unmet requirements. Return missing decisions to Plan or defects to Build. **PASS** requires the integrated candidate to satisfy every scenario. Keep this review with the release evidence, not in the hub's attempt decision. A correct report can describe a failed candidate.
+4. **Record the [specification review](docs/contracts.md#specification-review).** **FAIL** names unmet requirements. Return missing decisions to Plan or defects to Build. **PASS** requires the integrated candidate to satisfy every scenario. Keep the report with release evidence. A correct report can describe a failed candidate. Ask the owner to approve the exact passing revision before merge.
 
 ## Deploy · a separate authorized change
 
 ### 5. Release the approved app to dev
 
-Stop here if no deployment is requested. DEV-1 is the last Build task. The **Deploy** task is the actual rollout, outside the hub. It requires a passing specification review and approval for the exact release and target; its result is a changed dev environment and a deployment record.
+Stop unless the integrated candidate passed and the owner wants a release. The rollout happens outside the hub.
 
 1. [Preview the release review](#preview-a-task) by selecting `DEV-1` instead of `AUTH-4`. Compare the proposed version with the running version. Check the evidence, recovery procedure and conditions for stopping.
 2. Ask the release owner to approve the exact build for `dev`. A merge or a passing review does not grant release authority.
@@ -139,7 +135,7 @@ The **hub** is a local service that runs registered commands and provides prompt
 | After review | [`"$AT" assess`](docs/hub.md#review-an-attempt) | Record one decision for that attempt. This does not approve a release. |
 | Before Deploy · check readiness | `"$AT" compose --text deploy/review-release-changes` | Preview the release review prompt. The operator uses the app’s procedure to deploy. |
 
-See [typed records and artifacts](docs/contracts.md) and [CLI syntax and options](docs/hub.md#command-reference). For older plans only, use [`mix plan.preview`](docs/tasks.md#older-array-format). Catalog maintainers use [`mix prompts.hash`](docs/prompts.md#publish-a-prompt) to publish new instructions.
+See [contracts and artifacts](docs/contracts.md) and [CLI syntax and options](docs/hub.md#command-reference). For older plans only, use [`mix plan.preview`](docs/tasks.md#older-array-format). Catalog maintainers use [`mix prompts.hash`](docs/prompts.md#publish-a-prompt) to publish new instructions.
 
 ### Preview a task
 

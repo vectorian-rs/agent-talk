@@ -4,7 +4,7 @@
 
 ## Proposed path to a usable MVP
 
-The first demonstration should take one real requirement from a Git repository to an independently reviewed revision. [Follow the workflow](delivery.svg). These are proposed product increments, not steps imposed on every project. Deliver one change at a time against the latest merged main branch.
+Proposed increments for the [first demonstration](delivery.svg), not mandatory workflow stages. Target the latest `main` after each merge.
 
 | Order | What the operator can do | How to demonstrate it |
 |---|---|---|

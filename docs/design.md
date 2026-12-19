@@ -2,19 +2,17 @@
 
 **Plan thoroughly. Build incrementally. Verify independently. Deploy explicitly.**
 
-Three questions describe a task: **Where does it belong? What kind of work is it? What does it consume and produce?** The project structure answers the first question. A task category answers the second. Typed inputs and outputs answer the third.
+Keep three questions separate: **Where does a task belong?** (structure) **What is it for?** (category) **What goes in and comes out?** ([contracts](contracts.md))
 
 ## Project structure
 
-A **project** represents one Git repository. The owner registers its checkout and settings. The **specification** describes what must be true. The **execution plan** is an ordered array of tasks for that specification. Each **task** asks for one independently checkable result. An **attempt** is one explicit run in a fresh session. A **review** checks the result against explicit criteria and records findings, evidence and a decision.
+A project is a Git repository. Each specification describes observable behavior. Its execution plan orders tasks, each with one checkable result. An attempt runs one task in a fresh session. A review checks the result independently.
 
 ![A project has a specification with an execution plan. The plan lists Task 1, Task 2 and Task 3. Task 3 shows one attempt and its review. A specification review checks the integrated revision.](design.svg)
 
-[Full-size diagram](design.svg) · [Suggested types and worked example](contracts.md#suggested-types) · [JSON Schema](../priv/schemas/workflow-v1.schema.json)
+A project can have several specifications and successive plans, but the hub activates at most one plan per project. Each explicit retry creates a new attempt and preserves earlier decisions.
 
-A project can have several specifications. A specification can have successive execution plans. The hub activates at most one plan per project. A task can have many attempts; each finished attempt gets at most one recorded hub decision. Never replace a failed attempt with a retry.
-
-**How do we write the first plan?** Work directly from the project. The design calls this a standalone Plan task, not a hub command. Its inputs might be the owner's request and the existing repository. Its output is a specification. Another Plan task takes the reviewed specification and repository findings and produces the execution plan. Neither needs a fictitious parent plan. Creating a plan does not activate it.
+**Before the first plan**, work directly from the project. One Plan task turns the request into a specification. Another uses the reviewed specification and repository findings to produce the execution plan. Neither needs an active plan. Drafting a plan does not activate it.
 
 ## Task categories
 
@@ -26,13 +24,11 @@ A project can have several specifications. A specification can have successive e
 | **Build** | Produce, improve or inspect an artifact without changing a running system. | Write Markdown, code or a schema; prepare a PR, diff, patch, change set or review report. |
 | **Deploy** | Change a running system at a named target. | Apply a migration, provision infrastructure, change live configuration or roll out a build, including in development. |
 
-For example, **choose** a database constraint (Plan), **write** its migration and tests (Build), **apply** it to a running database (Deploy). Writing a deployment script is Build. A readiness report is also Build, even if its prompt lives under `deploy/`. A read-only cost forecast is Plan. An applied change remains Deploy even when the only file it produces is a log.
-
-The **contract** names inputs and outputs independently of category. An architecture decision and a release report can both be Markdown. A deployment record describes a change; it is not the change or permission to make it. A category never grants authority.
+**Choose** a database constraint (Plan), **write** its migration (Build), **apply** it (Deploy). A readiness report is Build even with a `deploy/` prompt. Neither the file format nor the category grants permission.
 
 ## How delivery works
 
-[Open the full workflow diagram](delivery.svg) · [Read the typed handoffs](contracts.md) · [Follow the sign-in example](../WORKFLOW.md)
+[Full-size diagram](delivery.svg) · [Sign-in walkthrough](../WORKFLOW.md)
 
 ![Delivery processes and their inputs and outputs, from an owner request and Git repository to reviewed changes and an optional authorized deployment.](delivery.svg)
 
@@ -43,17 +39,24 @@ The **contract** names inputs and outputs independently of category. An architec
 | **Task review** | The exact artifact from one attempt. Check task acceptance and domain risks. For code, this is code review. | **UPDATE** names a correction. The operator can request a new attempt. **PASS** means this result is ready for integration. |
 | **Specification review** | The integrated revision or PR, checked against every scenario in the pinned specification. | **FAIL** identifies unmet requirements. Return to Plan or Build. **PASS** means the candidate meets the specification, not that it may be deployed. |
 
-Record the subject, criteria, outcome, findings and independent evidence. Missing evidence leaves the review open. A passing test run or the author's own report cannot replace independent review. A report can accurately describe a failed candidate.
+For every Build result, test, simplify and retest. Ask an independent reviewer to check the exact result for its [domain](../WORKFLOW.md#4-implement-and-check-one-task-at-a-time). Changed results need fresh review. Missing evidence leaves the decision open.
 
-For **each Build task**, implement and test, simplify, rerun checks, then review the final artifact. Check the relevant domain: frontend behavior, backend correctness, infrastructure safety or factual accuracy. If the artifact changes, review the new version. Do not retry automatically.
+The [hub](contracts.md#attempt) records one decision per finished attempt at most. Operators handle Git integration, specification review and release. Deployment requires separate owner approval for the exact release and target.
 
-For **deployment**, the owner must separately authorize the exact passing release and target. An authorized operator applies it and checks the live behavior. On uncertainty, stop and follow the approved recovery procedure. Delivery may end without deployment.
+## Repeat the design review
 
-See the [current storage rules](contracts.md#current-storage) for how the existing hub records a task decision. It does not record specification reviews.
+Give the [review prompt](../prompts/verification/4a4496fa8315-design-review.md) and two Git revisions to a fresh reviewer. For example: “Apply this Markdown to `origin/main` and `HEAD`.” It is not in the active `compose` catalog. The prompt contains the 25 checks and suggested thresholds. Score the design, not release readiness.
+
+| Original review | Simplicity | Clarity | Usability | Minimalism | Correctness | Mean |
+|---|---:|---:|---:|---:|---:|---:|
+| Main `2ee5d99` | 7 | 6 | 6 | 8 | 8 | **7.0** |
+| PR #52 `5b447ce` | 8 | 9 | 7 | 7 | 9 | **8.0** |
+
+These are judgments before simplification, not measurements. The hierarchy and two review scopes clarified ownership and acceptance. A parallel task schema and two sign-in plans added work without helping users. Keep one task format, one example and [four contracts](contracts.md). Showing the plan and integrating reviewed changes remain [product gaps](implementation-plan.md#proposed-path-to-a-usable-mvp).
 
 ## Where the design comes from
 
-These are practices we chose from specific versions, not evidence that they reduce cost or improve correctness here. The last column describes our choices, not requirements imposed by the source.
+These sources informed our choices. They do not prove better results in Agent Talk.
 
 | Source inspected | Practice we use | How Agent Talk adapts it |
 |---|---|---|
@@ -64,6 +67,4 @@ These are practices we chose from specific versions, not evidence that they redu
 | [Ponytail](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail/SKILL.md#L23-L35) and [Anthropic code simplifier](https://github.com/anthropics/claude-plugins-official/blob/ceb9b72b4c4c20ad39efce780edd0aabe80ebce3/plugins/code-simplifier/agents/code-simplifier.md#L7-L14) | Reuse existing behavior and simplify the changed code without changing what it does. | Check every Build result. Leave already clear code alone. Rerun tests after edits. |
 | [Agent Skills review](https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-review-and-quality/SKILL.md#L26-L62) and [shipping](https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/shipping-and-launch/SKILL.md#L8-L23) | Review correctness and architecture; define success and recovery before rollout. | Adapt the checklists as Markdown prompts only. Keep findings, independent review and owner approval separate. |
 
-The three categories, two review scopes and explicit server authority are **Agent Talk design choices**. See [prompt influences](prompts.md#design-references), [research and limitations](research/task-format.md#evidence-behind-the-choices) and the [full walkthrough](../WORKFLOW.md).
-
-**Available today:** authors prepare specs and tasks in Git. The hub runs approved tasks, retains permitted results and records one decision per finished attempt. The [logical contracts](contracts.md#current-storage) also describe work that is still manual: structured project-level planning, category and type checks, combined specification review and release. This design adds no execution permissions.
+See also [prompt influences](prompts.md#design-references) and [research limitations](research/task-format.md#evidence-behind-the-choices).

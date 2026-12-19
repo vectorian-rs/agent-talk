@@ -1,6 +1,6 @@
 # What should a coding task contain?
 
-These notes explain how to divide a [specification into independently verifiable tasks](../contracts.md#execution-plan-and-tasks). The measurements concern v1 task rendering, not the [logical categories and typed outputs](../design.md#task-categories). See the [task schema](../../priv/schemas/task-v1.schema.json) and [rendered example](../../examples/checkout/ROOT-1.preview.md).
+These notes explain how to divide a [specification into independently verifiable tasks](../contracts.md#execution-plan-and-tasks). The measurements concern v1 task rendering, not [task categories](../design.md#task-categories). See the [task schema](../../priv/schemas/task-v1.schema.json) and [rendered example](../../examples/checkout/ROOT-1.preview.md).
 
 ## One outcome, one fresh session, one independent check
 

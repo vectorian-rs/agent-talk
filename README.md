@@ -37,7 +37,7 @@ agent-talk.toml                  Project identity only: project_id = "web"
 
 The **execution plan** is the ordered list of tasks for a specification. The owner selects the Git commit, specification and task IDs in the [private server configuration](docs/hub.md#activate-a-reviewed-plan). No extra plan file is needed. The hub stores progress in SQLite, not in Git.
 
-**Plan, Build and Deploy** describe what a task does, not its file format or permissions. [Project structure and categories](docs/design.md) · [Inputs and outputs](docs/contracts.md)
+**Plan, Build and Deploy** describe what a task does, not its file format or permissions. [Project structure and categories](docs/design.md) · [Four contracts](docs/contracts.md) · [Repeat the design review](docs/design.md#repeat-the-design-review)
 
 ## What works today
 

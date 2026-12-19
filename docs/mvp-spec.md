@@ -3,9 +3,7 @@
 This specification defines the server MVP. [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27) supplies the client baseline and [implementation plan](implementation-plan.md).
 See the [implementation review](mvp-verification.md) for current behavior.
 
-The [product model](design.md) is **Project → Specification → Execution Plan → Task → Attempt → Review**. Plan, Build and Deploy describe intent, not permissions or mandatory stages. For each Build result, simplify, retest and seek independent domain review. Task review asks for UPDATE or PASS. Specification review checks the integrated candidate for PASS or FAIL. Missing evidence leaves either undecided. Only a passing candidate with separate owner approval for its exact release and target may be deployed.
-
-**Server boundary:** the hub uses v1 tasks. The existing API calls the decision on a finished attempt an *assessment* (`assess`, `verified` or `failed`). This is not an extra review step. It does not store UPDATE, interpret [logical types](contracts.md), enforce domain checks, record specification reviews or deploy.
+The [product workflow](design.md) separates task review, specification review and release approval. The hub only records the decision on a finished attempt, called an *assessment* (`assess`: `verified` or `failed`). It does not consume [review reports](contracts.md#review), enforce domain checks, record UPDATE or deploy.
 
 One operator submits one task from any project, closes the CLI and checks the result later.
 The server launches each accepted task at most once. The operator can compare attempts and recover approved evaluation evidence without Honeycomb.
@@ -79,7 +77,7 @@ The server records usage and exit status. With answer retention enabled, `show` 
 ### Planned-task API
 
 These are authenticated server operations, not the local `mix plan.preview` command.
-Use the [typed records](contracts.md) for the meaning of each object and the [v1 task format](tasks.md#read-a-task-file) for files. A Git commit supplies definitions, never progress or authority. The owner activates an explicit ordered set at a reviewed commit; do not infer it from a branch or directory scan.
+Use the [four contracts](contracts.md) for the meaning of each object and the [v1 task format](tasks.md#read-a-task-file) for files. A Git commit supplies definitions, never progress or authority. The owner activates an explicit ordered set at a reviewed commit; do not infer it from a branch or directory scan.
 SQLite is the sole source of truth for the active plan and progress. Each project has at most one active plan. The server links attempts to an immutable plan revision and task ID so replacing a plan never carries progress over by task label alone.
 Clients and agents read state only through the authenticated API. Never read or write a repository state file. Keep approvals and input bindings outside agent write access.
 
