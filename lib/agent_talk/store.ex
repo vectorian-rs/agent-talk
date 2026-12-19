@@ -20,6 +20,8 @@ defmodule AgentTalk.Store do
   def available?(bindings), do: GenServer.call(__MODULE__, {:available, bindings})
   def evidence(id, bytes), do: GenServer.call(__MODULE__, {:evidence, id, bytes})
 
+  def project_list(ids), do: GenServer.call(__MODULE__, {:project_list, ids})
+
   def review_code, do: GenServer.call(__MODULE__, :review_code)
 
   def review(key, action) when is_binary(key),
@@ -116,6 +118,16 @@ defmodule AgentTalk.Store do
   end
 
   def handle_call({:cancel, _}, _, s), do: {:reply, false, s}
+
+  def handle_call({:project_list, ids}, _, s) do
+    rows =
+      for id <- ids do
+        active = query(s.db, "SELECT 1 FROM plans WHERE project=? LIMIT 1", [id]) != []
+        {id, active}
+      end
+
+    {:reply, rows, s}
+  end
 
   # Serialize code exchange, revocation and review operations with the records they protect.
   def handle_call(:review_code, _, s) do
@@ -374,14 +386,15 @@ defmodule AgentTalk.Store do
   defp status(db, project) do
     with {revision, plan} <- latest(db, project) do
       sql =
-        "SELECT task,id,state,outcome,output,reference FROM planned JOIN history USING(id) LEFT JOIN evidence USING(id) WHERE revision=? ORDER BY seq"
+        "SELECT task,id,state,outcome,output,reference,exit_code FROM planned JOIN history USING(id) LEFT JOIN evidence USING(id) WHERE revision=? ORDER BY seq"
 
       attempts =
         query(db, sql, [revision])
-        |> Enum.group_by(&hd/1, fn [_, id, state, outcome, output, reference] ->
+        |> Enum.group_by(&hd/1, fn [_, id, state, outcome, output, reference, exit] ->
           %{
             "id" => id,
             "state" => state,
+            "exit" => exit,
             "outcome" => outcome,
             "output" => output,
             "evidence" => reference

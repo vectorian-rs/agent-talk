@@ -16,11 +16,14 @@ Adapt the OpexOpt workspace style: Source Serif 4 headings, IBM Plex Sans body, 
 |---|---|---|---|
 | 5a | `/` | What is running? What finished and what was verified? | Loopback summary |
 | 5a | `/runs` | Which attempts match a project and execution state? | Loopback summary |
-| Later | `/projects` | Which projects have an active execution plan? | Authenticated |
-| Later | `/projects/:id` | Which specification and execution plan apply? Which tasks depend on others and which are verified? | Authenticated |
 | 5b | `/review` | Which attempt should I inspect? | Sign-in or private list |
-| 5b | `/review/:id` | What did it produce and what did I verify? | Authenticated |
-| Later | `/comparisons` | How do comparable profiles and prompt versions perform? | Authenticated |
+| 5b | `/review/:id` | What did it produce and what did I verify? | Private review |
+| P1 | `/projects` and `/projects/:id` | What is planned, verified or blocked? | [Local opt-in](../hub.md#browse-projects-locally) |
+| P2 | `/projects/:id/plan` | What behavior and tasks should I propose? | Draft authoring |
+| P3 | `/projects/:id/tasks/:task` | What would run with which permissions? | Preview |
+| P3 | `/projects/:id/attempts/:attempt` | What happened to this attempt? | Attempt read |
+
+5a, 5b and P1 are available. [P2 and P3](../implementation-plan.md#parallel-development) are proposals subject to [separate access checks](../mvp-spec.md#proposed-project-access). Submission and cancellation each require an explicit authorized POST, never a link. Comparisons are deferred.
 
 ## Change and verify
 

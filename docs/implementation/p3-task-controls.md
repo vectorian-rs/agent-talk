@@ -14,6 +14,8 @@ Own task and attempt handlers, their EEx templates and control tests. Use an ind
 
 ## Integration handoff
 
+Use the [P1 layout and routing conventions](p1-project-navigation.md#integration). Local browsing is read-only and optional. It cannot authorize any P3 operation. Check the [project and action grants](../mvp-spec.md#proposed-project-access) separately. Keep the existing private review form limits unchanged.
+
 - Extract the planned preview and submission operations from [Web](../../lib/agent_talk/web.ex) at integration. Keep API request validation in Web. Pass the server-resolved registration to the shared operations. Do not call the API with a browser credential or introduce a second admission policy.
 - Preview with `Execution.resolve/5` and `Store.available?/1`. Build an allowlisted display model, not a redacted copy of the CLI payload. Submit through the existing `Store.submit/3` fingerprint and resolver callback. Keep pin and approval checks inside that callback so an identical retry can recover the original ID without launching again.
 - Require preview and submit for the run form. Redirect to details only with attempt read; otherwise return a receipt. Require attempt read and cancel for the cancel form. Check the stored planned attempt belongs to the authorized project before display or cancellation. The existing `Store.cancel/1` matches the active ID only; it is not an authorization check. Never fall back to cancelling whichever attempt is active.
@@ -27,4 +29,4 @@ Own task and attempt handlers, their EEx templates and control tests. Use an ind
 
 ## Integration
 
-Follow the [parallel development plan](https://github.com/vectorian-rs/agent-talk/blob/68238e69c3df77a1a22d4d001cc7448f90910fe0/docs/implementation-plan.md#parallel-development) in [#53](https://github.com/vectorian-rs/agent-talk/pull/53). Develop against synthetic Plug requests in isolation. Leave shared routing, permissions, layout and CSS to P1. After P1 lands, update from main and connect this feature only. Check [R4](../mvp-spec.md#r4-inspect-work-and-review-results) before changing any access. Run [baseline checks](../mvp-verification.md#baseline-checks) and test through the real browser and CLI before merge. No live trials or deployment.
+Follow the [parallel development plan](../implementation-plan.md#parallel-development). Develop against synthetic Plug requests in isolation. Coordinate shared changes through main and connect only this feature after permission review. Check [R4](../mvp-spec.md#r4-inspect-work-and-review-results) before changing any access. Run [baseline checks](../mvp-verification.md#baseline-checks) and test through the real browser and CLI before merge. No live trials or deployment.

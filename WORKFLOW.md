@@ -6,7 +6,7 @@ Follow the feature from the first request to a release in `dev`, the development
 
 The project is the `web` repository. [Categories](docs/design.md#task-categories) describe intent, not extra v1 fields. A prompt supplies instructions, not authority.
 
-[Full workflow with file types and handoffs](docs/delivery.svg) · [Where the files live](docs/tasks.md#where-files-live)
+[Full workflow with file types and handoffs](docs/delivery.svg) · [Where the files live](docs/tasks.md#where-files-live) · [Product roadmap](docs/implementation-plan.md#product-roadmap)
 
 ## Plan · specification
 

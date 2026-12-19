@@ -9,7 +9,7 @@
 | Git · `agent-talk.toml` | One key at the repository root. No tasks, paths or permissions. | `project_id = "web"` |
 | Git · `.agent-talk/specs/sign-in.md` | Observable requirements and scenarios | [Markdown example](contracts.md#project-and-specification) |
 | Git · `.agent-talk/tasks/<id>.json` | One [v1 object](../priv/schemas/task-v1.schema.json) per task. Filename matches ID. | `AUTH-1.json` |
-| Agent Talk prompt catalog · Markdown | Reusable, immutable instructions selected by name | `build/implement-backend` |
+| Agent Talk prompt catalog · Markdown | Reusable, immutable instructions selected by catalog path | `build/01af86549eb8-implement-backend.md` |
 | Private server configuration · JSON | [Plan selection](hub.md#activate-a-reviewed-plan): commit, spec ID, ordered task IDs. Also holds policy. | `"tasks": ["AUTH-1", "AUTH-2", "AUTH-3", "AUTH-4"]` |
 | Hub · SQLite | Active revision, attempts and decisions. Read via authenticated API. | `agent-talk status` |
 
@@ -33,7 +33,7 @@ These two complete examples use only required fields. They come from the [same p
 {
   "version": 1, "id": "AUTH-1", "target": "app", "depends_on": [],
   "harness": "pi", "model": "coding", "tools": ["read", "edit", "write", "bash"],
-  "prompts": ["build/implement-backend"],
+  "prompts": ["build/01af86549eb8-implement-backend.md"],
   "task_description": {
     "objective": "Protect /account with the app’s existing session check.",
     "acceptance": [
@@ -51,7 +51,7 @@ These two complete examples use only required fields. They come from the [same p
 {
   "version": 1, "id": "AUTH-4", "target": "app", "depends_on": ["AUTH-1", "AUTH-3"],
   "harness": "pi", "model": "coding", "tools": ["read", "edit", "write", "bash"],
-  "prompts": ["build/implement-backend"],
+  "prompts": ["build/01af86549eb8-implement-backend.md"],
   "task_description": {
     "objective": "Use the auth package to confirm sign-in once and open /account.",
     "acceptance": [
@@ -74,8 +74,12 @@ The [v1 schema](../priv/schemas/task-v1.schema.json) requires all nine top-level
 | `harness` | Name the program that hosts the agent, here `pi`. Use a label, not a command. |
 | `model` | Request a model by alias. Here `coding` is for implementation and `review` is for independent checks. |
 | `tools` | Request only the capabilities the task needs. Use `[]` for none. A request grants no permissions. |
-| `prompts` | Start with one activity, not a profile such as `@build`. Then list any [optional parts](prompts.md#composition). Nothing is added by default. |
+| `prompts` | List exact filenames relative to `prompts/`: one activity first, then any [optional parts](prompts.md#composition). Nothing is added by default. |
 | `task_description` | Describe one result and how to check it. The preview puts this section last. |
+
+Open [the backend prompt](../prompts/build/01af86549eb8-implement-backend.md) to read the instructions selected above. The first 12 characters of the filename identify the SHA-256 prefix. The hub checks the full digest against the [pinned catalog](../prompts/c1173e52a5b4-config.json). If a file is no longer listed, preview and execution stop rather than substitute another version.
+
+To migrate an older task, replace each short name with the exact path from the reviewed attempt’s manifest or the original catalog. Keep the activity first, even when a base prompt renders first. Review the preview and obtain new approval. Do not assume today’s version matches the original.
 
 The two `tools` lists have different purposes. In [project.json](../examples/auth/project.json), `"tools": []` excludes all `tooling/` prompts. It does not restrict the agent’s capabilities. Each target also lists the allowed `stacks/` prompts. For example, `"app": []` means you cannot select `stacks/rust` for `app`.
 
@@ -108,12 +112,12 @@ mix task.preview "$d/project.json" AUTH-4 \
 ~~~
 
 - **Text:** read the reusable prompt followed by AUTH-4. No other task description appears.
-- **`--json`:** inspect `input` (the same text), `parts`, `depends_on` and the requested settings. The `digest` covers the reusable prompt only. Keep the output private.
+- **`--json`:** inspect `input` (the same text), `components` (exact paths in render order), `parts` (short names), `depends_on` and the requested settings. The `digest` covers the reusable prompt only. Keep the output private.
 - **Failure:** omit AUTH-3 and the preview rejects AUTH-4. A missing, repeated, self or forward dependency is invalid. The task number in an error counts files from 1.
 
 The local renderer puts the prompt first, then `# Task ID (target)`, objective, Context, Constraints, Acceptance and Check. Omit absent sections. Preserve list order, ignore JSON object key order and use UTF-8, LF, blank lines between sections and one final newline. Compare the [rendered example](../examples/checkout/ROOT-1.preview.md). Reproducing the input does not guarantee the same answer.
 
-Preview checks every supplied task against the schema, project and catalog. Each input file must fit in 64 KiB. Preview checks path syntax, not file existence. It does not start a session, resolve model access or check evidence.
+Preview checks every supplied task against the schema, project and catalog. Each input file must fit in 64 KiB. For task context files, preview checks path syntax, not file existence. It does not start a session, resolve model access or check evidence.
 
 ### Older array format
 

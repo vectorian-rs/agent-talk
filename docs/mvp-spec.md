@@ -1,6 +1,6 @@
 # Agent Talk MVP specification
 
-This specification defines the server MVP. [PR #27](https://github.com/vectorian-rs/agent-talk/pull/27) supplies the client baseline and [implementation plan](implementation-plan.md).
+This specification defines the server MVP. The [product roadmap](implementation-plan.md#product-roadmap) distinguishes proposed features from the current server contract.
 See the [implementation review](mvp-verification.md) for current behavior.
 
 The [product workflow](design.md) separates task review, specification review and release approval. The hub only records the decision on a finished attempt, called an *assessment* (`assess`: `verified` or `failed`). It does not consume [review reports](contracts.md#review), enforce domain checks, record UPDATE or deploy.
@@ -39,7 +39,7 @@ flowchart LR
 ## R1. Submit and control one attempt
 
 Bind to `127.0.0.1:4737`. Reject foreign hosts and browser origins on API requests. Require a local credential for every API operation.
-Keep the API credential outside Git, command arguments, child environments and telemetry. Expose only non-sensitive summaries without browser authentication.
+Keep the API credential outside Git, command arguments, child environments and telemetry. By default expose only non-sensitive summaries without browser authentication. See R4 for the local development opt-in.
 
 Register each project once on the server. Map its opaque ID to a trusted directory and permitted execution profiles.
 For [planned tasks](tasks.md#runtask-contract), register project targets, stacks and tools once. Resolve one task per explicit request.
@@ -95,7 +95,7 @@ The CLI sends `project_id` and `root_digest` (SHA-256 of the canonical absolute 
 
 #### Requests
 
-`agent-talk status` sends only the inferred project fields. Return the active plan revision and ordered task IDs with their dependencies, attempt IDs, execution states and assessments. Report no active plan explicitly. A successful exit alone never marks a task verified. Reading status never starts work.
+`agent-talk status` sends only the inferred project fields. Return the active plan revision and ordered task IDs with their dependencies, attempt IDs, execution states, exit codes and assessments. Report no active plan explicitly. A successful exit alone never marks a task verified. Reading status never starts work.
 
 1. `agent-talk preview TASK` sends the inferred project fields plus `task_id`. Resolve the [selected task](tasks.md#runtask-contract) and its explicit dependencies on the server. Return the selected task, target, resolved input references, prompt and manifest, execution profile, effective permissions and the two pins below. Preview neither grants authority nor starts work.
 2. `agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID` sends the same selection plus `prompt_pin`, `task_pin` and `request_id`. Reject client-supplied task text, selections, paths, input bindings and approvals. Apply the same deduplication, capacity, stdin and HTTP 202 rules as `run`. Return the original attempt ID on identical retries without re-executing.
@@ -174,10 +174,36 @@ Serve complete HTML pages from the same loopback hub. Use [Plug, EEx and local C
 Navigation, filters and pagination must work by URL with scripts disabled and no external network access.
 
 - Show active attempts, the newest 100 attempts and totals by project, profile, stage and prompt digest. Show duration, exit and assessment separately. Exclude unfinished attempts from mean duration.
-- Allow only existing non-sensitive summary fields on public loopback pages. Never put task labels, attempt IDs, private text or credentials in those pages.
+- Allow only existing non-sensitive summary fields on the public dashboard and attempts pages. Never put task labels, attempt IDs, private text or credentials in those pages.
+- Local development exception: an explicit `"local_browsing": true` on a registration makes its approved specification, pinned plan, task IDs and targets, dependencies, execution and verification summaries readable on loopback without signing in. Default to off. Reject writes and unknown or disabled projects. Never show prompts, task bodies, credentials, artifacts or reference values. This grants no other action. Revoke by changing the registration and restarting the hub.
 - The operator explicitly opens review access with the authenticated CLI. Exchange a short-lived, single-use code for one revocable local session. Never send the API credential to the browser. Require an exact same-origin POST and a session-bound form token for changes after sign-in. No credentials in URLs.
 - Private review may show attempt labels, state, exit, diagnostics, approved output, named changes and independent evidence. Revalidate permission and expiry on every read. Escape all content. Never render task bodies, stdin, private instructions or raw streams.
 - Allow only explicit independent checks and one irreversible decision through the existing assessment rules. Browser access grants no API, execution, cancellation, approval or deployment authority. Keep submission on the CLI for this increment.
+
+### Proposed project access
+
+Local browsing (P1) grants none of the actions below. These are requirements for [P2 and P3](implementation-plan.md#parallel-development), **not permissions granted by this specification or the current review session**. Before enabling each feature, review its authorization change separately. Keep the public pages and review permissions unchanged.
+
+| Feature | Narrowest proposed access | Must refuse |
+|---|---|---|
+| P2 Planning | Edit and export drafts for an authorized project. | Changing the registered checkout, committing, activating, approving or running a plan. |
+| P3 Execution | Inspect a permitted preview and attempt. Require separate authority to submit or cancel. | Unapproved tasks, stale pins, wrong-project attempts and client-supplied commands or policy. |
+
+Require explicit, short-lived, revocable access. Check the project and action on every request. Deny by default. Never expose secrets, private prompts, raw stdin or retained task bodies. Draft export covers only the operator’s proposed definitions. GET never mutates state. Protect every change with the same origin and form checks as private review. No browser scope can approve, deploy or grant general API access.
+
+#### Project grants for owner review
+
+Bind a project session to explicit (registered project, action) pairs on the server. Never combine a list of projects with a list of actions: a user who can draft for A and preview tasks in B must not be able to draft for B. Recheck expiry, revocation and registration on each request. A route ID selects a resource; it does not grant access. Reject an unknown or unauthorized project without revealing which it is.
+
+| Action | Permitted operation only |
+|---|---|
+| Draft authoring | Refine, validate and explicitly export the operator's draft for that project. |
+| Task preview | Show a safe summary of one activated task. Do not return the CLI preview payload. |
+| Attempt read | Show state, exit and independent decision for a matching planned attempt. |
+| Submit | Request one approved task with both reviewed pins and a request ID. |
+| Cancel | Request cancellation of one matching active planned attempt. |
+
+No row implies another. Require preview and submit for the run form, and attempt read and cancel for the cancellation form. Recheck on POST even if the form was valid when rendered. After submission, show a receipt without attempt details unless attempt read is also granted. Test revocation between rendering and submission, and different grants on two projects in the same session. A review cookie alone must fail every row.
 
 ## Acceptance scenarios
 
