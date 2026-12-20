@@ -1,6 +1,6 @@
 # Agent Talk MVP specification
 
-This specification defines the server MVP. The [product roadmap](implementation-plan.md#product-roadmap) distinguishes proposed features from the current server contract.
+Agent Talk is a minimal, single-operator orchestrator for local coding agents. The server MVP records the evidence needed to [improve the workflow](design.md#how-the-workflow-improves) while delivering one independently reviewed feature. The [product roadmap](implementation-plan.md#product-roadmap) distinguishes proposed features from the current server contract.
 See the [implementation review](mvp-verification.md) for current behavior.
 
 The [product workflow](design.md) separates task review, specification review and release approval. The hub only records the decision on a finished attempt, called an *assessment* (`assess`: `verified` or `failed`). It does not consume [review reports](contracts.md#review), enforce domain checks, record UPDATE or deploy.
@@ -188,6 +188,7 @@ Navigation, filters and pagination must work by URL with scripts disabled and no
 The operator selects a project and works directly. No sign-in, project grants or role changes.
 
 - **Planning:** Create and refine a specification and ordered tasks. Export proposed files without writing to the checkout, activating a plan or running tasks.
+- **Review before execution:** From the project, read the specification, inspect the ordered plan and open each task summary. Link scenarios to covering tasks and back. Show gaps, dependencies, expected results and acceptance checks. Distinguish the editable draft from the pinned active revision. Reviewing either requires no download, CLI or execution.
 - **Execution:** Preview the active task against its pinned inputs. Start or cancel only on explicit request. Check the registered command, revision, prerequisites and required approvals on the server.
 - **Browser safety:** GET never changes state. Require same-origin POSTs, bounded forms and protection against forged submissions. Never take commands, policy or registration data from the browser.
 
@@ -203,6 +204,7 @@ The operator selects a project and works directly. No sign-in, project grants or
 | R3.S1 | Run two projects, restart, replay one manifest and race two assessments. | Preserve history, match exact bytes, reject altered files and accept one decision. Show correct totals and newest 100. |
 | R3.S2 | Evaluate passing, failing and incomplete synthetic cases with retention enabled and disabled. | Recover approved examples locally. Score 1, 0 or unset. Exclude private markers from exports and respect expiry. |
 | R4.S1 | Open projects, history and review directly without scripts or sign-in. Switch projects and try a forged submission. | Show the selected project’s data. Reject cross-project requests and forged writes. Record one explicit assessment without changing execution state. |
+| R4.S2 | In the browser, review a draft with an uncovered scenario and a dependent task. Fix the gap, then inspect the separately activated revision. | Follow a scenario to its tasks, inspect the expected result and check, and return to the scenario. Show the correct revision and blockers. Viewing alone changes no files, approvals or attempts. |
 
 ## Scope and release
 

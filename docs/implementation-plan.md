@@ -9,11 +9,11 @@ These IDs track product changes, not task categories or GitHub numbers. Scores a
 | ID | Feature | Simplicity | Customer value | Demonstration |
 |---|---|---:|---:|---|
 | P1 [#54](https://github.com/vectorian-rs/agent-talk/pull/54) | Projects and navigation | 9 | 10 | Select a project. Explain its requirements, decisions, progress and blockers. |
-| P2 [#55](https://github.com/vectorian-rs/agent-talk/pull/55) | Specification creation, refinement and planning | 7 | 10 | Trace each scenario to a task, inputs, output and independent check. Prepare Markdown and v1 JSON for Git. |
+| P2 [#55](https://github.com/vectorian-rs/agent-talk/pull/55) | Specification creation, refinement and planning | 7 | 10 | Review the specification, ordered plan and individual tasks in the UI before export and after activation. Trace each scenario to its tasks and checks. |
 | P3 [#56](https://github.com/vectorian-rs/agent-talk/pull/56) | Task preview, execution, monitoring and cancellation | 7 | 10 | Preview without launching. Reject stale inputs. Start or cancel one authorized attempt explicitly. |
 | P4 | Artifact inspection, Git patches and integration | 8 | 10 | Inspect retained changes and omissions. Apply a reviewed patch in a clean checkout. Pin the integrated revision. |
 | P5 | Task and specification reviews | 8 | 10 | Review one result (UPDATE/PASS), then the integrated revision (PASS/FAIL). Show a passing task and a failing scenario. Preserve prior decisions. |
-| P6 | End-to-end acceptance with a real feature | 8 | 10 | Repeat with fixtures, then one separately approved Pi trial. Hand the passing revision to the owner. Stop before deployment. |
+| P6 | End-to-end acceptance with a real feature | 8 | 10 | Use Agent Talk to build [prompt execution history](implementation/p2-planning-workspace.md#worked-example-prompt-execution-history). Start with fixtures. Run a Pi trial only with separate approval. Stop at a reviewed revision. |
 
 See the [current implementation](mvp-verification.md), [local browser workflow](mvp-spec.md#r4-inspect-work-and-review-results) and [page map](implementation/05a-dashboard.md#page-map). The demonstration does not replace the [release gates](mvp-verification.md#release-gates). Defer comparisons and prompt optimization. Offline evaluation evidence remains a separate server requirement.
 

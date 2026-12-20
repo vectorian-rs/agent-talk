@@ -1,6 +1,8 @@
 # Agent Talk
 
-Agent Talk turns a software requirement into small tasks for coding agents. Each task gets a fresh session and produces one result someone else can check.
+**Agent Talk is a minimal, local orchestrator for one person working with coding agents.** It runs each task in a fresh session, records what happened and links the result to an independent assessment.
+
+The goal is a [self-improving coding workflow](docs/design.md#how-the-workflow-improves). Use evidence from past attempts to improve the next task, prompt or tool choice. You decide what changes.
 
 **One person, one trusted laptop.** Use your existing GitHub CLI and harness sign-ins. Agent Talk has no accounts, roles or project permissions. Keep the [hub](docs/hub.md) on loopback. Anyone who can reach it can inspect retained results and record assessments.
 

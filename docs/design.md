@@ -12,6 +12,19 @@ Use the tools the operator has already signed into. Agent Talk should not issue 
 
 Keep the hub on loopback. Do not expose it on a shared network. Validate requests and keep execution, verification, approval and deployment separate. These checks protect the work; they do not require multiple people or accounts.
 
+## How the workflow improves
+
+Agent Talk coordinates existing coding tools. Its job is to make each attempt measurable and each result independently checkable. The workflow improves when evidence changes how the next task is done.
+
+1. **Run** one task with a clear acceptance check and a known prompt version.
+2. **Measure** the attempt. Link the inputs and tool configuration to the result, duration and [reported usage and cost](instrumentation.md) when available.
+3. **Verify** the result against the acceptance check. A fast command that exits successfully can still produce the wrong behavior.
+4. **Improve** one thing at a time. The operator chooses what to try and whether to keep it. Publish a new prompt version rather than overwriting the old one.
+
+For example, if a patch passes unit tests but fails through the browser, add a browser scenario to the next task. Check whether the next patch passes that scenario. A single pass verifies the patch, not the general value of the new prompt.
+
+The MVP records evidence for operator-led improvement. Controlled comparisons and automated prompt optimization are later work, not part of the [first delivery](implementation-plan.md#product-roadmap).
+
 ## Project structure
 
 A project is a Git repository. Each specification describes observable behavior. Its execution plan orders tasks, each with one checkable result. An attempt runs one task in a fresh session. A review checks the result independently.

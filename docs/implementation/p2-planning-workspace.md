@@ -8,6 +8,31 @@
 - Capture repository findings, decisions, context, constraints, dependencies, expected inputs and output, simplification, retesting and independent domain checks in [existing task fields](../tasks.md#read-a-task-file). Show which tasks cover each scenario. Require human review of coverage; structural validation cannot prove it.
 - Validate the ordered set with [TaskDefinition](../../lib/agent_talk/task_definition.ex). Offer the proposed Markdown and one v1 JSON file per task for explicit export. Show the ordered IDs for owner registration. No second task schema or plan file. Never write into the registered checkout, commit, activate, approve or execute.
 
+## Review in the project UI
+
+Show three linked views of the same definitions, not three separate documents. Use the existing draft and active plan data. Label the draft and the active revision clearly.
+
+- **Specification — What must be true?** Read requirements, scenarios, decisions and open questions. Show the tasks covering each scenario and flag gaps.
+- **Plan — In what order?** Show ordered tasks, dependencies and blockers. Link each task to its details.
+- **Task — What result will demonstrate success?** Show the activity, target, prerequisite references, expected result and acceptance checks as a readable summary. Link back to the relevant scenarios and plan. Do not expose private execution inputs.
+
+Support review before export and after activation, including blocked tasks. Do not require opening Markdown, JSON or a ZIP. Reading a definition is not approving it, running it or assessing an attempt.
+
+## Worked example: prompt execution history
+
+**Request:** When I change a prompt, I want to see what happened on earlier runs without searching through conversations.
+
+| Requirement | What to check in the UI |
+|---|---|
+| R1 | Select an activity and see its previous attempts in this project, newest first. |
+| R2 | Open an attempt and see the exact prompt version used, even after a new version is published. |
+| R3 | Inspect the independent decision and available findings. Show “Unassessed” when there is no decision. |
+| R4 | Inspect two outcomes together. Distinguish command exit from independent assessment. |
+
+Start the review with two tasks. T1 lists attempts and their prompt versions (R1, R2). T2 adds review findings (R3) and depends on T1. The plan should flag R4 as uncovered. Add T3 to show both outcomes in the same list, then follow R4 to T3 and back. Check the same links after activation.
+
+For T3, use two attempts that both exited successfully. One passed independent review and the other failed. The UI must make that difference clear. This example needs no rankings, new trials or automatic prompt changes.
+
 ## Ownership
 
 Own the planning handler, its EEx templates and planning tests. Use bounded forms and escaped text. No provider, background agent, stored private drafts or separate operator login.

@@ -22,6 +22,7 @@ For P2 and P3, test direct navigation, normal use and refusal through the loopba
 | R3.S1 | Partial | [Prompt tests](../test/prompts_test.exs) cover replay. [Hub tests](../test/hub_test.exs) cover persistence and sequential assessment. In a [planned task test](../test/project_test.exs), exactly one of two concurrent CLI assessments succeeds. The combined two-project scenario remains open. |
 | R3.S2 | Partial | [Local results](hub.md#retain-private-results) cover approved task input, stdin, answers, named changes and independent checks. Evaluation cases, scores, feedback and split enforcement remain open. |
 | R4.S1 | Partial | [Dashboard tests](../test/dashboard_test.exs) cover loopback navigation, local assets, summary totals, escaping, filters and pagination. [Hub tests](../test/hub_test.exs) check active work and hidden identifiers. [Project tests](../test/project_test.exs) exercise the real CLI and loopback review forms, direct access without cookies, cross-site rejection, escaped content, missing files and a single immutable decision. Browser history and accessibility checks remain open. |
+| R4.S2 | Open | Use [prompt execution history](implementation/p2-planning-workspace.md#worked-example-prompt-execution-history) to review the draft, find the uncovered requirement and trace it to a task before and after activation. |
 
 ## Baseline checks
 
