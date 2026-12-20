@@ -97,6 +97,13 @@ textarea { display: block; width: 100%; margin-top: .4rem; border-color: var(--s
 .projects h3 { margin: 0 0 .4rem; }
 .projects a { display: block; }
 .spec { white-space: pre-wrap; max-height: none; }
+.plan-review { max-width: 48rem; }
+.plan-review article { border-top: 1px solid var(--line); padding-block: 1rem; }
+.plan-review article p { margin: .4rem 0; }
+.plan-review h3 { margin: 1.25rem 0 .35rem; }
+.plan-review a { line-height: 1.6; }
+.plan-review .gap { color: var(--bad); }
+.plan-review :target { border-left: .2rem solid var(--active); padding-left: 1rem; scroll-margin-top: 1rem; }
 
 .planning { display: block; max-width: 54rem; }
 .planning h2 { margin-top: 2rem; }

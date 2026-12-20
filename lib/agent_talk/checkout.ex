@@ -69,8 +69,7 @@ defmodule AgentTalk.Checkout do
     TaskDefinition.validate_set!(catalog, project.guidance, tasks)
     context = context(tasks)
     if context != [], do: check_context!(context, tree!(dir, plan["commit"], context))
-    targets = Map.new(tasks, &{&1["id"], &1["target"]})
-    {:ok, review, spec, targets}
+    {:ok, review, spec, tasks}
   rescue
     _ -> :error
   end

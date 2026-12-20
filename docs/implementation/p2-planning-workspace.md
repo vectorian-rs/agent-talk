@@ -16,7 +16,7 @@ Show three linked views of the same definitions, not three separate documents. U
 - **Plan — In what order?** Show ordered tasks, dependencies and blockers. Link each task to its details.
 - **Task — What result will demonstrate success?** Show the activity, target, prerequisite references, expected result and acceptance checks as a readable summary. Link back to the relevant scenarios and plan. Do not expose private execution inputs.
 
-Support review before export and after activation, including blocked tasks. Do not require opening Markdown, JSON or a ZIP. Reading a definition is not approving it, running it or assessing an attempt.
+Use the links on one page to review the last submitted draft or the pinned active plan, including blocked tasks. **Check draft** refreshes the review after edits. For an active plan, match each exported scenario to the exact acceptance text in each pinned task, not the list of task IDs in the specification. Unstructured specifications remain readable as text with unknown coverage. Do not infer missing checks from private instructions. Do not require opening Markdown, JSON or a ZIP. Reading a definition is not approving it, running it or assessing an attempt.
 
 ## Worked example: prompt execution history
 
@@ -29,7 +29,7 @@ Support review before export and after activation, including blocked tasks. Do n
 | R3 | Inspect the independent decision and available findings. Show “Unassessed” when there is no decision. |
 | R4 | Inspect two outcomes together. Distinguish command exit from independent assessment. |
 
-Start the review with two tasks. T1 lists attempts and their prompt versions (R1, R2). T2 adds review findings (R3) and depends on T1. The plan should flag R4 as uncovered. Add T3 to show both outcomes in the same list, then follow R4 to T3 and back. Check the same links after activation.
+Use **Projects → project → Create specification and plan**. Enter the request and four scenarios above. Start with T1 for the attempt list and prompt versions (R1, R2), and T2 for review findings (R3), dependent on T1. Select **Check draft** and find **R4: Missing coverage**. Use **Add Task** to define T3 for the comparison, set its scenario to R4 and its dependencies to T1 and T2. Check the draft again, follow R4 to T3 and back, and check the same links after activation.
 
 For T3, use two attempts that both exited successfully. One passed independent review and the other failed. The UI must make that difference clear. This example needs no rankings, new trials or automatic prompt changes.
 
