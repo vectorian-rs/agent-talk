@@ -1,5 +1,5 @@
 defmodule AgentTalk.Planning.Draft do
-  @moduledoc "Translate manual form entries into the existing task contract and review files."
+  @moduledoc "Translate draft fields into the existing task contract and review files."
   alias AgentTalk.{Checkout, Plan, TaskDefinition}
 
   @spec_fields [
@@ -50,22 +50,33 @@ defmodule AgentTalk.Planning.Draft do
     end
   end
 
-  def validate(draft, context) do
-    %{spec: spec, scenarios: scenarios, tasks: tasks} = draft
+  def spec_errors(%{spec: spec, scenarios: scenarios}) do
+    ids = Enum.map(scenarios, & &1["id"])
+
+    required(spec, :spec, "Specification") ++
+      problem(not Plan.label?(spec["spec"]), "Use a valid specification ID.") ++
+      problem(
+        spec["questions"] != "",
+        "Resolve open questions and missing inputs before export."
+      ) ++
+      problem(scenarios == [], "Add an acceptance scenario.") ++
+      problem(Enum.uniq(ids) != ids, "Give each scenario a unique ID.") ++
+      row_errors(scenarios, :scenarios, "Scenario")
+  end
+
+  def validate(%{scenarios: scenarios, tasks: tasks} = draft, context) do
     ids = Enum.map(scenarios, & &1["id"])
 
     errors =
-      required(spec, :spec, "Specification") ++
-        problem(not Plan.label?(spec["spec"]), "Use a valid specification ID.") ++
-        problem(
-          spec["questions"] != "",
-          "Resolve open questions and missing inputs before export."
-        ) ++
-        problem(scenarios == [], "Add an acceptance scenario.") ++
+      spec_errors(draft) ++
         problem(tasks == [], "Add a task.") ++
-        problem(Enum.uniq(ids) != ids, "Give each scenario a unique ID.") ++
-        row_errors(scenarios, :scenarios, "Scenario") ++
         row_errors(tasks, :tasks, "Task") ++
+        for(
+          {task, i} <- Enum.with_index(tasks, 1),
+          draft.feature["name"] not in [nil, ""],
+          task["id"] != task_id(draft, i),
+          do: "Task #{i}: use #{task_id(draft, i)} for this feature."
+        ) ++
         for({id, []} <- coverage(scenarios, tasks), do: "Assign scenario #{id} to a task.") ++
         for {t, i} <- Enum.with_index(tasks, 1),
             covers = words(t["covers"]),
@@ -101,6 +112,47 @@ defmodule AgentTalk.Planning.Draft do
   defp words(text), do: String.split(text)
 
   def scenario(s), do: "#{s["id"]}: MUST #{s["must"]} WHEN #{s["when"]} THEN #{s["then"]}"
+
+  def task_id(draft, i),
+    do: draft.spec["spec"] <> "-" <> String.pad_leading(to_string(i), 2, "0")
+
+  def task_row(task, scenarios) do
+    desc = task["task_description"]
+    covers = Enum.map_join(desc["acceptance"], " ", &Map.fetch!(scenarios, &1))
+    %{} = fields = constraint_fields(desc["constraints"])
+    [_ | _] = paths = desc["context"]
+
+    task
+    |> Map.take(~w(id target harness model))
+    |> Map.merge(fields)
+    |> Map.merge(%{
+      "covers" => covers,
+      "objective" => desc["objective"],
+      "check" => desc["check"],
+      "context" => Enum.join(paths, "\n"),
+      "tools" => Enum.join(task["tools"], " "),
+      "prompts" => Enum.join(task["prompts"], " "),
+      "depends_on" => Enum.join(task["depends_on"], " ")
+    })
+  end
+
+  def constraint_fields([
+        "Inputs: " <> inputs,
+        "Output: " <> output,
+        constraints,
+        "Simplify: " <> simplify,
+        "Retest: " <> retest
+      ]) do
+    %{
+      "inputs" => inputs,
+      "output" => output,
+      "constraints" => constraints,
+      "simplify" => simplify,
+      "retest" => retest
+    }
+  end
+
+  def constraint_fields(_), do: nil
 
   defp definition(t, scenarios) do
     covers = words(t["covers"])
@@ -173,6 +225,11 @@ defmodule AgentTalk.Planning.Draft do
       for {key, name} <- @spec_fields,
           key not in ~w(spec questions),
           do: "## #{name}\n\n" <> literal(draft.spec[key])
+
+    sections =
+      if draft.feature["name"] in [nil, ""],
+        do: sections,
+        else: ["## Feature name\n\n" <> literal(draft.feature["name"]) | sections]
 
     cases =
       for {s, {_, ids}} <- Enum.zip(draft.scenarios, coverage(draft.scenarios, draft.tasks)),

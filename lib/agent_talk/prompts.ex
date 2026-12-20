@@ -193,6 +193,11 @@ defmodule AgentTalk.Prompts do
     end
   end
 
+  def with_input(pack, input) do
+    text = if String.ends_with?(input, "\n"), do: input, else: input <> "\n"
+    pack.prompt <> "\n# Task\n\n" <> text
+  end
+
   def compose(catalog, ["@" <> id | extra]) do
     with %{"parts" => [stage | parts], "allowed_tools" => allowed, "guidance" => guidance} =
            profile <- catalog.profiles[id],

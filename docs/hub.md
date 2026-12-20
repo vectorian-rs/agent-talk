@@ -102,7 +102,7 @@ Review forms use same-origin POSTs and path-specific anti-forgery tokens. They n
 
 ## Browse projects locally
 
-Open [Projects](http://127.0.0.1:4737/projects). All registrations appear, including those without a plan. The former `local_browsing` flag is ignored, even when set to `false`. Select **Create specification and plan** to [draft and export](implementation/p2-planning-workspace.md) files without changing Git or running tasks.
+Open [Projects](http://127.0.0.1:4737/projects). All registrations appear, including those without a plan. The former `local_browsing` flag is ignored, even when set to `false`. Select **Plan → New feature** to [draft and export](implementation/p2-planning-workspace.md) files. Draft manually or use a registered standalone command that retains output. Generation uses the same execution path as **Run a prompt**. It does not activate or run the proposed tasks.
 
 Select a registration in **Projects**. A project can have no active plan. Otherwise check the pinned Git commit and plan revision. Follow **Specification → Execution plan → Task details** on the project page. For [workspace proposals](implementation/p2-planning-workspace.md#worked-example-prompt-execution-history), follow a scenario to its tasks and back. Review the objective, expected result and independent check even when a prerequisite blocks execution. Keep private instructions out of these fields and the specification. Unstructured specifications show as text with unknown coverage.
 

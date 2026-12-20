@@ -5,13 +5,37 @@
 <form class="planning" method="post" action="/projects/<%= h(id) %>/plan" autocomplete="off">
   <input type="hidden" name="csrf" value="<%= h(csrf) %>">
   <input type="hidden" name="source" value="<%= h(draft.source) %>">
-  <p>Edit: <a href="#spec">Specification</a> · <a href="#scenarios">Scenarios</a> · <a href="#tasks">Tasks</a> · <a href="#coverage">Export</a></p>
+  <p><a href="#feature">New feature</a> · Edit: <a href="#spec">Specification</a> · <a href="#scenarios">Scenarios</a> · <a href="#tasks">Tasks</a> · <a href="#coverage">Export</a></p>
   <%= if errors != [] do %>
     <section role="alert"><h2>Resolve before export</h2>
       <ul><%= for error <- errors do %><li><%= h(error) %></li><% end %></ul>
     </section>
   <% end %>
   <%= if result == :valid do %><p role="status">Structure valid. Not approved. <a href="#specification">Review coverage</a> and <a href="#coverage">export</a> after checking inputs and evidence by hand.</p><% end %>
+  <fieldset id="feature"><legend>New feature</legend>
+    <label>Feature name<input name="name" maxlength="4096" value="<%= h(draft.feature["name"]) %>"></label>
+    <label>Feature ID (up to 37 characters for numbered tasks)<input name="spec[spec]" maxlength="40" value="<%= h(draft.spec["spec"]) %>"></label>
+    <label>Feature request<textarea name="spec[request]" rows="4" maxlength="4096"><%= "\n" <> h(draft.spec["request"]) %></textarea></label>
+    <label>Context and constraints (optional; include relevant repository findings and paths)<textarea name="context" rows="3" maxlength="4096"><%= "\n" <> h(draft.feature["context"]) %></textarea></label>
+    <label>Registered execution profile<select name="profile"><option value="">Choose a profile</option>
+      <%= for profile <- profiles do %><option value="<%= h(profile) %>"<%= if profile == draft.feature["profile"], do: " selected" %>><%= h(profile) %></option><% end %>
+    </select></label>
+    <%= if profiles == [] do %><p>Generation needs a non-task profile retaining output without a report contract. You can still draft manually.</p><% end %>
+    <button name="action" value="generate:spec:preview">Preview specification</button>
+    <%= if draft.scenarios != [] do %><button name="action" value="generate:plan:preview">Preview execution plan from reviewed specification</button><% end %>
+  </fieldset>
+  <%= case result do %>
+    <% {:preview, kind, stdin, action} -> %>
+      <h2>Preview: <%= if kind == "spec", do: "plan/create-spec", else: "@plan" %></h2>
+      <p>Expected export: <code>.agent-talk/<%= if kind == "spec", do: "specs/#{h(draft.spec["spec"])}.md", else: "tasks/#{h(draft.spec["spec"])}-01.json" %></code><%= if kind == "plan", do: " and subsequent numbered tasks" %>. This runs the registered command in the project directory, not an isolated task.</p>
+      <pre><%= h(stdin) %></pre>
+      <button name="action" value="<%= h(action) %>">Run <%= if kind == "spec", do: "specification", else: "execution plan" %> generation</button>
+    <% {:started, kind, attempt} -> %>
+      <p><a href="/review/<%= h(attempt) %>" target="_blank" rel="noopener">Inspect retained result in a new tab</a>. Keep this page open. Once finished, import here. This is not approval.</p>
+      <button name="action" value="generate:<%= kind %>:import:<%= h(attempt) %>">Import result and replace <%= if kind == "spec", do: "specification, scenarios and all tasks", else: "all tasks" %></button>
+    <% :imported -> %><p role="status">Imported for review. Not approved. Refine below and check the draft.</p>
+    <% _ -> %>
+  <% end %>
   <button name="action" value="validate">Check draft</button>
   <%= if draft.spec != %{} or draft.tasks != [] or draft.scenarios != [] do %>
     <p>Review of the last submission. Check draft to refresh after edits. <a href="#spec">Edit draft</a></p>
@@ -35,7 +59,7 @@
     <% end %>
     <%= for {row, i} <- Enum.with_index(rows, 1) do %>
       <fieldset id="<%= group %>-<%= i %>"><legend><%= title %><%= if group != :spec, do: " #{i}" %></legend>
-        <%= for {key, label} <- Draft.fields(group) do %>
+        <%= for {key, label} <- Draft.fields(group), key not in ~w(spec request) do %>
           <% name = if group == :spec, do: "spec[#{key}]", else: "#{group}[#{i}][#{key}]" %>
           <% value = row[key] || "" %>
           <%= if key == "prompts" do %><a href="#catalog">Catalog paths</a> · Pick an activity, then append optional paths.<% end %>

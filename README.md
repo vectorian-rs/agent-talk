@@ -47,7 +47,7 @@ The **execution plan** is the ordered list of tasks for a specification. The own
 
 [Browse registered projects](docs/hub.md#browse-projects-locally), inspect plans and blockers, or [draft and export a plan](docs/implementation/p2-planning-workspace.md). [Run a catalog prompt](docs/hub.md#run-a-prompt) from a project. Use the CLI for planned work.
 
-1. Write the specification and tasks in Git. [Preview a task locally](WORKFLOW.md#preview-a-task) without running a model.
+1. Choose **Projects → project → Plan → New feature** to preview and run specification generation. Review the draft, generate tasks separately, then export and review the files in Git. Manual drafting still works. [Preview a task locally](WORKFLOW.md#preview-a-task) without running a model.
 2. Use the CLI to activate the plan, inspect the pinned inputs and [submit one approved task](docs/hub.md#run-one-planned-task). Enable [retention](docs/hub.md#retain-private-results) first if you need the result later.
 3. Follow progress on the local dashboard. [Review approved results in the browser](docs/hub.md#review-in-the-browser), save independent checks and record one decision on a finished attempt.
 
