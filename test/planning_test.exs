@@ -156,8 +156,8 @@ defmodule AgentTalk.PlanningTest do
 
     for text <- [
           "Structure valid. Not approved",
-          "R1: A",
-          "R2: B",
+          ~s(href="#task-A">A</a>),
+          ~s(href="#task-B">B</a>),
           "NOT expose data",
           "Verify only own data",
           "Verify no data on refusal",
@@ -285,6 +285,8 @@ defmodule AgentTalk.PlanningTest do
     assert {200, headers, page} = request(url, path: "/projects/p1")
     refute headers[~c"set-cookie"]
     assert page =~ @path
+    assert {200, _, editor} = request(url)
+    assert editor =~ "Prompt execution history"
     form = browser_form(url, ctx.form)
     assert {404, _, _} = request(url, path: "/projects/unknown/plan")
     assert {404, _, _} = request(url, path: "/projects/unknown/plan", body: encode(form))
@@ -370,6 +372,110 @@ defmodule AgentTalk.PlanningTest do
     JSON.decode!(body)
   end
 
+  defp register(%{root: root, context: context} = ctx, files, spec, ids) do
+    stop_supervised!(:http)
+    stop_supervised!(Store)
+
+    # Separate owner action: review the files in a disposable clone and select them in private config.
+    clone = Path.join(ctx.tmp_dir, "reviewed")
+    git(root, ["clone", "-q", "--no-local", root, clone])
+
+    for {path, data} <- files do
+      file = Path.join(clone, to_string(path))
+      File.mkdir_p!(Path.dirname(file))
+      File.write!(file, data)
+    end
+
+    plan = %{"commit" => commit(clone), "spec" => spec, "tasks" => ids}
+
+    profile = %{
+      "executable" => "/bin/cat",
+      "args" => [],
+      "timeout_ms" => 5000,
+      "task" => %{
+        "harness" => "test",
+        "version" => "1",
+        "model" => "local",
+        "tools" => [],
+        "target" => "api"
+      }
+    }
+
+    raw =
+      ctx.raw
+      |> put_in(~w(projects p1 directory), clone)
+      |> put_in(~w(projects p1 plan), plan)
+      |> put_in(~w(projects p1 profiles planned), profile)
+
+    File.write!(ctx.config_file, JSON.encode!(raw))
+    config = Config.load!(context.catalog, ctx.config_file)
+    env = serve(ctx, config)
+
+    {clone, plan, config, env}
+  end
+
+  defp numbered(rows),
+    do: rows |> Enum.with_index(1) |> Map.new(fn {row, i} -> {to_string(i), row} end)
+
+  test "review prompt execution history, cover R4 and follow its blocked task after activation",
+       ctx do
+    {_, url} = local_hub(ctx)
+    empty = browser_form(url, %{"source" => ctx.source, "spec" => %{"request" => ""}})
+    assert {200, _, initial} = request(url, body: encode(empty, "example"))
+    assert initial =~ "R4: Missing coverage"
+    assert initial =~ ~s(href="#task-T1">T1</a>)
+    assert initial =~ ~s(href="#scenario-R3")
+    assert initial =~ "Depends on <strong>T1"
+    refute initial =~ ~s(id="task-T3")
+
+    draft = Planning.HistoryExample.start(ctx.source, ctx.context.project)
+
+    form =
+      Map.merge(empty, %{
+        "spec" => draft.spec,
+        "tasks" => numbered(draft.tasks),
+        "scenarios" => numbered(draft.scenarios)
+      })
+
+    assert {422, _, preserved} =
+             request(url,
+               body: encode(%{empty | "spec" => %{"request" => "Keep my edits"}}, "example")
+             )
+
+    assert preserved =~ "Keep my edits"
+    assert {422, _, missing} = request(url, body: encode(form, "validate"))
+    assert missing =~ "Assign scenario R4 to a task."
+    assert {200, _, updated} = request(url, body: encode(form, "example-task"))
+
+    form =
+      put_in(form, ["tasks", "3"], Planning.HistoryExample.comparison(hd(draft.tasks)["target"]))
+
+    assert {200, _, zip} = request(url, body: encode(form))
+    assert {:ok, files} = :zip.extract(zip, [:memory])
+    {clone, plan, _, env} = register(ctx, files, "prompt-history", ~w(T1 T2 T3))
+    before = cli(clone, env, ["activate"])["plan"]
+    url = "http://127.0.0.1:" <> Map.fetch!(Map.new(env), "AGENT_TALK_PORT")
+    assert {200, _, active} = request(url, path: "/projects/p1")
+    assert active =~ plan["commit"]
+    assert active =~ "Blocked: independent verification required"
+    assert active =~ "Approved specification"
+    assert updated =~ "Draft specification"
+
+    for page <- [updated, active] do
+      refute page =~ "Missing coverage"
+
+      assert page =~
+               ~r/id="scenario-R4"[^<]*.*?href="#task-T3">T3<.*?id="execution-plan".*?href="#task-T1".*?href="#task-T2".*?href="#task-T3"/s
+
+      assert page =~
+               ~r/id="task-T3".*?Separate Exit and Assessment columns.*?One must show Verified and the other Failed.*?href="#scenario-R4"/s
+    end
+
+    assert cli(clone, env, ["status"])["plan"] == before
+    assert git(clone, ~w(status --porcelain)) == ""
+    assert {[], []} = Store.snapshot()
+  end
+
   test "only a separate owner transfer, registration and CLI activation makes the export previewable",
        ctx do
     %{context: context, form: form, root: root} = ctx
@@ -395,6 +501,11 @@ defmodule AgentTalk.PlanningTest do
     assert md =~ "Tasks: B"
     tasks = Enum.map([a, b], &JSON.decode!/1)
 
+    {_, scenarios} =
+      Planning.Review.specification(String.replace(md, "refuse access", "show an error"))
+
+    assert Planning.Review.task(List.last(tasks), context.catalog, scenarios).covers == []
+
     paths_in_task_order =
       ~w(build/01af86549eb8-implement-backend.md base/8843e07b0273-ponytail.md)
 
@@ -404,43 +515,7 @@ defmodule AgentTalk.PlanningTest do
     assert git(root, ~w(rev-parse HEAD)) == ctx.source
     assert %{"plan" => nil} = cli(root, env, ["status"])
     assert {[], []} = Store.snapshot()
-    stop_supervised!(:http)
-    stop_supervised!(Store)
-
-    # Separate owner action: review the files in a disposable clone and select them in private config.
-    clone = Path.join(ctx.tmp_dir, "reviewed")
-    git(root, ["clone", "-q", "--no-local", root, clone])
-
-    for {path, data} <- files do
-      file = Path.join(clone, to_string(path))
-      File.mkdir_p!(Path.dirname(file))
-      File.write!(file, data)
-    end
-
-    plan = %{"commit" => commit(clone), "spec" => "account", "tasks" => ~w(A B)}
-
-    profile = %{
-      "executable" => "/bin/cat",
-      "args" => [],
-      "timeout_ms" => 5000,
-      "task" => %{
-        "harness" => "test",
-        "version" => "1",
-        "model" => "local",
-        "tools" => [],
-        "target" => "api"
-      }
-    }
-
-    raw =
-      ctx.raw
-      |> put_in(~w(projects p1 directory), clone)
-      |> put_in(~w(projects p1 plan), plan)
-      |> put_in(~w(projects p1 profiles planned), profile)
-
-    File.write!(ctx.config_file, JSON.encode!(raw))
-    config = Config.load!(context.catalog, ctx.config_file)
-    env = serve(ctx, config)
+    {clone, plan, config, env} = register(ctx, files, "account", ~w(A B))
 
     assert %{
              "plan" => %{
@@ -452,6 +527,21 @@ defmodule AgentTalk.PlanningTest do
            } = cli(clone, env, ["activate"])
 
     active = cli(clone, env, ["status"])
+    url = "http://127.0.0.1:" <> Map.fetch!(Map.new(env), "AGENT_TALK_PORT")
+    assert {200, _, review} = request(url, path: "/projects/p1")
+
+    for value <- [
+          ~s(href="#task-B"),
+          ~s(href="#scenario-R2"),
+          "Blocked: independent verification required",
+          "Patch and tests",
+          "Verify no data on refusal",
+          "build/implement-backend"
+        ],
+        do: assert(review =~ value)
+
+    refute review =~ "Session cookie"
+    refute review =~ "Remove duplicate reads"
 
     assert post(
              %{context | project: config.projects["p1"]},

@@ -100,7 +100,7 @@ defmodule AgentTalk.Planning.Draft do
   defp problem(false, _), do: []
   defp words(text), do: String.split(text)
 
-  defp scenario(s), do: "#{s["id"]}: MUST #{s["must"]} WHEN #{s["when"]} THEN #{s["then"]}"
+  def scenario(s), do: "#{s["id"]}: MUST #{s["must"]} WHEN #{s["when"]} THEN #{s["then"]}"
 
   defp definition(t, scenarios) do
     covers = words(t["covers"])

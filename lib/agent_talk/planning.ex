@@ -3,7 +3,7 @@ defmodule AgentTalk.Planning do
   import Plug.Conn
   require EEx
   alias AgentTalk.Checkout
-  alias AgentTalk.Planning.Draft
+  alias AgentTalk.Planning.{Draft, HistoryExample}
 
   @limit 24
 
@@ -55,6 +55,17 @@ defmodule AgentTalk.Planning do
             409,
             source
           )
+
+        action == "example" and tasks == [] and scenarios == [] ->
+          if Enum.all?(Map.values(spec), &(String.trim(&1) == "")) do
+            render(conn, context, HistoryExample.start(source, context.project), [], 200)
+          else
+            render(conn, context, draft, ["Start with an empty draft to load the example."], 422)
+          end
+
+        action == "example-task" and HistoryExample.can_add_comparison?(draft) ->
+          comparison = HistoryExample.comparison(hd(tasks)["target"])
+          render(conn, context, %{draft | tasks: tasks ++ [comparison]}, [], 200)
 
         action in ~w(validate export) ->
           validate(conn, context, draft, action)

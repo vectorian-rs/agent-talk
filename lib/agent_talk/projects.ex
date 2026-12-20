@@ -42,17 +42,25 @@ defmodule AgentTalk.Projects do
 
       status ->
         with {:ok, ^project} <- Checkout.registered(config, id, Prompts.hash(project.directory)),
-             {:ok, definition, spec, targets} <- Checkout.approved(id, project, config.catalog),
+             {:ok, definition, spec, definitions} <-
+               Checkout.approved(id, project, config.catalog),
              true <- Checkout.matches?(definition, status),
              ^status <- Store.plan(id) do
           tasks = status["tasks"]
           attempts = Map.new(tasks, &{&1["id"], &1["attempts"]})
-          rows = Enum.map(tasks, &row(&1, targets, attempts, project.bindings))
+          {sections, scenarios} = AgentTalk.Planning.Review.specification(spec)
+
+          rows =
+            Enum.zip_with(tasks, definitions, fn task, definition ->
+              summary = AgentTalk.Planning.Review.task(definition, config.catalog, scenarios)
+              row(task, summary, attempts, project.bindings)
+            end)
 
           %{
             commit: definition["commit"],
             revision: status["revision"],
-            spec: spec,
+            sections: sections,
+            scenarios: scenarios,
             name: definition["spec"],
             tasks: rows,
             verified: Enum.count(rows, & &1.verified)
@@ -63,7 +71,7 @@ defmodule AgentTalk.Projects do
     end
   end
 
-  defp row(task, targets, attempts, bindings) do
+  defp row(task, summary, attempts, bindings) do
     id = task["id"]
 
     deps =
@@ -71,13 +79,11 @@ defmodule AgentTalk.Projects do
         {dep, dependency(attempts[dep], get_in(bindings, [id, dep]))}
       end
 
-    %{
-      id: id,
-      target: targets[id],
+    Map.merge(summary, %{
       deps: deps,
       verified: Enum.any?(attempts[id], &verified?/1),
       attempts: Enum.map(attempts[id], &Map.take(&1, ~w(state exit outcome)))
-    }
+    })
   end
 
   defp verified?(attempt), do: attempt["state"] == "finished" and attempt["outcome"] == "verified"
