@@ -330,6 +330,115 @@ defmodule AgentTalk.ProjectTest do
     assert File.read!(Path.join(ctx.root, "launches")) == "launch\n"
   end
 
+  defp history_attempt(ctx, profile, activity, key) do
+    parts = [activity, "base/ponytail"]
+    {:ok, pack} = Prompts.compose(ctx.catalog, parts)
+
+    body =
+      JSON.encode!(%{
+        labels: ["p1", profile, "fixture"],
+        request_id: key,
+        parts: parts,
+        pin: pack.digest,
+        input: "private fixture"
+      })
+
+    url = ~c"http://127.0.0.1:#{Map.new(ctx.env)["AGENT_TALK_PORT"]}/start"
+    headers = [{~c"authorization", to_charlist("Bearer " <> ctx.raw["token"])}]
+
+    assert {:ok, {{_, 202, _}, _, reply}} =
+             :httpc.request(:post, {url, headers, ~c"application/json", body}, [],
+               body_format: :binary
+             )
+
+    id = JSON.decode!(reply)["id"]
+    finished(ctx, id)
+    {id, pack}
+  end
+
+  test "project history links versions of one activity to independent reviews", ctx do
+    exe = Path.join(ctx.tmp_dir, "fake-pi")
+
+    File.write!(exe, """
+    #!/bin/sh
+    /bin/cat >/dev/null
+    echo '{"type":"message_end","message":{"role":"assistant","provider":"local","model":"fixture","usage":{"input":4,"output":2,"cacheRead":3,"cacheWrite":5,"cost":{"total":0.125}}}}'
+    echo '{"type":"agent_settled"}'
+    """)
+
+    File.chmod!(exe, 0o700)
+    pi = %{"version" => "1", "provider" => "local", "model" => "fixture", "tools" => []}
+
+    profiles = %{
+      "fake" => %{"executable" => exe, "args" => [], "timeout_ms" => 5000, "pi" => pi},
+      "fail" => %{
+        "executable" => "/bin/sh",
+        "args" => ["-c", "/bin/cat >/dev/null; exit 7"],
+        "timeout_ms" => 5000
+      }
+    }
+
+    raw = update_in(ctx.raw, ["projects", "p1", "profiles"], &Map.merge(&1, profiles))
+    catalog = Prompts.validate!("prompts", File.read!("prompts/55fb8f4e4a62-config.json"))
+    old = review(%{ctx | raw: raw, catalog: catalog})
+    activity = "build/simplify-implementation"
+    {a, first} = history_attempt(old, "a1", activity, "old")
+    assert {_, 0} = cli(old, ["assess", a, "failed"])
+    ctx = review(%{old | catalog: ctx.catalog})
+    {b, second} = history_attempt(ctx, "fake", activity, "new")
+    assert {_, 0} = cli(ctx, ["assess", b, "verified"])
+    {c, _} = history_attempt(ctx, "a1", activity, "open")
+    {d, _} = history_attempt(ctx, "fail", "build/implement", "broken")
+    {out, 0} = cli(ctx, ~w(track p2 a2 other --request-id other))
+    other = String.trim(out)
+    finished(ctx, other)
+
+    path = "/projects/p1/history"
+    assert {200, _, project} = browser(ctx, "/projects/p1")
+    assert project =~ ~s(href="#{path}")
+    assert {200, _, all} = browser(ctx, path)
+    assert all =~ "Finished · Exit 7"
+    assert all =~ d
+    refute all =~ other
+    assert {200, _, separate} = browser(ctx, "/projects/p2/history")
+    assert separate =~ other
+    refute separate =~ a
+    assert {404, _, _} = browser(ctx, "/projects/missing/history")
+    assert {400, _, _} = browser(ctx, path <> "?page=0")
+    assert {400, _, _} = browser(ctx, path <> "?activity=%FF")
+    assert {403, _, _} = browser(ctx, path, %{action: "run"})
+    filtered = path <> "?activity=" <> URI.encode_www_form(activity)
+    assert all =~ ~s(href="#{filtered}")
+    assert {200, _, page} = browser(ctx, filtered)
+    refute page =~ d
+    refute page =~ "private fixture"
+    assert first.components != second.components
+
+    assert [_, newest, passed, failed] =
+             String.split(page, "<tbody>") |> List.last() |> String.split("<tr>")
+
+    assert newest =~ c and newest =~ "Unassessed"
+    assert passed =~ b and passed =~ "Exit 0" and passed =~ "Verified"
+    assert passed =~ "fixture" and passed =~ "0.125"
+    assert failed =~ a and failed =~ "Exit 0" and failed =~ "Failed"
+    assert failed =~ "Unknown"
+
+    for {id, pack, row} <- [{a, first, failed}, {b, second, passed}] do
+      assert row =~ String.slice(pack.digest, 0, 12)
+      assert row =~ ~s(href="/review/#{id}")
+      assert {200, _, detail} = browser(ctx, "/review/" <> id)
+      assert detail =~ filtered and detail =~ pack.digest and detail =~ pack.config_digest
+
+      assert Enum.map(Regex.scan(~r{<li><code>([^<]+)</code></li>}, detail), &List.last/1) ==
+               pack.components
+
+      refute detail =~ "private fixture"
+
+      if id == b,
+        do: assert(detail =~ "Observed provider: local" and detail =~ "Uncached input: 4")
+    end
+  end
+
   test "all registered projects are available without signing in", ctx do
     assert {200, _, home} = browser(ctx, "/")
     assert home =~ ~s(href="/projects")
@@ -530,6 +639,10 @@ defmodule AgentTalk.ProjectTest do
     assert result["evidence"] == result["artifacts"]["evidence"]["reference"]
     assert {200, _, decided} = browser(ctx, path)
     assert decided =~ "Verified"
+    assert decided =~ "Reviewed result: File changes · Evidence: Independent checks"
+    assert decided =~ "Harness: test" and decided =~ "Requested model alias: local"
+    refute decided =~ result["evidence"]
+    refute decided =~ result["output_digest"]
     refute decided =~ "Record decision"
     refute headers[~c"set-cookie"]
     assert {404, _, _} = browser(ctx, "/review/" <> String.duplicate("0", 32))

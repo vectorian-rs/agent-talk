@@ -28,6 +28,10 @@ defmodule AgentTalk.Store do
   def project_list(ids), do: GenServer.call(__MODULE__, {:project_list, ids})
 
   def review(action), do: GenServer.call(__MODULE__, {:review, action})
+
+  def project_history(project, activity, page),
+    do: GenServer.call(__MODULE__, {:project_history, project, activity, page})
+
   def snapshot, do: GenServer.call(__MODULE__, :snapshot)
 
   def runs(project, state, page),
@@ -65,6 +69,17 @@ defmodule AgentTalk.Store do
         SELECT attempts.rowid AS seq, attempts.*,
                coalesce(state,case when exit_code is null then 'interrupted' else 'finished' end) AS state
         FROM attempts LEFT JOIN requests USING(id);
+      -- Map folder/HASH-slug.md to folder/slug before filtering and paging.
+      -- The activity can follow base components; stage alone is only a group.
+      CREATE TEMP VIEW prompt_history AS
+        SELECT history.*, manifest, metrics,
+          (SELECT substr(value,1,instr(value,'/')) ||
+                  substr(value,instr(value,'-')+1,length(value)-instr(value,'-')-3)
+           FROM json_each(manifest,'$.components')
+           WHERE substr(value,1,instr(value,'/')-1) IN ('plan','build','deploy','stages')
+             AND value GLOB '*/????????????-*.md'
+           LIMIT 1) AS activity
+        FROM history LEFT JOIN details USING(id);
       UPDATE requests SET state='interrupted' WHERE state IN ('accepted','running');
       """)
 
@@ -295,21 +310,71 @@ defmodule AgentTalk.Store do
     {:reply, {runs, rest != []}, s}
   end
 
-  # Project only reviewable fields. Do not fetch prompts, task bodies or stdin.
+  def handle_call({:project_history, project, activity, page}, _, s) do
+    sql = """
+    SELECT id,datetime(started_ms/1000,'unixepoch'),activity,stage,digest,
+           json_extract(metrics,'$.model'),elapsed_ms,json_extract(metrics,'$.cost'),state,exit_code,outcome
+    FROM prompt_history WHERE project=? AND (?2 IS NULL OR activity=?2)
+    ORDER BY seq DESC LIMIT 101 OFFSET ?
+    """
+
+    rows = query(s.db, sql, [project, activity, (page - 1) * 100])
+    {:reply, Enum.split(rows, 100), s}
+  end
+
+  # Only public composition metadata and reviewable fields, never task bodies or stdin.
   defp review_details(s, id) do
     sql = """
-    SELECT project,task,agent,state,exit_code,elapsed_ms,outcome,json_extract(metadata,'$.commit'),summary
-    FROM history LEFT JOIN executions USING(id) LEFT JOIN diagnostics USING(id) WHERE id=?
+    SELECT project,task,agent,state,exit_code,elapsed_ms,outcome,json_extract(metadata,'$.commit'),summary,
+           datetime(started_ms/1000,'unixepoch'),activity,stage,digest,manifest,metrics,
+           json_extract(metadata,'$.permissions'),json_extract(metadata,'$.pi'),
+           json_extract(metadata,'$.revision'),output,reference
+    FROM prompt_history LEFT JOIN executions USING(id) LEFT JOIN diagnostics USING(id)
+    LEFT JOIN evidence USING(id) WHERE id=?
     """
 
     case query(s.db, sql, [id]) do
-      [[project, task, profile, state, code, elapsed, outcome, commit, summary]] ->
+      [
+        [
+          project,
+          task,
+          profile,
+          state,
+          code,
+          elapsed,
+          outcome,
+          commit,
+          summary,
+          started,
+          activity,
+          stage,
+          digest,
+          manifest,
+          metrics,
+          permissions,
+          pi,
+          revision,
+          output,
+          evidence
+        ]
+      ] ->
         %{
           id: id,
           project: project,
           task: task,
           profile: profile,
           commit: commit,
+          revision: revision,
+          started: started,
+          activity: activity,
+          stage: stage,
+          digest: digest,
+          manifest: manifest && JSON.decode!(manifest),
+          metrics: metrics && JSON.decode!(metrics),
+          permissions: permissions && JSON.decode!(permissions),
+          pi: pi && JSON.decode!(pi),
+          result_source: reference_source(output),
+          evidence_source: reference_source(evidence),
           state: state,
           exit: code,
           elapsed_ms: elapsed,
@@ -322,6 +387,12 @@ defmodule AgentTalk.Store do
         nil
     end
   end
+
+  defp reference_source(nil), do: nil
+  defp reference_source("local:changes:" <> _), do: "File changes"
+  defp reference_source("local:output:" <> _), do: "Output"
+  defp reference_source("local:evidence:" <> _), do: "Independent checks"
+  defp reference_source(_), do: "External (see CLI)"
 
   defp available?(s, bindings) do
     Enum.all?(bindings, &valid_refs?(s, &1.attempt, [&1.output, &1.evidence]))

@@ -3,12 +3,30 @@ defmodule AgentTalk.Projects do
   import Plug.Conn
   alias AgentTalk.{Checkout, Prompts, Store, View}
 
-  def call(%{method: "GET", query_string: "", remote_ip: {127, 0, 0, 1}} = conn, config) do
+  def call(%{method: "GET", remote_ip: {127, 0, 0, 1}} = conn, config) do
     conn = put_resp_header(conn, "referrer-policy", "no-referrer")
-    page(conn, conn.request_path, config)
+
+    case conn.path_info do
+      ["projects", id, "history"] when is_map_key(config.projects, id) -> history(conn, id)
+      _ when conn.query_string == "" -> page(conn, conn.request_path, config)
+      _ -> send_resp(conn, 403, "Forbidden")
+    end
   end
 
   def call(conn, _), do: send_resp(conn, 403, "Forbidden")
+
+  defp history(conn, id) do
+    with {"", "", page} <- View.filters(conn.query_string),
+         activity = URI.decode_query(conn.query_string)["activity"],
+         true <-
+           is_nil(activity) or
+             Regex.match?(~r/\A(plan|build|deploy|stages)\/[a-z][a-z0-9-]*\z/, activity) do
+      {rows, rest} = Store.project_history(id, activity, page)
+      render(conn, View.project_history(id, activity, page, rows, rest != []))
+    else
+      _ -> send_resp(conn, 400, "Invalid history filter")
+    end
+  end
 
   defp page(conn, "/projects", config) do
     ids = Map.keys(config.projects)

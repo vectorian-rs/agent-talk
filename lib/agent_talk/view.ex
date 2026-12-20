@@ -44,6 +44,25 @@ defmodule AgentTalk.View do
   def projects(rows), do: project_page(project_list(rows))
   def project(id, overview), do: project_page(project_detail(id, overview))
 
+  def project_history(id, activity, page, rows, more),
+    do: project_page(history_table(id, activity, page, rows, more))
+
+  defp history_url(id, activity, page \\ 1) do
+    params = if activity, do: [activity: activity], else: []
+    params = if page == 1, do: params, else: params ++ [page: page]
+    query = if params == [], do: "", else: "?" <> URI.encode_query(params)
+    h("/projects/#{id}/history" <> query)
+  end
+
+  defp measured_duration(nil), do: "Unknown"
+  defp measured_duration(ms), do: duration(ms)
+  defp known(nil), do: "Unknown"
+  defp known(value), do: h(value)
+  defp assessment(nil), do: "Unassessed"
+  defp assessment(value), do: label(value)
+  defp prompt_version("-"), do: "None"
+  defp prompt_version(digest), do: known(digest)
+
   def project_error,
     do: project_page(~s(<h1>Project unavailable</h1><a href="/projects">Back to projects</a>))
 
@@ -79,6 +98,8 @@ defmodule AgentTalk.View do
         prompt_run: [:id, :groups, :agents, :form, :preview, :message],
         project_list: [:rows],
         project_detail: [:id, :overview],
+        history_table: [:id, :activity, :page, :rows, :more],
+        execution_details: [:d],
         review_list: [:rows, :page, :more],
         review_result: [:d, :csrf],
         attempts: [:rows]
