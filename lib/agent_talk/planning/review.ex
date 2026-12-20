@@ -34,8 +34,7 @@ defmodule AgentTalk.Planning.Review do
         }
       end
 
-    example? = AgentTalk.Planning.HistoryExample.can_add_comparison?(draft)
-    render(%{sections: sections, scenarios: scenarios, tasks: tasks, example?: example?}, true)
+    render(%{sections: sections, scenarios: scenarios, tasks: tasks}, true)
   end
 
   # Only interpret the literal sections written by Draft.markdown. Other specs remain text.

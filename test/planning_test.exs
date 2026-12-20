@@ -286,7 +286,7 @@ defmodule AgentTalk.PlanningTest do
     refute headers[~c"set-cookie"]
     assert page =~ @path
     assert {200, _, editor} = request(url)
-    assert editor =~ "Prompt execution history"
+    refute editor =~ "Prompt execution history"
     form = browser_form(url, ctx.form)
     assert {404, _, _} = request(url, path: "/projects/unknown/plan")
     assert {404, _, _} = request(url, path: "/projects/unknown/plan", body: encode(form))
@@ -414,41 +414,117 @@ defmodule AgentTalk.PlanningTest do
     {clone, plan, config, env}
   end
 
-  defp numbered(rows),
-    do: rows |> Enum.with_index(1) |> Map.new(fn {row, i} -> {to_string(i), row} end)
+  defp history_form(form) do
+    scenario = fn id, must, condition, result ->
+      %{"id" => id, "must" => must, "when" => condition, "then" => result}
+    end
+
+    task = fn id, covers, deps, objective, output, check ->
+      %{
+        form["tasks"]["1"]
+        | "id" => id,
+          "covers" => covers,
+          "depends_on" => deps,
+          "objective" => objective,
+          "output" => output,
+          "check" => check,
+          "inputs" => "Fixture attempt records",
+          "constraints" => "Use recorded data only",
+          "context" => "agent-talk.toml",
+          "simplify" => "Reuse existing display labels",
+          "retest" => "Repeat the scenario checks with scripts disabled"
+      }
+    end
+
+    %{
+      form
+      | "spec" => %{
+          "spec" => "prompt-history",
+          "request" => "Prompt execution history",
+          "behavior" => "Inspect previous attempts after changing a prompt.",
+          "findings" => "Attempts record a prompt version.",
+          "constraints" => "No new trials",
+          "decisions" => "Show the recorded version, never substitute the current prompt.",
+          "verification" => "Compare two exit-0 attempts with opposite independent decisions.",
+          "questions" => ""
+        },
+        "scenarios" => %{
+          "1" =>
+            scenario.(
+              "R1",
+              "list attempts newest first",
+              "I choose an activity",
+              "only matching attempts in this project appear"
+            ),
+          "2" =>
+            scenario.(
+              "R2",
+              "preserve the exact prompt version",
+              "I open an older attempt",
+              "I see the version used at execution"
+            ),
+          "3" =>
+            scenario.(
+              "R3",
+              "show findings",
+              "I inspect a result",
+              "missing decisions read Unassessed"
+            ),
+          "4" =>
+            scenario.(
+              "R4",
+              "distinguish command exit from assessment",
+              "I compare successful commands",
+              "I can tell which passed independent review"
+            )
+        },
+        "tasks" => %{
+          "1" =>
+            task.(
+              "T1",
+              "R1 R2",
+              "",
+              "List attempts by activity",
+              "History with version links",
+              "Check ordering and original versions"
+            ),
+          "2" =>
+            task.(
+              "T2",
+              "R3",
+              "T1",
+              "Show review findings",
+              "Decision and findings or Unassessed",
+              "Inspect assessed and unassessed attempts"
+            ),
+          "3" =>
+            task.(
+              "T3",
+              "R4",
+              "T1 T2",
+              "Compare exits and assessments",
+              "Separate Exit and Assessment columns",
+              "Compare two exit-0 rows. One must show Verified and the other Failed."
+            )
+        }
+    }
+  end
 
   test "review prompt execution history, cover R4 and follow its blocked task after activation",
        ctx do
     {_, url} = local_hub(ctx)
-    empty = browser_form(url, %{"source" => ctx.source, "spec" => %{"request" => ""}})
-    assert {200, _, initial} = request(url, body: encode(empty, "example"))
+    form = browser_form(url, history_form(ctx.form))
+    partial = update_in(form["tasks"], &Map.delete(&1, "3"))
+    assert {422, _, initial} = request(url, body: encode(partial, "validate"))
+    assert initial =~ "Assign scenario R4 to a task."
     assert initial =~ "R4: Missing coverage"
     assert initial =~ ~s(href="#task-T1">T1</a>)
     assert initial =~ ~s(href="#scenario-R3")
     assert initial =~ "Depends on <strong>T1"
     refute initial =~ ~s(id="task-T3")
-
-    draft = Planning.HistoryExample.start(ctx.source, ctx.context.project)
-
-    form =
-      Map.merge(empty, %{
-        "spec" => draft.spec,
-        "tasks" => numbered(draft.tasks),
-        "scenarios" => numbered(draft.scenarios)
-      })
-
-    assert {422, _, preserved} =
-             request(url,
-               body: encode(%{empty | "spec" => %{"request" => "Keep my edits"}}, "example")
-             )
-
-    assert preserved =~ "Keep my edits"
-    assert {422, _, missing} = request(url, body: encode(form, "validate"))
-    assert missing =~ "Assign scenario R4 to a task."
-    assert {200, _, updated} = request(url, body: encode(form, "example-task"))
-
-    form =
-      put_in(form, ["tasks", "3"], Planning.HistoryExample.comparison(hd(draft.tasks)["target"]))
+    assert {200, _, added} = request(url, body: encode(partial, "tasks:add"))
+    assert added =~ ~s(name="tasks[3][covers]")
+    assert {200, _, updated} = request(url, body: encode(form, "validate"))
 
     assert {200, _, zip} = request(url, body: encode(form))
     assert {:ok, files} = :zip.extract(zip, [:memory])

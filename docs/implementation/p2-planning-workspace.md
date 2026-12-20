@@ -29,7 +29,7 @@ Use the links on one page to review the last submitted draft or the pinned activ
 | R3 | Inspect the independent decision and available findings. Show “Unassessed” when there is no decision. |
 | R4 | Inspect two outcomes together. Distinguish command exit from independent assessment. |
 
-From **Projects → project → Create specification and plan**, choose **Try example: Prompt execution history**. This opens an editable draft with two tasks. T1 lists attempts and their prompt versions (R1, R2). T2 adds review findings (R3) and depends on T1. Find **R4: Missing coverage**. Choose **Add T3 to cover R4**, then follow R4 to T3 and back. Check the same links after activation. The example uses placeholder harness and model names. Review these, the target and the context before using the proposal.
+Use **Projects → project → Create specification and plan**. Enter the request and four scenarios above. Start with T1 for the attempt list and prompt versions (R1, R2), and T2 for review findings (R3), dependent on T1. Select **Check draft** and find **R4: Missing coverage**. Use **Add Task** to define T3 for the comparison, set its scenario to R4 and its dependencies to T1 and T2. Check the draft again, follow R4 to T3 and back, and check the same links after activation.
 
 For T3, use two attempts that both exited successfully. One passed independent review and the other failed. The UI must make that difference clear. This example needs no rankings, new trials or automatic prompt changes.
 

@@ -13,12 +13,6 @@
   <% end %>
   <%= if result == :valid do %><p role="status">Structure valid. Not approved. <a href="#specification">Review coverage</a> and <a href="#coverage">export</a> after checking inputs and evidence by hand.</p><% end %>
   <button name="action" value="validate">Check draft</button>
-  <%= if draft.spec == %{} do %>
-    <button name="action" value="example">Try example: Prompt execution history</button>
-  <% end %>
-  <%= if draft.spec["spec"] == "prompt-history" do %>
-    <p>Example only. Review the target, context, harness and model before using these tasks.</p>
-  <% end %>
   <%= if draft.spec != %{} or draft.tasks != [] or draft.scenarios != [] do %>
     <p>Review of the last submission. Check draft to refresh after edits. <a href="#spec">Edit draft</a></p>
     <%= AgentTalk.Planning.Review.draft(draft, activities) %>

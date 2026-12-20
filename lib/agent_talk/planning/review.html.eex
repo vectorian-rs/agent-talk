@@ -14,9 +14,6 @@
         <p><%= h(text) %></p>
         <%= if covering == [] do %>
           <strong class="gap"><%= h(id) %>: Missing coverage</strong>
-          <%= if draft? and id == "R4" and plan.example? do %>
-            <button name="action" value="example-task">Add T3 to cover R4</button>
-          <% end %>
         <% else %>
           Tasks: <%= for task <- covering do %><a href="#task-<%= h(task.id) %>"><%= h(task.id) %></a> <% end %>
         <% end %>
