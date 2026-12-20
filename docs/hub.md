@@ -82,7 +82,13 @@ After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id exam
 
 [Attempts](http://127.0.0.1:4737/runs) shows up to 100 attempts per page, newest first. Enter an exact project ID, choose a state or combine both. Bookmark the resulting URL, for example [finished attempts for p1](http://127.0.0.1:4737/runs?project=p1&state=finished). Use **Refresh** to read the latest state. Times are UTC. A dash means no value was recorded.
 
-Both pages are read-only and work without JavaScript or internet access. Use the CLI to start or cancel work. Open **Review** for results or **Projects** for plans.
+Both pages are read-only and work without JavaScript or internet access. Open **Review** for results or **Projects** for prompts and plans.
+
+### Run a prompt
+
+Open **Projects → project → Run a prompt**. Choose an activity under Plan, Build or Deploy. Select a registered standalone profile. Pi profiles show their configured model. Enter the task in **Input**. No active plan or task file is required.
+
+**Preview** shows the pinned activity instructions without creating an attempt. **Run** sends the selected activity and current input to the registered command in the project directory, just like CLI `run`. It opens the attempt in **Review**. Refresh to check completion. Choose a profile marked **Answer retained** to read the recorded answer there. Otherwise only execution details are available.
 
 ### Review in the browser
 

@@ -45,7 +45,7 @@ The **execution plan** is the ordered list of tasks for a specification. The own
 
 ## What works today
 
-[Browse registered projects](docs/hub.md#browse-projects-locally), inspect plans and blockers, or [draft and export a plan](docs/implementation/p2-planning-workspace.md). Use the CLI to run or cancel work.
+[Browse registered projects](docs/hub.md#browse-projects-locally), inspect plans and blockers, or [draft and export a plan](docs/implementation/p2-planning-workspace.md). [Run a catalog prompt](docs/hub.md#run-a-prompt) from a project. Use the CLI for planned work.
 
 1. Write the specification and tasks in Git. [Preview a task locally](WORKFLOW.md#preview-a-task) without running a model.
 2. Use the CLI to activate the plan, inspect the pinned inputs and [submit one approved task](docs/hub.md#run-one-planned-task). Enable [retention](docs/hub.md#retain-private-results) first if you need the result later.
