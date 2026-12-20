@@ -4,7 +4,7 @@ defmodule AgentTalk.Browser do
 
   @limit 200_000
 
-  def call(conn, config, page, submit) do
+  def call(conn, config, page, submit, max_fields \\ 3) do
     conn = put_resp_header(conn, "referrer-policy", "same-origin")
     token = csrf(config, conn.request_path)
     origin = get_req_header(conn, "origin")
@@ -18,9 +18,9 @@ defmodule AgentTalk.Browser do
         conn.query_string == "" and
           get_req_header(conn, "content-type") == ["application/x-www-form-urlencoded"] ->
         with {:ok, body, conn} when byte_size(body) <= @limit <- read_body(conn, length: @limit),
-             fields = Enum.take(URI.query_decoder(body), 4),
+             fields = Enum.take(URI.query_decoder(body), max_fields + 1),
              form = Map.new(fields),
-             true <- length(fields) == map_size(form) and map_size(form) <= 3 do
+             true <- length(fields) == map_size(form) and map_size(form) <= max_fields do
           submit.(conn, path, token, form)
         else
           _ -> send_resp(conn, 400, "Invalid form")

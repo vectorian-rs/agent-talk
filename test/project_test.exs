@@ -245,6 +245,91 @@ defmodule AgentTalk.ProjectTest do
     {code, Map.new(headers), body}
   end
 
+  test "run a catalog prompt without a plan and inspect the recorded Pi answer", ctx do
+    script = Path.join(ctx.tmp_dir, "fixture-pi")
+
+    File.write!(script, """
+    #!/bin/sh
+    echo launch >> launches
+    /bin/cat > received
+    echo '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Result <checked>"}]}}'
+    echo '{"type":"agent_settled"}'
+    """)
+
+    File.chmod!(script, 0o700)
+
+    profile = %{
+      "executable" => script,
+      "args" => [],
+      "timeout_ms" => 5000,
+      "pi" => %{"version" => "1", "provider" => "local", "model" => "fixture", "tools" => []},
+      "retain" => ["output"],
+      "retention_days" => 1
+    }
+
+    stop_supervised!(:http)
+    stop_supervised!(Store)
+    ctx = serve(ctx, put_in(ctx.raw, ["projects", "p1", "profiles", "pi"], profile))
+    path = "/projects/p1/prompt"
+    assert {200, _, project} = browser(ctx, "/projects/p1")
+    assert project =~ path
+    assert {200, _, page} = browser(ctx, path)
+    assert page =~ "Create specification"
+    assert page =~ "Pi"
+    assert page =~ "fixture"
+    refute page =~ script
+    {:ok, pack} = Prompts.compose(ctx.catalog, ["plan/create-spec"])
+    activity = "plan/create-spec:" <> pack.digest
+    assert page =~ activity
+    [_, request] = Regex.run(~r/name="request_id" value="([^"]+)"/, page)
+    input = "Check </textarea> & history"
+
+    form = %{
+      csrf: csrf(page),
+      request_id: request,
+      activity: activity,
+      profile: "pi",
+      input: input,
+      action: "preview"
+    }
+
+    assert {200, _, preview} = browser(ctx, path, form)
+    assert preview =~ hd(pack.components)
+    assert preview =~ "Check &lt;/textarea&gt; &amp; history"
+    assert preview =~ ~s(value="pi" selected)
+    assert preview =~ ~s(value="#{activity}" selected)
+    form = %{form | action: "run"}
+    assert {403, _, _} = browser(ctx, path, form, "https://other.invalid")
+    assert {403, _, _} = browser(ctx, path, %{form | csrf: "bad"})
+
+    for invalid <- [
+          %{form | input: " "},
+          %{form | profile: "missing"},
+          %{form | activity: activity <> "0"},
+          Map.put(form, :command, "bad")
+        ] do
+      assert {400, _, _} = browser(ctx, path, invalid)
+    end
+
+    assert {[], []} = Store.snapshot()
+    assert {303, headers, _} = browser(ctx, path, form)
+    "/review/" <> id = location = to_string(headers[~c"location"])
+    assert {303, again, _} = browser(ctx, path, form)
+    assert again[~c"location"] == headers[~c"location"]
+    assert {409, _, _} = browser(ctx, path, %{form | input: "changed"})
+    result = finished(ctx, id)
+    assert result["manifest"]["digest"] == pack.digest
+    assert result["pi"]["complete"]
+
+    assert File.read!(Path.join(ctx.root, "received")) ==
+             pack.prompt <> "\n# Task\n\n" <> input <> "\n"
+
+    assert {200, _, review} = browser(ctx, location)
+    assert review =~ "Result &lt;checked&gt;"
+    refute review =~ "Check &lt;/textarea"
+    assert File.read!(Path.join(ctx.root, "launches")) == "launch\n"
+  end
+
   test "all registered projects are available without signing in", ctx do
     assert {200, _, home} = browser(ctx, "/")
     assert home =~ ~s(href="/projects")

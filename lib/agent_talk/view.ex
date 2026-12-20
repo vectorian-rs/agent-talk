@@ -37,6 +37,10 @@ defmodule AgentTalk.View do
 
   @doc "Wrap compiled, already escaped feature HTML in the shared project layout."
   def project_page(body), do: layout("Projects", body)
+
+  def prompt(id, groups, agents, form, preview, message),
+    do: project_page(prompt_run(id, groups, agents, form, preview, message))
+
   def projects(rows), do: project_page(project_list(rows))
   def project(id, overview), do: project_page(project_detail(id, overview))
 
@@ -72,6 +76,7 @@ defmodule AgentTalk.View do
         layout: [:title, :body],
         summary: [:active, :stats, :rows, :groups],
         runs: [:project, :state, :page, :rows, :more, :states],
+        prompt_run: [:id, :groups, :agents, :form, :preview, :message],
         project_list: [:rows],
         project_detail: [:id, :overview],
         review_list: [:rows, :page, :more],
