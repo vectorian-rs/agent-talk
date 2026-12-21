@@ -2,7 +2,7 @@
   <h1><%= h(id) %></h1>
   <a href="/projects">All projects</a>
 </div>
-<p><a href="/projects/<%= h(id) %>/prompt">Run a prompt</a> · <a href="/projects/<%= h(id) %>/plan">Plan</a></p>
+<p><a href="/projects/<%= h(id) %>/history">History</a> · <a href="/projects/<%= h(id) %>/prompt">Run a prompt</a> · <a href="/projects/<%= h(id) %>/plan">Plan</a></p>
 <%= case overview do %>
   <% :empty -> %>
     <section>

@@ -1,0 +1,22 @@
+<details>
+  <summary>Recorded prompt and measurements</summary>
+  <%= if d.revision do %><p>Plan revision: <code><%= h(d.revision) %></code></p><% end %>
+  <p>Stage: <%= known(d.stage) %> · Composition digest: <code><%= prompt_version(d.digest) %></code></p>
+  <%= if d.stage != "track" do %>
+    <p>Catalog: <code><%= known(d.manifest["config"]) %></code> · SHA-256: <code><%= known(d.manifest["config_digest"]) %></code><br>
+    Renderer: <%= known(d.manifest["renderer"]) %> · Prompt profile: <%= known(d.manifest["profile"]) %></p>
+    <%= if tools = d.manifest["allowed_tools"] do %><p>Prompt tools: <%= h(Enum.join(tools, ", ")) %></p><% end %>
+    <%= if d.manifest["components"] do %>
+      <ol><%= for path <- d.manifest["components"] do %><li><code><%= h(path) %></code></li><% end %></ol>
+    <% else %>
+      <p>Ordered components unknown.</p>
+    <% end %>
+  <% end %>
+  <p>Harness: <%= if d.pi || d.metrics, do: "Pi", else: known(d.permissions["harness"]) %> · Registered version: <%= known(d.pi["version"] || d.permissions["version"] || d.metrics["version"]) %></p>
+  <%= if d.permissions do %><p>Requested model alias: <%= known(d.permissions["model"]) %></p><% end %>
+  <%= if d.pi do %><p>Configured provider: <%= known(d.pi["provider"]) %> · Model: <%= known(d.pi["model"]) %></p><% end %>
+  <p>Observed provider: <%= known(d.metrics["provider"]) %> · Model: <%= known(d.metrics["model"]) %> · Thinking level: Unknown</p>
+  <p>Estimated USD: <%= known(d.metrics["cost"]) %> · Pi summary complete: <%= known(d.metrics["complete"]) %></p>
+  <p>Tokens · Uncached input: <%= known(d.metrics["input"]) %> · Output: <%= known(d.metrics["output"]) %> · Cache read: <%= known(d.metrics["cacheRead"]) %> · Cache write: <%= known(d.metrics["cacheWrite"]) %></p>
+  <p>Messages: <%= known(d.metrics["messages"]) %> · Tool calls: <%= known(d.metrics["tools"]) %> · Tool failures: <%= known(d.metrics["errors"]) %> · Discarded records: <%= known(d.metrics["discarded"]) %></p>
+</details>

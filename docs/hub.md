@@ -84,6 +84,14 @@ After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id exam
 
 Both pages are read-only and work without JavaScript or internet access. Open **Review** for results or **Projects** for prompts and plans.
 
+### Prompt execution history
+
+Open **Projects → project → History**. The newest attempts come first, 100 per page, including earlier plans and standalone runs. Select an activity such as `build/simplify-implementation` to see its versions together. The prompt version is the first 12 digits of the composition digest. It can change when any component or the tool policy changes.
+
+Select a date to open **Review**. Expand **Recorded prompt and measurements** for the full digest, ordered versioned paths, configuration and usage. Review retained results and independent checks below. Follow the activity link back to its history. Use `show` for external references. A tracked command has no prompt; a legacy attempt may have a digest but no identifiable activity.
+
+Two attempts can both finish with exit 0 while one is **Verified** and the other **Failed**. **Unassessed** means no decision was recorded. Check the requested deliverable independently: for a pull request, inspect the actual PR and its target. Neither exit nor assessment records operator acceptance. Different outcomes do not show that a prompt change caused the difference. See [measurement limits](instrumentation.md#reading-project-history).
+
 ### Run a prompt
 
 Open **Projects → project → Run a prompt**. Choose an activity under Plan, Build or Deploy. Select a registered standalone profile. Pi profiles show their configured model. Enter the task in **Input**. No active plan or task file is required.
