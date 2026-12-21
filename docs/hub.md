@@ -269,8 +269,10 @@ A verified task that supplies another task in its original plan needs both refer
 Use a separate profile with a trusted Pi executable, `args: []` and the following private field. Replace the example names with approved values. For planned work the version and ordered tool list must match the `task` policy. Its model alias selects this profile, not a provider directly.
 
 ~~~json
-"pi": {"version":"reviewed-1","provider":"example","model":"approved-model","tools":["read","edit","write","bash"]}
+"pi": {"version":"reviewed-1","provider":"example","model":"approved-model","thinking":"high","tools":["read","edit","write","bash"]}
 ~~~
+
+The optional `pi.thinking` setting passes `--thinking` to Pi. Omit it to preserve the harness default. Use a level supported by your Pi version and model (off, minimal, low, medium, high, xhigh or max). For example, register high for planning and medium for implementation. Select the registered profile, not a browser-supplied flag. History shows the requested level, not proof of what the provider used. Changing a planned profile requires a fresh task preview and approval.
 
 Use `run-task` with the reviewed plan, or `run` for a separate, unplanned profile. Do not grant the latter equivalent authority. Use an empty tool list for planning from supplied facts. The server selects print mode, JSONL, a fresh ephemeral session and only the listed tools. It disables automatic extension, skill, template and instruction discovery. Keep credentials and isolation under operator control. Obtain explicit model and budget approval before live use.
 

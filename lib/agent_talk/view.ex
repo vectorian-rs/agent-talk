@@ -56,6 +56,13 @@ defmodule AgentTalk.View do
 
   defp measured_duration(nil), do: "Unknown"
   defp measured_duration(ms), do: duration(ms)
+  def profile_label(name, nil), do: name
+
+  def profile_label(name, pi) do
+    level = if pi["thinking"], do: " · Thinking: " <> pi["thinking"], else: ""
+    "Pi · " <> pi["model"] <> level <> " · " <> name
+  end
+
   defp known(nil), do: "Unknown"
   defp known(value), do: h(value)
   defp assessment(nil), do: "Unassessed"

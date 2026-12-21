@@ -79,8 +79,10 @@ defmodule AgentTalk.Runner do
     tools =
       if pi["tools"] == [], do: ["--no-tools"], else: ["--tools", Enum.join(pi["tools"], ",")]
 
+    thinking = if pi["thinking"], do: ["--thinking", pi["thinking"]], else: []
+
     ~w(-p --mode json --no-session --no-context-files --no-extensions --no-skills --no-prompt-templates) ++
-      ["--provider", pi["provider"], "--model", pi["model"]] ++ tools
+      ["--provider", pi["provider"], "--model", pi["model"]] ++ thinking ++ tools
   end
 
   defp supervise(id, timeout, pid, os) do

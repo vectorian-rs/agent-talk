@@ -251,6 +251,7 @@ defmodule AgentTalk.ProjectTest do
     File.write!(script, """
     #!/bin/sh
     echo launch >> launches
+    echo "$@" > pi-args
     /bin/cat > received
     echo '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Result <checked>"}]}}'
     echo '{"type":"agent_settled"}'
@@ -262,7 +263,13 @@ defmodule AgentTalk.ProjectTest do
       "executable" => script,
       "args" => [],
       "timeout_ms" => 5000,
-      "pi" => %{"version" => "1", "provider" => "local", "model" => "fixture", "tools" => []},
+      "pi" => %{
+        "version" => "1",
+        "provider" => "local",
+        "model" => "fixture",
+        "thinking" => "high",
+        "tools" => []
+      },
       "retain" => ["output"],
       "retention_days" => 1
     }
@@ -277,6 +284,9 @@ defmodule AgentTalk.ProjectTest do
     assert page =~ "Create specification"
     assert page =~ "Pi"
     assert page =~ "fixture"
+    assert page =~ "Thinking: high"
+    assert {200, _, plan} = browser(ctx, "/projects/p1/plan")
+    assert plan =~ "Thinking: high"
     refute page =~ script
     {:ok, pack} = Prompts.compose(ctx.catalog, ["plan/create-spec"])
     activity = "plan/create-spec:" <> pack.digest
@@ -326,6 +336,8 @@ defmodule AgentTalk.ProjectTest do
 
     assert {200, _, review} = browser(ctx, location)
     assert review =~ "Result &lt;checked&gt;"
+    assert review =~ "Requested thinking: high"
+    assert File.read!(Path.join(ctx.root, "pi-args")) =~ "--thinking high"
     refute review =~ "Check &lt;/textarea"
     assert File.read!(Path.join(ctx.root, "launches")) == "launch\n"
   end

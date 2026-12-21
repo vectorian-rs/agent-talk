@@ -22,7 +22,7 @@
     <label>Agent and configured model
       <select name="profile" required>
         <%= for agent <- agents do %>
-          <option value="<%= h(agent.name) %>"<%= if form["profile"] == agent.name, do: " selected" %>><%= if agent.model, do: "Pi · " <> h(agent.model) <> " · " %><%= h(agent.name) %> · <%= if agent.output, do: "Answer retained", else: "No answer retained" %></option>
+          <option value="<%= h(agent.name) %>"<%= if form["profile"] == agent.name, do: " selected" %>><%= h(profile_label(agent.name, agent.pi)) %> · <%= if agent.output, do: "Answer retained", else: "No answer retained" %></option>
         <% end %>
       </select>
     </label>

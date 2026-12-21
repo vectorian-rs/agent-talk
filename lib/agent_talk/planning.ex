@@ -246,7 +246,9 @@ defmodule AgentTalk.Planning do
         activities,
         extras,
         targets,
-        Generation.profiles(context.project)
+        for name <- Generation.profiles(context.project) do
+          {name, AgentTalk.View.profile_label(name, context.project.profiles[name]["pi"])}
+        end
       )
 
     conn

@@ -15,4 +15,4 @@ R3. Execution and independent assessment MUST remain separate.
 - WHEN three commands exit zero and only two are assessed, THEN I see verified, failed and unassessed respectively.
 - WHEN a command exits nonzero, THEN I see its exit without an inferred assessment.
 
-The hub does not establish final model input, thinking level, delivery (including PR creation) or operator acceptance. History does not collect new data, compare automatically, attribute causes, change planning or trigger execution or approval.
+History shows the requested Pi thinking level when configured. The hub does not establish final model input, actual reasoning effort, delivery (including PR creation) or operator acceptance. History does not collect new data, compare automatically, attribute causes, change planning or trigger execution or approval.

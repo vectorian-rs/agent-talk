@@ -10,7 +10,7 @@ defmodule AgentTalk.PromptRun do
         for {name, command} <- Enum.sort(profiles), not Map.has_key?(command, "task") do
           %{
             name: name,
-            model: get_in(command, ["pi", "model"]),
+            pi: command["pi"],
             output: "output" in (command["retain"] || [])
           }
         end
@@ -18,7 +18,7 @@ defmodule AgentTalk.PromptRun do
       context = %{
         id: id,
         catalog: config.catalog,
-        agents: Enum.sort_by(agents, &is_nil(&1.model))
+        agents: Enum.sort_by(agents, &is_nil(&1.pi))
       }
 
       Browser.call(

@@ -18,7 +18,7 @@
     <label>Feature request<textarea name="spec[request]" rows="4" maxlength="4096"><%= "\n" <> h(draft.spec["request"]) %></textarea></label>
     <label>Context and constraints (optional; include relevant repository findings and paths)<textarea name="context" rows="3" maxlength="4096"><%= "\n" <> h(draft.feature["context"]) %></textarea></label>
     <label>Registered execution profile<select name="profile"><option value="">Choose a profile</option>
-      <%= for profile <- profiles do %><option value="<%= h(profile) %>"<%= if profile == draft.feature["profile"], do: " selected" %>><%= h(profile) %></option><% end %>
+      <%= for {profile, label} <- profiles do %><option value="<%= h(profile) %>"<%= if profile == draft.feature["profile"], do: " selected" %>><%= h(label) %></option><% end %>
     </select></label>
     <%= if profiles == [] do %><p>Generation needs a non-task profile retaining output without a report contract. You can still draft manually.</p><% end %>
     <button name="action" value="generate:spec:preview">Preview specification</button>
