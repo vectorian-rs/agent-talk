@@ -57,7 +57,8 @@ defmodule AgentTalk.MixProject do
       {:bandit, "~> 1.14"},
       {:plug, "~> 1.20"},
       {:exqlite, "~> 0.44.0"},
-      {:jsv, "~> 0.28.3"}
+      {:jsv, "~> 0.28.3"},
+      {:toml_elixir, "~> 3.3.0"}
     ]
   end
 end

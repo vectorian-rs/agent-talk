@@ -59,9 +59,6 @@ defmodule AgentTalk.Web do
             send_resp(conn, 400, "Invalid filters")
         end
 
-      not authorized?(conn, config) ->
-        send_resp(conn, 401, "Unauthorized")
-
       conn.method == "GET" ->
         get(conn, conn.request_path)
 
@@ -130,13 +127,6 @@ defmodule AgentTalk.Web do
 
   defp json(conn, status, data),
     do: conn |> put_resp_content_type("application/json") |> send_resp(status, JSON.encode!(data))
-
-  defp authorized?(conn, %{token_hash: hash}) do
-    case get_req_header(conn, "authorization") do
-      ["Bearer " <> token] -> :crypto.hash_equals(:crypto.hash(:sha256, token), hash)
-      _ -> false
-    end
-  end
 
   defp dispatch("/tasks/" <> action, %{"project_id" => id, "root_digest" => digest} = req, config)
        when map_size(req) == 2 and action in ~w(status activate) do

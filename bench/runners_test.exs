@@ -16,7 +16,7 @@ defmodule AgentTalk.RunnerBenchmark do
     }
 
     raw = put_in(raw, ["projects", "p1", "profiles", "a1"], profile)
-    File.write!(file, JSON.encode!(raw))
+    File.write!(file, TomlElixir.encode!(raw))
     File.write!(exe, "#!/bin/sh\nexit 0\n")
     File.chmod!(exe, 0o700)
     start_supervised!(AgentTalk.Runner.Group)
@@ -26,7 +26,7 @@ defmodule AgentTalk.RunnerBenchmark do
     config = Config.load!(catalog, file)
     {:ok, pack} = Prompts.compose(catalog, ["@plan"])
     request = %{labels: ~w(p1 a1 synthetic), parts: ["@plan"], pin: pack.digest, input: "test"}
-    ctx = %{config: config, token: raw["token"], request: request}
+    ctx = %{config: config, request: request}
     run(ctx, 0)
 
     sizes =
@@ -92,7 +92,6 @@ defmodule AgentTalk.RunnerBenchmark do
     conn =
       Plug.Test.conn(method, "http://127.0.0.1" <> path, body)
       |> Plug.Conn.put_req_header("content-type", "application/json")
-      |> Plug.Conn.put_req_header("authorization", "Bearer " <> ctx.token)
       |> Web.call(ctx.config)
 
     assert conn.status in [200, 202]

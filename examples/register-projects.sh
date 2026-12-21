@@ -13,24 +13,30 @@ while [ -n "$dir" ]; do
   fi
   dir=${dir%/*}
 done
+if [ -e "$root/config.json" ]; then
+  echo 'Existing JSON configuration: use mix config.migrate instead.' >&2
+  exit 1
+fi
 chmod 700 "$root"
 mkdir -p "$HOME/at-demo/p1" "$HOME/at-demo/p2"
-unset token
-token=$(openssl rand -hex 32)
-cat > "$root/config.json" <<EOF
-{
-  "token": "$token",
-  "projects": {
-    "p1": {
-      "directory": "$HOME/at-demo/p1",
-      "targets": {"api": ["rust"], "web": ["astro"], "infra": ["terraform"]}, "tools": ["rg"],
-      "profiles": {"a1": {"executable": "/bin/cat", "args": [], "timeout_ms": 5000}}
-    },
-    "p2": {
-      "directory": "$HOME/at-demo/p2",
-      "targets": {"web": ["astro"]}, "tools": [],
-      "profiles": {"a2": {"executable": "/bin/sh", "args": ["-c", "exit 1"], "env": [], "timeout_ms": 5000}}
-    }
-  }
-}
+cat > "$root/config.toml" <<EOF
+[projects.p1]
+directory = "$HOME/at-demo/p1"
+targets = { api = ["rust"], web = ["astro"], infra = ["terraform"] }
+tools = ["rg"]
+
+[projects.p1.profiles.a1]
+executable = "/bin/cat"
+args = []
+timeout_ms = 5000
+
+[projects.p2]
+directory = "$HOME/at-demo/p2"
+targets = { web = ["astro"] }
+tools = []
+
+[projects.p2.profiles.a2]
+executable = "/bin/sh"
+args = ["-c", "exit 1"]
+timeout_ms = 5000
 EOF

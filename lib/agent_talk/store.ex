@@ -538,7 +538,7 @@ defmodule AgentTalk.Store do
       if kinds == [] or not space do
         job
       else
-        config = Map.take(s.config, [:private_dir, :token_hash])
+        config = Map.take(s.config, [:private_dir, :pin_key])
         Map.put(job, :capture, &Results.capture(config, id, expires, &1, &2))
       end
 

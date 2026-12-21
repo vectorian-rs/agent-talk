@@ -1,6 +1,6 @@
 defmodule AgentTalk.CLI do
   @moduledoc "Submit one request. The server owns execution and completion."
-  alias AgentTalk.{Config, Plan}
+  alias AgentTalk.Plan
 
   def main(args) do
     dispatch(args)
@@ -18,13 +18,7 @@ defmodule AgentTalk.CLI do
 
     {:ok, _} = Application.ensure_all_started(:inets)
 
-    case Config.credential() do
-      {:ok, token} ->
-        {"http://127.0.0.1:#{port}/", token}
-
-      :error ->
-        throw({:stop, 1, "Missing or invalid private Agent Talk configuration"})
-    end
+    "http://127.0.0.1:#{port}/"
   end
 
   defp dispatch([action]) when action in ~w(activate status),
@@ -163,14 +157,13 @@ defmodule AgentTalk.CLI do
 
   defp post(path, data), do: request(hub!(), path, {:post, data}, 200)
 
-  defp request({url, token}, path, action, status) do
-    headers = [{~c"authorization", ~c"Bearer #{token}"}]
+  defp request(url, path, action, status) do
     target = String.to_charlist(url <> path)
 
     {method, request} =
       case action do
-        :get -> {:get, {target, headers}}
-        {:post, data} -> {:post, {target, headers, ~c"application/json", JSON.encode!(data)}}
+        :get -> {:get, {target, []}}
+        {:post, data} -> {:post, {target, [], ~c"application/json", JSON.encode!(data)}}
       end
 
     opts = [timeout: 5000, autoredirect: false, autoretry: 0]

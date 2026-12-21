@@ -407,7 +407,7 @@ defmodule AgentTalk.PlanningTest do
       |> put_in(~w(projects p1 plan), plan)
       |> put_in(~w(projects p1 profiles planned), profile)
 
-    File.write!(ctx.config_file, JSON.encode!(raw))
+    File.write!(ctx.config_file, TomlElixir.encode!(raw))
     config = Config.load!(context.catalog, ctx.config_file)
     env = serve(ctx, config)
 
@@ -438,7 +438,7 @@ defmodule AgentTalk.PlanningTest do
       }
 
       raw = put_in(ctx.raw, ~w(projects p1 profiles fixture), profile)
-      File.write!(ctx.config_file, JSON.encode!(raw))
+      File.write!(ctx.config_file, TomlElixir.encode!(raw))
       {_, url} = local_hub(%{ctx | config: Config.load!(ctx.context.catalog, ctx.config_file)})
       assert {200, _, page} = request(url)
       assert page =~ "New feature"

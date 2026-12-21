@@ -11,7 +11,7 @@ defmodule AgentTalk.TestConfig do
     File.mkdir!(private)
     ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(private) end)
     File.chmod!(private, 0o700)
-    path = Path.join(private, "config.json")
+    path = Path.join(private, "config.toml")
 
     projects =
       Map.new([{"p1", "a1", "elixir"}, {"p2", "a2", "rust"}], fn {id, profile, stack} ->
@@ -30,7 +30,7 @@ defmodule AgentTalk.TestConfig do
       end)
 
     config = %{"token" => String.duplicate("deadbeef", 8), "projects" => projects}
-    File.write!(path, JSON.encode!(config))
+    File.write!(path, TomlElixir.encode!(config))
     File.chmod!(path, 0o600)
     {path, config}
   end

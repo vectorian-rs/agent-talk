@@ -4,7 +4,9 @@
 Logger.configure(level: :none)
 build = if System.get_env("AGENT_TALK_BUILD") == "test", do: "test", else: "dev"
 
-path = Path.expand("../_build/#{build}/lib/agent_talk/ebin", __DIR__)
-unless Code.prepend_path(path), do: System.halt(1)
+for app <- ~w(agent_talk toml_elixir) do
+  path = Path.expand("../_build/#{build}/lib/#{app}/ebin", __DIR__)
+  unless Code.prepend_path(path), do: System.halt(1)
+end
 
 System.halt(AgentTalk.CLI.main(System.argv()))
