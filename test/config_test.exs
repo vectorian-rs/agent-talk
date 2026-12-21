@@ -118,7 +118,15 @@ defmodule AgentTalk.ConfigTest do
     write.(profile)
     assert Config.load!(ctx.catalog, ctx.path)
 
+    for level <- ~w(off minimal low medium high xhigh max) do
+      write.(put_in(profile, ["pi", "thinking"], level))
+      assert Config.load!(ctx.catalog, ctx.path)
+    end
+
     for bad <- [
+          put_in(profile, ["pi", "thinking"], "invalid"),
+          put_in(profile, ["pi", "thinking"], nil),
+          put_in(profile, ["pi", "typo"], "high"),
           put_in(profile, ["pi", "tools"], ["unreviewed"]),
           put_in(profile, ["pi", "model"], "--resume"),
           %{profile | "args" => ["--continue"]},

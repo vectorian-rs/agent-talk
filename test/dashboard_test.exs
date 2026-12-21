@@ -11,7 +11,13 @@ defmodule AgentTalk.DashboardTest do
     server =
       start_supervised!(
         {Bandit,
-         plug: {AgentTalk.Web, %{token_hash: :crypto.strong_rand_bytes(32)}},
+         plug:
+           {AgentTalk.Web,
+            %{
+              token_hash: :crypto.strong_rand_bytes(32),
+              csrf_key: :crypto.strong_rand_bytes(32),
+              projects: %{"p1" => %{}}
+            }},
          ip: {127, 0, 0, 1},
          port: 0,
          startup_log: false}
@@ -62,6 +68,27 @@ defmodule AgentTalk.DashboardTest do
     for query <- ["state=invalid", "page=0", "page=1x", "project=%3Cscript%3E", "project=%FF"] do
       assert {400, _, _} = get(ctx, "/runs?" <> query)
     end
+  end
+
+  test "project history keeps legacy attempts without details across pages", ctx do
+    {:ok, db} = DB.open(ctx.db)
+
+    :ok =
+      DB.execute(db, """
+      WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i < 101)
+      INSERT INTO attempts SELECT printf('%032d',i),'p1','old','label','build',NULL,0,NULL,0,NULL FROM n;
+      """)
+
+    :ok = DB.close(db)
+    path = "/projects/p1/history"
+    assert {200, _, first} = get(ctx, path)
+    assert first =~ ~s(href="#{path}?page=2")
+    assert {200, _, last} = get(ctx, path <> "?page=2")
+    review = "/review/" <> String.pad_leading("1", 32, "0")
+    assert last =~ review and last =~ "Unknown"
+    assert {200, _, details} = get(ctx, review)
+    assert details =~ "Ordered components unknown"
+    assert details =~ "Estimated USD: Unknown"
   end
 
   test "history filters before paging and only renders escaped summary fields", ctx do

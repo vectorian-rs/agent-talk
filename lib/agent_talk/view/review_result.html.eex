@@ -2,14 +2,20 @@
   <h1><%= h(d.project) %> / <%= h(d.task) %></h1>
   <a href="/review">All reviews</a>
 </div>
-<p>Attempt <code><%= h(d.id) %></code> · <%= h(d.profile) %></p>
+<p><a href="<%= history_url(d.project, nil) %>">Project history</a>
+<%= if d.activity do %> · <a href="<%= history_url(d.project, d.activity) %>"><%= h(d.activity) %> history</a><% end %></p>
+<p>Attempt <code><%= h(d.id) %></code> · Execution profile: <%= h(d.profile) %> · <%= known(d.started) %> UTC</p>
 <%= if d.commit do %><p>Source <code><%= h(d.commit) %></code></p><% end %>
 <dl>
   <div><dt>State</dt><dd><%= label(d.state) %></dd></div>
-  <div><dt>Exit</dt><dd><%= h(d.exit) %></dd></div>
-  <div><dt>Duration</dt><dd><%= duration(d.elapsed_ms) %></dd></div>
-  <div><dt>Decision</dt><dd data-outcome="<%= h(d.outcome) %>"><%= label(d.outcome) %></dd></div>
+  <div><dt>Exit</dt><dd><%= known(d.exit) %></dd></div>
+  <div><dt>Duration</dt><dd><%= measured_duration(d.elapsed_ms) %></dd></div>
+  <div><dt>Decision</dt><dd data-outcome="<%= h(d.outcome) %>"><%= assessment(d.outcome) %></dd></div>
 </dl>
+<%= if d.evidence_source do %>
+  <p>Reviewed result: <%= h(d.result_source) %> · Evidence: <%= h(d.evidence_source) %></p>
+<% end %>
+<%= execution_details(d) %>
 <%= for hint <- d.diagnostics["categories"] || [] do %>
   <p>Diagnostic hint: <%= label(hint) %></p>
 <% end %>

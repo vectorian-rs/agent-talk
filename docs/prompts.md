@@ -13,10 +13,12 @@
 
 For each Build task, simplify, retest and seek [independent domain review](design.md#one-review-two-scopes). Select instructions explicitly. Choose [methods](#verification-methods) by risk, not one task per method.
 
+The planning workspace sends `spec_path` to `plan/create-spec` for a JSON draft of the specification fields and scenarios. It sends `task_ids` to `@plan` for an ordered array of v1 tasks. The workspace supplies the schema, exact catalog paths, project guidance, registered task settings and reviewed findings. Neither activity writes the proposed files.
+
 ## Profiles
 
 A prompt profile such as `@plan` groups instructions. An [execution profile](hub.md#register-two-example-projects) identifies a registered command configuration. The prompt's tool list is guidance. Enforce permissions in the runtime.
-The [pinned catalog](../prompts/c1173e52a5b4-config.json) selects one version of each Markdown file and defines the profiles. Use short names such as `build/implement-backend` with `compose`. In [task JSON](tasks.md#read-a-task-file), use the exact catalog path, such as `build/01af86549eb8-implement-backend.md`.
+The [pinned catalog](../prompts/c717fd2e12d4-config.json) selects one version of each Markdown file and defines the profiles. Use short names such as `build/implement-backend` with `compose`. In [task JSON](tasks.md#read-a-task-file), use the exact catalog path, such as `build/01af86549eb8-implement-backend.md`.
 
 ~~~sh
 agent-talk compose @build roles/backend stacks/rust

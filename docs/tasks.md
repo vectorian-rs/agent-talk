@@ -77,7 +77,7 @@ The [v1 schema](../priv/schemas/task-v1.schema.json) requires all nine top-level
 | `prompts` | List exact filenames relative to `prompts/`: one activity first, then any [optional parts](prompts.md#composition). Nothing is added by default. |
 | `task_description` | Describe one result and how to check it. The preview puts this section last. |
 
-Open [the backend prompt](../prompts/build/01af86549eb8-implement-backend.md) to read the instructions selected above. The first 12 characters of the filename identify the SHA-256 prefix. The hub checks the full digest against the [pinned catalog](../prompts/c1173e52a5b4-config.json). If a file is no longer listed, preview and execution stop rather than substitute another version.
+Open [the backend prompt](../prompts/build/01af86549eb8-implement-backend.md) to read the instructions selected above. The first 12 characters of the filename identify the SHA-256 prefix. The hub checks the full digest against the [pinned catalog](../prompts/c717fd2e12d4-config.json). If a file is no longer listed, preview and execution stop rather than substitute another version.
 
 To migrate an older task, replace each short name with the exact path from the reviewed attempt’s manifest or the original catalog. Keep the activity first, even when a base prompt renders first. Review the preview and obtain new approval. Do not assume today’s version matches the original.
 

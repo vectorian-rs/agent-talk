@@ -2,48 +2,22 @@
   <h1><%= h(id) %></h1>
   <a href="/projects">All projects</a>
 </div>
+<p><a href="/projects/<%= h(id) %>/history">History</a> · <a href="/projects/<%= h(id) %>/prompt">Run a prompt</a> · <a href="/projects/<%= h(id) %>/plan">Plan</a></p>
 <%= case overview do %>
   <% :empty -> %>
     <section>
       <h2>No active plan</h2>
-      <p>The owner must activate a reviewed specification and task list before progress can appear.</p>
+      <p>Activate a reviewed specification and task list before progress can appear.</p>
     </section>
   <% :stale -> %>
     <section>
       <h2>Plan unavailable</h2>
-      <p>The active plan changed or its pinned definitions could not be validated. Refresh or ask the owner to check the registered checkout and active revision.</p>
+      <p>The active plan changed or its pinned definitions could not be validated. Refresh or check the registered checkout and active revision.</p>
     </section>
   <% plan -> %>
     <section>
-      <div class="heading">
-        <h2>Active plan · <%= h(plan.name) %></h2>
-        <a href="#specification">Approved specification</a>
-      </div>
+      <h2>Active plan · <%= h(plan.name) %></h2>
       <p>Git commit <code><%= h(plan.commit) %></code><br>Plan revision <code><%= h(plan.revision) %></code></p>
     </section>
-    <section>
-      <h2><%= plan.verified %> of <%= length(plan.tasks) %> tasks independently verified</h2>
-      <p>Each task counts once if any attempt passed review on this revision. Exit 0 alone is not verification.</p>
-      <p>Dependencies pass references, not source edits. A selected result does not authorize execution.</p>
-      <ol class="projects">
-        <%= for task <- plan.tasks do %>
-          <li>
-            <h3><%= h(task.id) %> · <%= if task.verified, do: "Verified", else: "Not verified" %></h3>
-            <p>Target: <%= h(task.target) %></p>
-            <%= if task.deps == [] do %><p>No dependencies</p><% end %>
-            <%= for {dep, reason} <- task.deps do %>
-              <p>Depends on <strong><%= h(dep) %></strong> — <%= h(reason) %></p>
-            <% end %>
-            <%= if task.attempts == [] do %><p>No attempts</p><% end %>
-            <%= for {a, n} <- Enum.with_index(task.attempts, 1) do %>
-              <p>Attempt <%= n %>: <%= label(a["state"]) %> · Exit <%= h(a["exit"]) %> · <%= if a["outcome"], do: label(a["outcome"]), else: "Unassessed" %></p>
-            <% end %>
-          </li>
-        <% end %>
-      </ol>
-    </section>
-    <section id="specification">
-      <h2>Approved specification and planning decisions</h2>
-      <pre class="spec"><%= h(plan.spec) %></pre>
-    </section>
+    <%= AgentTalk.Planning.Review.render(plan, false) %>
 <% end %>

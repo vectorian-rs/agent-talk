@@ -2,6 +2,8 @@
 
 The hub is the local server. It runs one registered command at a time. For planned work it records [attempts, artifacts and review decisions](contracts.md#attempt) separately. See [commands by workflow step](../WORKFLOW.md#commands-by-step).
 
+**One trusted laptop only.** GitHub CLI and the harnesses handle their own sign-ins. Agent Talk has no operator login. Anyone who can reach the listener can browse all registered projects, export drafts, read retained results and record assessments. Do not share or forward the port.
+
 ## Command reference
 
 In the examples, [`"$AT"`](#run-the-hub-and-cli) points to `bin/agent-talk`. Brackets mark optional arguments.
@@ -16,7 +18,6 @@ agent-talk preview TASK
 agent-talk run-task TASK --prompt-pin DIGEST --task-pin PIN --request-id ID
 agent-talk cancel ATTEMPT
 agent-talk show ATTEMPT
-agent-talk review
 agent-talk evidence ATTEMPT < checks.txt
 agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
 ~~~
@@ -25,7 +26,6 @@ agent-talk assess ATTEMPT verified|failed [--output REF --evidence REF]
 - `track` submits a registered check with empty stdin. `run` adds the reviewed prompt and a Task heading to plain UTF-8 text (1–65,536 bytes, not blank). The hub adds a final newline if needed. Do not send a complete task preview.
 - Both print the attempt ID on acceptance (HTTP 202). You can close the terminal. A zero CLI exit means acceptance, not completion. The server rejects command, directory and environment overrides.
 - `cancel` requests a stop for one active attempt ID. Success prints nothing. Use `show` to check the result. If the command finishes first, its result stands. A deadline stops the same process group.
-- `review` requests a one-time [browser review](#review-in-the-browser) code through authenticated `POST /review-code`.
 - `show` retrieves the state, timing, exit, prompt manifest and assessment as JSON. It also returns [approved private results](#retain-private-results). `evidence` saves independent checks before assessment. `assess` records one decision after completion. Success prints nothing.
 
 PROJECT selects a registration. PROFILE selects its command. For `run` and `track`, TASK is a label, not a file lookup. Use 1–40 ASCII letters, digits, underscores or hyphens per label and request ID. Use a unique request ID across the hub. If the response is lost, repeat the identical submission with the **same ID**. Changed requests and unrelated work while busy return HTTP 409. A deliberate new attempt needs a new request ID. Credential rotation invalidates request fingerprints and task approval pins. Check history before retrying. Preview planned tasks again and have the owner review the new pins.
@@ -82,27 +82,39 @@ After the first attempt finishes, submit `"$AT" track p2 a2 t2 --request-id exam
 
 [Attempts](http://127.0.0.1:4737/runs) shows up to 100 attempts per page, newest first. Enter an exact project ID, choose a state or combine both. Bookmark the resulting URL, for example [finished attempts for p1](http://127.0.0.1:4737/runs?project=p1&state=finished). Use **Refresh** to read the latest state. Times are UTC. A dash means no value was recorded.
 
-Both pages are read-only and available to local users without a credential. They work without JavaScript or internet access. Use the CLI to start or cancel work. Open **Review** for private results. [Project browsing](#browse-projects-locally) requires a separate opt-in per registration.
+Both pages are read-only and work without JavaScript or internet access. Open **Review** for results or **Projects** for prompts and plans.
+
+### Prompt execution history
+
+Open **Projects → project → History**. The newest attempts come first, 100 per page, including earlier plans and standalone runs. Select an activity such as `build/simplify-implementation` to see its versions together. The prompt version is the first 12 digits of the composition digest. It can change when any component or the tool policy changes.
+
+Select a date to open **Review**. Expand **Recorded prompt and measurements** for the full digest, ordered versioned paths, configuration and usage. Review retained results and independent checks below. Follow the activity link back to its history. Use `show` for external references. A tracked command has no prompt; a legacy attempt may have a digest but no identifiable activity.
+
+Two attempts can both finish with exit 0 while one is **Verified** and the other **Failed**. **Unassessed** means no decision was recorded. Check the requested deliverable independently: for a pull request, inspect the actual PR and its target. Neither exit nor assessment records operator acceptance. Different outcomes do not show that a prompt change caused the difference. See [measurement limits](instrumentation.md#reading-project-history).
+
+### Run a prompt
+
+Open **Projects → project → Run a prompt**. Choose an activity under Plan, Build or Deploy. Select a registered standalone profile. Pi profiles show their configured model. Enter the task in **Input**. No active plan or task file is required.
+
+**Preview** shows the pinned activity instructions without creating an attempt. **Run** sends the selected activity and current input to the registered command in the project directory, just like CLI `run`. It opens the attempt in **Review**. Refresh to check completion. Choose a profile marked **Answer retained** to read the recorded answer there. Otherwise only execution details are available.
 
 ### Review in the browser
 
 1. Enable [retention](#retain-private-results) before running the task. For code, select output, changes, the paths to inspect and evidence. The hub cannot recover deleted snapshots.
-2. Run `agent-talk review` in a private terminal. Paste the one-time code into [Review](http://127.0.0.1:4737/review) within two minutes. Never enter the API credential. Issuing another code invalidates the previous code and session.
+2. Open [Review](http://127.0.0.1:4737/review) directly.
 3. Select an attempt. Read the answer and changed files. Compare the resulting text with the displayed source commit. A deletion is explicit. Unlisted paths were not captured. The hub does not apply changes or run checks for you.
 4. Check the exact result independently. If evidence retention is enabled, save your observations once, without secrets. For a prerequisite, select the reviewed result to link it to these checks. Use the [CLI](#record-independent-checks) for external references.
-5. Choose **Verified** or **Failed** and record the decision once. Leave the decision open if you lack evidence. It does not approve or start anything. Sign out when finished.
+5. Choose **Verified** or **Failed** and record the decision once. Leave the decision open if you lack evidence. It does not approve or start anything.
 
-Review grants access to approved results and assessment across the hub for 15 minutes or until sign-out or restart. Use a trusted local browser and host: HTTP cookies are not isolated by port. Do not share the code, session or screen. Task bodies and stdin remain CLI/API-only. Both review and the public dashboard work without scripts.
+Review forms use same-origin POSTs and path-specific anti-forgery tokens. They need no cookies. Task bodies and stdin remain CLI/API-only.
 
 ## Browse projects locally
 
-In the private server configuration, add `"local_browsing": true` inside each project registration you want to share. Restart the hub and open [Projects](http://127.0.0.1:4737/projects). No sign-in or cookie is needed. Remove the field or set it to `false` and restart to disable sharing. The default is off.
+Open [Projects](http://127.0.0.1:4737/projects). All registrations appear, including those without a plan. The former `local_browsing` flag is ignored, even when set to `false`. Select **Plan → New feature** to [draft and export](implementation/p2-planning-workspace.md) files. Draft manually or use a registered standalone command that retains output. Generation uses the same execution path as **Run a prompt**. It does not activate or run the proposed tasks.
 
-**Anyone who can reach the loopback listener can read enabled projects.** Use this only on a trusted development machine. Do not forward the port. This setting grants no access to private Review pages, API operations or execution controls.
+Select a registration in **Projects**. A project can have no active plan. Otherwise check the pinned Git commit and plan revision. Follow **Specification → Execution plan → Task details** on the project page. For [workspace proposals](implementation/p2-planning-workspace.md#worked-example-prompt-execution-history), follow a scenario to its tasks and back. Review the objective, expected result and independent check even when a prerequisite blocks execution. Keep private instructions out of these fields and the specification. Unstructured specifications show as text with unknown coverage.
 
-Select a registration in **Projects**. A project can have no active plan. Otherwise check the pinned Git commit and plan revision. The page shows the specification as text, including decisions recorded there, plus task targets, order and dependencies. Keep secrets and private instructions out of approved specifications. Private task descriptions are not a source of browser-visible decisions.
-
-An exit code describes execution. Only independent verification counts toward progress. A verified result still needs a server-selected binding with available result and evidence references. References do not integrate code or authorize a run. Refresh to see changes. If the registration and active revision disagree, the page withholds the combined view. Ask the owner to check the pinned definitions; browsing never activates a plan.
+An exit code describes execution. Only independent verification counts toward progress. A verified result still needs a server-selected binding with available result and evidence references. References do not integrate code or authorize a run. Refresh to see changes. If the registration and active revision disagree, the page withholds the combined view. Check the pinned definitions; browsing never activates a plan.
 
 ## Activate a reviewed plan
 
@@ -257,8 +269,10 @@ A verified task that supplies another task in its original plan needs both refer
 Use a separate profile with a trusted Pi executable, `args: []` and the following private field. Replace the example names with approved values. For planned work the version and ordered tool list must match the `task` policy. Its model alias selects this profile, not a provider directly.
 
 ~~~json
-"pi": {"version":"reviewed-1","provider":"example","model":"approved-model","tools":["read","edit","write","bash"]}
+"pi": {"version":"reviewed-1","provider":"example","model":"approved-model","thinking":"high","tools":["read","edit","write","bash"]}
 ~~~
+
+The optional `pi.thinking` setting passes `--thinking` to Pi. Omit it to preserve the harness default. Use a level supported by your Pi version and model (off, minimal, low, medium, high, xhigh or max). For example, register high for planning and medium for implementation. Select the registered profile, not a browser-supplied flag. History shows the requested level, not proof of what the provider used. Changing a planned profile requires a fresh task preview and approval.
 
 Use `run-task` with the reviewed plan, or `run` for a separate, unplanned profile. Do not grant the latter equivalent authority. Use an empty tool list for planning from supplied facts. The server selects print mode, JSONL, a fresh ephemeral session and only the listed tools. It disables automatic extension, skill, template and instruction discovery. Keep credentials and isolation under operator control. Obtain explicit model and budget approval before live use.
 

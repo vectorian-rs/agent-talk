@@ -19,11 +19,19 @@ defmodule AgentTalk.Web do
       )
 
     cond do
-      conn.host != "127.0.0.1" ->
+      conn.host != "127.0.0.1" or conn.remote_ip != {127, 0, 0, 1} ->
         send_resp(conn, 403, "Forbidden")
 
       conn.request_path == "/review" or String.starts_with?(conn.request_path, "/review/") ->
-        AgentTalk.Review.call(conn)
+        AgentTalk.Review.call(conn, config)
+
+      match?(["projects", _, "prompt"], conn.path_info) ->
+        [_, id, _] = conn.path_info
+        AgentTalk.PromptRun.call(conn, config, id, &dispatch("/start", &1, config))
+
+      match?(["projects", _, "plan"], conn.path_info) ->
+        [_, id, _] = conn.path_info
+        AgentTalk.Planning.Browser.call(conn, config, id, &dispatch("/start", &1, config))
 
       not allowed_origin?(conn) ->
         send_resp(conn, 403, "Forbidden")
@@ -130,9 +138,6 @@ defmodule AgentTalk.Web do
     end
   end
 
-  defp dispatch("/review-code", req, _) when is_map(req) and map_size(req) == 0,
-    do: {:ok, %{code: Store.review_code()}}
-
   defp dispatch("/tasks/" <> action, %{"project_id" => id, "root_digest" => digest} = req, config)
        when map_size(req) == 2 and action in ~w(status activate) do
     with {:ok, project} <- Checkout.registered(config, id, digest) do
@@ -154,9 +159,7 @@ defmodule AgentTalk.Web do
        )
        when map_size(req) == 3 do
     with {:ok, project} <- Checkout.registered(config, id, root),
-         {:ok, job} <- Execution.resolve(config, id, project, Store.plan(id), task),
-         true <- Store.available?(job.execution.bindings),
-         do: {:ok, job.preview}
+         do: Execution.preview(config, id, project, Store.plan(id), task)
   end
 
   defp dispatch(
@@ -164,24 +167,16 @@ defmodule AgentTalk.Web do
          %{
            "project_id" => id,
            "root_digest" => root,
-           "task_id" => task,
+           "task_id" => _,
            "request_id" => key,
-           "prompt_pin" => prompt,
-           "task_pin" => pin
+           "prompt_pin" => _,
+           "task_pin" => _
          } = req,
          config
        )
        when map_size(req) == 6 do
     with true <- Plan.label?(key), {:ok, project} <- Checkout.registered(config, id, root) do
-      Store.submit(key, Config.pin(config, id, {:task, req}), fn status ->
-        with {:ok, %{preview: %{task_pin: ^pin, prompt_pin: ^prompt}} = job} <-
-               Execution.resolve(config, id, project, status.(id), task),
-             %{"pin" => ^pin, "id" => approval} <- project.approvals[task] do
-          {:ok, put_in(job, [:execution, :approval], approval)}
-        else
-          _ -> :error
-        end
-      end)
+      Execution.submit(config, project, req)
     end
   end
 
@@ -254,8 +249,7 @@ defmodule AgentTalk.Web do
               byte_size(input) <= 65_536 do
     with true <- String.trim(input) != "" and Enum.all?(parts, &is_binary/1),
          {:ok, %{digest: ^pin} = pack} <- Prompts.compose(catalog, parts) do
-      text = if String.ends_with?(input, "\n"), do: input, else: input <> "\n"
-      {:ok, pack, pack.prompt <> "\n# Task\n\n" <> text}
+      {:ok, pack, Prompts.with_input(pack, input)}
     else
       _ -> :error
     end

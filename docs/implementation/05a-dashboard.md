@@ -16,17 +16,17 @@ Adapt the OpexOpt workspace style: Source Serif 4 headings, IBM Plex Sans body, 
 |---|---|---|---|
 | 5a | `/` | What is running? What finished and what was verified? | Loopback summary |
 | 5a | `/runs` | Which attempts match a project and execution state? | Loopback summary |
-| 5b | `/review` | Which attempt should I inspect? | Sign-in or private list |
-| 5b | `/review/:id` | What did it produce and what did I verify? | Private review |
-| P1 | `/projects` and `/projects/:id` | What is planned, verified or blocked? | [Local opt-in](../hub.md#browse-projects-locally) |
+| 5b | `/review` | Which attempt should I inspect? | Attempt list |
+| 5b | `/review/:id` | What did it produce and what did I verify? | Result review |
+| P1 | `/projects` and `/projects/:id` | What is planned, verified or blocked? | [Registered projects](../hub.md#browse-projects-locally) |
 | P2 | `/projects/:id/plan` | What behavior and tasks should I propose? | Draft authoring |
 | P3 | `/projects/:id/tasks/:task` | What would run with which permissions? | Preview |
 | P3 | `/projects/:id/attempts/:attempt` | What happened to this attempt? | Attempt read |
 
-5a, 5b and P1 are available. [P2 and P3](../implementation-plan.md#parallel-development) are proposals subject to [separate access checks](../mvp-spec.md#proposed-project-access). Submission and cancellation each require an explicit authorized POST, never a link. Comparisons are deferred.
+5a, 5b, P1 and P2 are available. The [local project workflow](../mvp-spec.md#local-project-workflow) supersedes the earlier sign-in design. Submission and cancellation each require an explicit POST, never a link. Comparisons are deferred.
 
 ## Change and verify
 
 - Replace the inline dashboard. Show current work, recent attempts and group totals on the overview. Keep the latest 100 on the first unfiltered history page. Filter before pagination, order newest first and bound each page.
-- Reuse the Store's summary projection. Keep host and origin checks, no-store responses, restrictive content policy and API authentication. Serve only approved static files. Do not fetch private records to render public pages.
+- Reuse the Store's summary projection. Keep host and origin checks, no-store responses, and restrictive content policy. Serve only approved static files. Do not fetch private records to render public pages.
 - Test real HTTP requests against synthetic attempts. Check active and empty states, filters, pagination, escaping, exit versus verification, missing values and private markers. Confirm direct navigation, local assets, narrow layouts and no script dependency. Record the remaining R4.S1 checks.

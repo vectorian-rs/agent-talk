@@ -31,6 +31,28 @@ defmodule AgentTalk.Checkout do
     _ -> :error
   end
 
+  @doc "Read the current commit and verify its registered project identity without a plan."
+  def planning_source(id, %{directory: dir}) do
+    ^dir = root!(dir)
+    commit = git!(dir, ~w(rev-parse --verify HEAD^{commit})) |> String.trim()
+    tree = tree!(dir, commit, ["agent-talk.toml"])
+    ^id = identity!(file!(dir, tree, "agent-talk.toml"))
+    {:ok, commit}
+  rescue
+    _ -> :error
+  end
+
+  @doc "Check schema-validated draft context against the same Git rules as activation."
+  def planning_context(%{directory: dir}, commit, tasks) do
+    true = Regex.match?(~r/\A[a-f0-9]{40}(?:[a-f0-9]{24})?\z/, commit)
+    paths = context(tasks)
+    tree = tree!(dir, commit, paths)
+    check_context!(paths, tree)
+    :ok
+  rescue
+    _ -> :error
+  end
+
   def review(id, project, catalog) do
     with {:ok, definition, _, _} <- approved(id, project, catalog), do: {:ok, definition}
   end
@@ -47,8 +69,7 @@ defmodule AgentTalk.Checkout do
     TaskDefinition.validate_set!(catalog, project.guidance, tasks)
     context = context(tasks)
     if context != [], do: check_context!(context, tree!(dir, plan["commit"], context))
-    targets = Map.new(tasks, &{&1["id"], &1["target"]})
-    {:ok, review, spec, targets}
+    {:ok, review, spec, tasks}
   rescue
     _ -> :error
   end

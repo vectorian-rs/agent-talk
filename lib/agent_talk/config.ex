@@ -21,6 +21,7 @@ defmodule AgentTalk.Config do
         catalog: catalog,
         private_dir: Path.dirname(file),
         token_hash: :crypto.hash(:sha256, token),
+        csrf_key: :crypto.strong_rand_bytes(32),
         projects: registry,
         otlp_port: config["otlp_port"]
       }
@@ -87,15 +88,11 @@ defmodule AgentTalk.Config do
              canonical_dir?(directory, :project),
            do: raise(ArgumentError, "Expected an existing canonical project directory")
 
-    local_browsing = Map.get(project, "local_browsing", false)
-    unless is_boolean(local_browsing), do: raise(ArgumentError, "Expected boolean local_browsing")
-
     guidance = Map.drop(project, ~w(directory profiles plan approvals bindings local_browsing))
     Plan.validate_project!(catalog, guidance)
 
     %{
       directory: directory,
-      local_browsing: local_browsing,
       guidance: guidance,
       approvals: optional!(project, "approvals", &approval!/1),
       bindings:
@@ -170,12 +167,14 @@ defmodule AgentTalk.Config do
   end
 
   defp pi?(%{"pi" => %{"tools" => tools} = pi, "args" => []} = profile)
-       when map_size(pi) == 4 and is_list(tools) do
+       when is_list(tools) do
     task = profile["task"]
 
-    Enum.all?(~w(provider model version), fn key ->
-      is_binary(pi[key]) and Regex.match?(~r/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}\z/, pi[key])
-    end) and
+    Map.keys(pi) -- ~w(provider model version tools thinking) == [] and
+      Map.get(pi, "thinking", "off") in ~w(off minimal low medium high xhigh max) and
+      Enum.all?(~w(provider model version), fn key ->
+        is_binary(pi[key]) and Regex.match?(~r/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}\z/, pi[key])
+      end) and
       Enum.uniq(tools) == tools and tools -- ~w(read edit write bash grep find ls) == [] and
       (is_nil(task) or
          (task["harness"] == "pi" and task["version"] == pi["version"] and task["tools"] == tools))

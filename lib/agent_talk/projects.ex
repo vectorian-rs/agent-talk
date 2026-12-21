@@ -1,32 +1,52 @@
 defmodule AgentTalk.Projects do
   @moduledoc "Read-only projection of registered projects and their active plans."
   import Plug.Conn
-  alias AgentTalk.{Browser, Checkout, Prompts, Store, View}
+  alias AgentTalk.{Checkout, Prompts, Store, View}
 
-  def call(%{method: "GET", query_string: "", remote_ip: {127, 0, 0, 1}} = conn, config) do
+  def call(%{method: "GET", remote_ip: {127, 0, 0, 1}} = conn, config) do
     conn = put_resp_header(conn, "referrer-policy", "no-referrer")
-    page(conn, conn.request_path, config)
+
+    case conn.path_info do
+      ["projects", id, "history"] when is_map_key(config.projects, id) -> history(conn, id)
+      _ when conn.query_string == "" -> page(conn, conn.request_path, config)
+      _ -> send_resp(conn, 403, "Forbidden")
+    end
   end
 
   def call(conn, _), do: send_resp(conn, 403, "Forbidden")
 
+  defp history(conn, id) do
+    with {"", "", page} <- View.filters(conn.query_string),
+         activity = URI.decode_query(conn.query_string)["activity"],
+         true <-
+           is_nil(activity) or
+             Regex.match?(~r/\A(plan|build|deploy|stages)\/[a-z][a-z0-9-]*\z/, activity) do
+      {rows, rest} = Store.project_history(id, activity, page)
+      render(conn, View.project_history(id, activity, page, rows, rest != []))
+    else
+      _ -> send_resp(conn, 400, "Invalid history filter")
+    end
+  end
+
   defp page(conn, "/projects", config) do
-    ids =
-      for id <- Map.keys(config.projects),
-          match?({:ok, _}, Browser.authorized_project(config, :project_read, id)),
-          do: id
+    ids = Map.keys(config.projects)
 
     render(conn, View.projects(Store.project_list(Enum.sort(ids))))
   end
 
   defp page(conn, "/projects/" <> id, config) do
-    case Browser.authorized_project(config, :project_read, id) do
-      {:ok, project} ->
-        overview = overview(config, id, project)
-        render(conn, View.project(id, overview), if(overview == :stale, do: 409, else: 200))
-
-      :not_found ->
+    case config.projects[id] do
+      nil ->
         render(conn, View.project_error(), 404)
+
+      project ->
+        overview = overview(config, id, project)
+
+        render(
+          conn,
+          View.project(id, overview),
+          if(overview == :stale, do: 409, else: 200)
+        )
     end
   end
 
@@ -40,17 +60,25 @@ defmodule AgentTalk.Projects do
 
       status ->
         with {:ok, ^project} <- Checkout.registered(config, id, Prompts.hash(project.directory)),
-             {:ok, definition, spec, targets} <- Checkout.approved(id, project, config.catalog),
+             {:ok, definition, spec, definitions} <-
+               Checkout.approved(id, project, config.catalog),
              true <- Checkout.matches?(definition, status),
              ^status <- Store.plan(id) do
           tasks = status["tasks"]
           attempts = Map.new(tasks, &{&1["id"], &1["attempts"]})
-          rows = Enum.map(tasks, &row(&1, targets, attempts, project.bindings))
+          {sections, scenarios} = AgentTalk.Planning.Review.specification(spec)
+
+          rows =
+            Enum.zip_with(tasks, definitions, fn task, definition ->
+              summary = AgentTalk.Planning.Review.task(definition, config.catalog, scenarios)
+              row(task, summary, attempts, project.bindings)
+            end)
 
           %{
             commit: definition["commit"],
             revision: status["revision"],
-            spec: spec,
+            sections: sections,
+            scenarios: scenarios,
             name: definition["spec"],
             tasks: rows,
             verified: Enum.count(rows, & &1.verified)
@@ -61,7 +89,7 @@ defmodule AgentTalk.Projects do
     end
   end
 
-  defp row(task, targets, attempts, bindings) do
+  defp row(task, summary, attempts, bindings) do
     id = task["id"]
 
     deps =
@@ -69,13 +97,11 @@ defmodule AgentTalk.Projects do
         {dep, dependency(attempts[dep], get_in(bindings, [id, dep]))}
       end
 
-    %{
-      id: id,
-      target: targets[id],
+    Map.merge(summary, %{
       deps: deps,
       verified: Enum.any?(attempts[id], &verified?/1),
       attempts: Enum.map(attempts[id], &Map.take(&1, ~w(state exit outcome)))
-    }
+    })
   end
 
   defp verified?(attempt), do: attempt["state"] == "finished" and attempt["outcome"] == "verified"

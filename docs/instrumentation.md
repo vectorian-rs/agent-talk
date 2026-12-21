@@ -40,6 +40,18 @@ The reader keeps one fingerprint of the last assistant message. It ignores ident
 An agent, turn or assistant message start clears the fingerprint and the answer. Earlier usage remains in the totals.
 Identical replies in distinct turns count separately. The reader cannot identify replayed turns without stable event IDs.
 
+## Reading project history
+
+[History](hub.md#prompt-execution-history) reads existing attempt records, not the current plan, catalog or profile. Unknown is not zero.
+
+| Evidence | What it tells you | Limits |
+|---|---|---|
+| Project, attempt ID, task label, execution profile, UTC start, duration, state and exit | One submission and its command. Planned runs also identify the source commit and plan revision. | A standalone task label need not identify a Git task. Duration excludes review. |
+| Public manifest | History derives the activity from the versioned activity path, not the stage. Each path includes a 12-digit file hash prefix. Review shows the recorded order, renderer, prompt profile and policy tools when present, catalog identity and full composition digest. | Full file hashes belong to the pinned catalog. Missing fields are not reconstructed. Private inputs are not part of this digest. |
+| Execution settings and Pi summary | Registered harness version, planned model alias and configured Pi identifiers are distinct from observed provider and model. The table uses only the observed model. | A plain command may have no harness metadata. Details show the requested Pi thinking level when recorded. Actual reasoning effort, exact model build and final model request are not established. |
+| Pi usage | Uncached input, output, cache reads and writes, reported USD estimate, message and tool counts, failures, discarded records and summary completeness. | Partial streams can undercount. Summary completeness does not guarantee usage coverage. Cost is not billing. Use the CLI for recorded turn and tool timings and stderr counts. |
+| Review | Approved retained results, saved checks, reference sources and one optional independent decision. | Retention can expire. An assessment does not prove reviewer independence. The hub does not separately track delivery, PR creation, specification satisfaction or operator acceptance. |
+
 ## Trace an attempt
 
 A trace connects timed operations called spans. Use it to answer questions such as “Did a failing tool delay this attempt?” SQLite remains the execution record. Traces are optional and can be missing.
