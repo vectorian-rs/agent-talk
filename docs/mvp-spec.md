@@ -12,7 +12,7 @@ The server launches each accepted task at most once. The operator can compare at
 
 [One operator, one laptop](design.md#one-operator-one-laptop). Expect 3–10 registered projects and 2–5 active projects at a time, not hard limits. Tools handle their own authentication. Agent Talk provides no additional authentication or human permission model in the target design. This supersedes earlier proposals for project grants.
 
-The [hub](hub.md) checks a machine credential on CLI API requests. This does not identify a person. Project browsing, planning and review open directly on loopback.
+The [hub](hub.md) serves the CLI and browser directly on loopback without credentials. A local TOML file registers projects and shared agent profiles.
 
 ## Architecture
 
@@ -96,7 +96,7 @@ project_id = "p1"
 ~~~
 
 Require one opaque registered ID. Reject a missing, symlinked or malformed file and unknown fields. Never search outside the worktree or fall back to another project.
-The CLI sends `project_id` and `root_digest` (SHA-256 of the canonical absolute root path bytes, without a trailing newline). The server compares the digest with the registered directory for that ID before returning status, previewing a task or admitting a run. This catches a copied file or a different checkout; it does not authorize execution. Use only the server's registered directory, credentials and execution policy.
+The CLI sends `project_id` and `root_digest` (SHA-256 of the canonical absolute root path bytes, without a trailing newline). The server compares the digest with the registered directory for that ID before returning status, previewing a task or admitting a run. This catches a copied file or a different checkout; it does not authorize execution. Use only the server's registered directory and execution policy.
 
 #### Requests
 

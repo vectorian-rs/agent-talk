@@ -14,7 +14,7 @@ defmodule AgentTalk.DashboardTest do
          plug:
            {AgentTalk.Web,
             %{
-              token_hash: :crypto.strong_rand_bytes(32),
+              pin_key: :crypto.strong_rand_bytes(32),
               csrf_key: :crypto.strong_rand_bytes(32),
               projects: %{"p1" => %{}}
             }},
@@ -60,7 +60,7 @@ defmodule AgentTalk.DashboardTest do
           "/assets/other",
           "/assets/../schemas/report-v1.schema.json"
         ] do
-      assert {401, _, _} = get(ctx, path)
+      assert {404, _, _} = get(ctx, path)
     end
 
     assert {403, _, _} = get(ctx, "/attempts/123", [{~c"origin", to_charlist(ctx.url)}])

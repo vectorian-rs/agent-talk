@@ -65,7 +65,7 @@ defmodule AgentTalk.TaskControlsTest do
       })
       |> put_in(["projects", "p1", "profiles", "planned"], profile)
 
-    File.write!(file, JSON.encode!(raw))
+    File.write!(file, TomlElixir.encode!(raw))
     config = Config.load!(Prompts.load("prompts"), file)
     start_supervised!(AgentTalk.Runner.Group)
     start_supervised!({Task.Supervisor, name: AgentTalk.Workers})

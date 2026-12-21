@@ -8,6 +8,68 @@ defmodule AgentTalk.ConfigTest do
     %{path: file, raw: raw, catalog: Prompts.load("prompts")}
   end
 
+  test "migrate privately without changing settings or replacing either file", ctx do
+    source = Path.rootname(ctx.path) <> ".json"
+    bytes = JSON.encode!(ctx.raw)
+    File.write!(source, bytes)
+    File.chmod!(source, 0o600)
+    File.rm!(ctx.path)
+
+    ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Config.Migrate.run([source]) end)
+    assert File.read!(source) == bytes
+    assert TomlElixir.decode!(File.read!(ctx.path)) == ctx.raw
+    migrated = Config.load!(ctx.catalog, ctx.path)
+    assert migrated.pin_key == :crypto.hash(:sha256, ctx.raw["token"])
+    File.write!(ctx.path, "# existing config")
+    assert_raise File.LinkError, fn -> Mix.Tasks.Config.Migrate.run([source]) end
+    assert File.read!(ctx.path) == "# existing config"
+  end
+
+  test "share Pi settings across projects without granting a standalone Build command", ctx do
+    example = File.read!("examples/config.toml") |> TomlElixir.decode!()
+
+    raw =
+      example
+      |> put_in(~w(agents pi executable), "/bin/cat")
+      |> put_in(~w(projects agent-talk directory), ctx.raw["projects"]["p1"]["directory"])
+      |> put_in(~w(projects other), %{
+        "directory" => ctx.raw["projects"]["p2"]["directory"],
+        "stack" => ["rust"]
+      })
+
+    write = fn config -> File.write!(ctx.path, TomlElixir.encode!(config)) end
+    write.(raw)
+    config = Config.load!(ctx.catalog, ctx.path)
+    app = config.projects["agent-talk"]
+    assert app.guidance == %{"targets" => %{"app" => ["elixir"]}, "tools" => []}
+    assert app.profiles == config.projects["other"].profiles
+    assert AgentTalk.Planning.Generation.profiles(app) == ~w(plan verify)
+    assert app.profiles["plan"]["pi"]["tools"] == []
+
+    assert app.profiles["build"]["task"] == %{
+             "model" => "build",
+             "harness" => "pi",
+             "version" => "1.10.0",
+             "target" => "app",
+             "tools" => ~w(read edit write bash)
+           }
+
+    pin = Config.pin(config, "agent-talk", "value")
+    assert Config.pin(Config.load!(ctx.catalog, ctx.path), "agent-talk", "value") == pin
+    refute Config.pin(config, "other", "value") == pin
+
+    for bad <- [
+          put_in(raw, ~w(profiles plan agent), "missing"),
+          put_in(raw, ~w(profiles plan executable), "/bin/cat"),
+          put_in(raw, ~w(agents pi extra), 1),
+          put_in(raw, ~w(projects other targets), %{"api" => []}),
+          Map.delete(raw, "agents")
+        ] do
+      write.(bad)
+      reject(ctx)
+    end
+  end
+
   test "project-specific guidance stays distinct from execution profiles", ctx do
     config = Config.load!(ctx.catalog, ctx.path)
     refute inspect(config, limit: :infinity) =~ ctx.raw["token"]
@@ -38,7 +100,7 @@ defmodule AgentTalk.ConfigTest do
     nested = Path.join(root, "nested")
     File.mkdir!(nested)
     File.chmod!(nested, 0o700)
-    file = Path.join(nested, "config.json")
+    file = Path.join(nested, "config.toml")
     File.rename!(ctx.path, file)
     assert Config.load!(ctx.catalog, file)
 
@@ -50,7 +112,7 @@ defmodule AgentTalk.ConfigTest do
     reject(%{ctx | path: file})
   end
 
-  test "reject nonprivate files, symlinks, invalid JSON and duplicate IDs", ctx do
+  test "reject nonprivate files, symlinks, invalid TOML and duplicate IDs", ctx do
     File.chmod!(ctx.path, 0o644)
     reject(ctx)
     File.chmod!(ctx.path, 0o600)
@@ -61,13 +123,14 @@ defmodule AgentTalk.ConfigTest do
     reject(ctx)
     File.chmod!(Path.dirname(ctx.path), 0o700)
 
-    json = JSON.encode!(ctx.raw)
+    toml = File.read!(ctx.path)
 
     for body <- [
-          "{",
-          json <> "{}",
-          String.replace(json, ~s("p1":), ~s("p1":{},"p1":)),
-          String.replace(json, ~s("a1":), ~s("a1":{},"a1":))
+          "[",
+          JSON.encode!(ctx.raw),
+          toml <> "\n[projects.p1]",
+          toml <> "\n[projects.p1.profiles.a1]",
+          toml <> "\ntimeout_ms = 1000"
         ] do
       File.write!(ctx.path, body)
       reject(ctx)
@@ -99,7 +162,7 @@ defmodule AgentTalk.ConfigTest do
           put_in(ctx.raw, ["projects", "p1", "directory"], project["directory"] <> "/.."),
           put_in(ctx.raw, ["projects", "p1", "directory"], link <> "/missing")
         ] do
-      File.write!(ctx.path, JSON.encode!(bad))
+      File.write!(ctx.path, TomlElixir.encode!(bad))
       reject(ctx)
     end
   end
@@ -111,7 +174,7 @@ defmodule AgentTalk.ConfigTest do
     write = fn value ->
       File.write!(
         ctx.path,
-        JSON.encode!(put_in(ctx.raw, ["projects", "p1", "profiles", "a1"], value))
+        TomlElixir.encode!(put_in(ctx.raw, ["projects", "p1", "profiles", "a1"], value))
       )
     end
 
@@ -125,7 +188,7 @@ defmodule AgentTalk.ConfigTest do
 
     for bad <- [
           put_in(profile, ["pi", "thinking"], "invalid"),
-          put_in(profile, ["pi", "thinking"], nil),
+          put_in(profile, ["pi", "thinking"], false),
           put_in(profile, ["pi", "typo"], "high"),
           put_in(profile, ["pi", "tools"], ["unreviewed"]),
           put_in(profile, ["pi", "model"], "--resume"),
@@ -156,7 +219,7 @@ defmodule AgentTalk.ConfigTest do
 
     write = fn policy ->
       raw = update_in(ctx.raw, ["projects", "p1", "profiles", "a1"], &Map.merge(&1, policy))
-      File.write!(ctx.path, JSON.encode!(raw))
+      File.write!(ctx.path, TomlElixir.encode!(raw))
     end
 
     write.(profile)
@@ -202,7 +265,7 @@ defmodule AgentTalk.ConfigTest do
           {"shell", true}
         ] do
       bad = put_in(ctx.raw, ["projects", "p1", "profiles", "a1", key], value)
-      File.write!(ctx.path, JSON.encode!(bad))
+      File.write!(ctx.path, TomlElixir.encode!(bad))
       reject(ctx)
     end
   end

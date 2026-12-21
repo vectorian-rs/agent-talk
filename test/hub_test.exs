@@ -45,30 +45,26 @@ defmodule AgentTalk.HubTest do
     }
   end
 
-  test "a start without credentials is refused before recording anything", %{port: port} do
+  test "a start missing a request ID is refused before recording anything", %{port: port} do
     url = ~c"http://127.0.0.1:#{port}/start"
     body = JSON.encode!(%{labels: ~w(p1 a1 t1), parts: [], pin: ""})
 
-    assert {:ok, {{_, 401, _}, _, _}} =
+    assert {:ok, {{_, 400, _}, _, _}} =
              :httpc.request(:post, {url, [], ~c"application/json", body}, [], [])
 
     assert {[], []} == Store.snapshot()
   end
 
-  test "all API routes authenticate before decoding; invalid submissions have no side effects",
+  test "all API routes validate requests without credentials or side effects",
        ctx do
-    auth = [{~c"authorization", ~c"Bearer #{ctx.token}"}]
-
     for route <-
           ~w(compose start finish show evidence assess cancel tasks/status tasks/preview tasks/run tasks/activate) do
-      for headers <- [[], [{~c"authorization", ~c"Bearer wrong"}]] do
-        assert post(ctx, route, headers, "{") == 401
-      end
+      assert post(ctx, route, [], "{") == 400
     end
 
     valid = %{labels: ~w(p1 a1 t1), request_id: "req"}
     body = JSON.encode!(valid)
-    assert post(ctx, "start", [{~c"origin", ~c"https://example.test"} | auth], body) == 403
+    assert post(ctx, "start", [{~c"origin", ~c"https://example.test"}], body) == 403
 
     for bad <- [
           "{",
@@ -76,11 +72,11 @@ defmodule AgentTalk.HubTest do
           body <> String.duplicate(" ", 500_000),
           String.replace(body, ~s("labels":), ~s("labels":[],"labels":))
         ] do
-      assert post(ctx, "start", auth, bad) == 400
+      assert post(ctx, "start", [], bad) == 400
     end
 
     for key <- ~w(executable args env directory command task_body) do
-      assert post(ctx, "start", auth, JSON.encode!(Map.put(valid, key, "override"))) == 400
+      assert post(ctx, "start", [], JSON.encode!(Map.put(valid, key, "override"))) == 400
     end
 
     assert {[], []} == Store.snapshot()
@@ -135,7 +131,6 @@ defmodule AgentTalk.HubTest do
     conn =
       Plug.Test.conn(:post, "http://127.0.0.1/" <> route, JSON.encode!(req))
       |> Plug.Conn.put_req_header("content-type", "application/json")
-      |> Plug.Conn.put_req_header("authorization", "Bearer " <> ctx.token)
 
     Web.call(conn, ctx.config)
   end
@@ -509,8 +504,8 @@ defmodule AgentTalk.HubTest do
 
     {:ok, {_, port}} = ThousandIsland.listener_info(server)
     path = ctx.env |> List.keyfind("AGENT_TALK_CONFIG", 0) |> elem(1)
-    raw = File.read!(path) |> JSON.decode!()
-    File.write!(path, JSON.encode!(Map.put(raw, "otlp_port", port)))
+    raw = File.read!(path) |> TomlElixir.decode!()
+    File.write!(path, TomlElixir.encode!(Map.put(raw, "otlp_port", port)))
     config = AgentTalk.Config.load!(ctx.catalog, path)
     stop_supervised!(Store)
     db = {Path.join(ctx.tmp_dir, "trace.db"), config.otlp_port}
@@ -645,7 +640,7 @@ defmodule AgentTalk.HubTest do
     refute File.read!(db) =~ "private-"
     refute inspect(Store.snapshot()) =~ "private-"
 
-    assert {:ok, {{_, 401, _}, _, _}} =
+    assert {:ok, {{_, 200, _}, _, _}} =
              :httpc.request(~c"http://127.0.0.1:#{port}/attempts/#{id}")
 
     path = Path.join(config.private_dir, "result-#{id}-output")
@@ -1109,17 +1104,16 @@ defmodule AgentTalk.HubTest do
     assert %{exit: nil} = wait(String.trim(id), "launch_failed")
   end
 
-  test "the CLI refuses a private config inside the checkout", ctx do
+  test "the CLI does not need the hub configuration", ctx do
     {_, path} = List.keyfind(ctx.env, "AGENT_TALK_CONFIG", 0)
     File.mkdir!(Path.join(Path.dirname(path), ".git"))
 
-    {error, 1} =
+    {result, 0} =
       System.cmd(Path.expand("bin/agent-talk"), ~w(compose @plan),
         env: ctx.env,
         stderr_to_stdout: true
       )
 
-    assert error =~ "invalid private Agent Talk configuration"
-    refute error =~ ctx.token
+    refute result =~ ctx.token
   end
 end

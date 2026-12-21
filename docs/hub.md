@@ -34,11 +34,30 @@ PROJECT selects a registration. PROFILE selects its command. For `run` and `trac
 
 One hub tracks attempts across projects. Register each project once. Use its ID and execution profile to record work.
 
-### Register two example projects
+### Register a project with Pi
+
+Use [the complete TOML example](../examples/config.toml) for `~/.config/agent-talk/config.toml`. Replace the paths and Pi settings. For each additional checkout, add only a project table:
+
+~~~toml
+[projects.web]
+directory = "/absolute/path/to/web"
+stack = ["elixir"]
+~~~
+
+Commit `project_id = "web"` in that checkout’s `agent-talk.toml` before planning. The stack configures the `app` target. For multiple targets, specify `targets` and `tools` instead. Projects share the top-level profiles unless they define their own command profiles, which replace the shared set.
+
+- `[agents.pi]` specifies the Pi executable, provider, model and optional version. The hub never runs a command to discover its version.
+- `[profiles.plan]` and `[profiles.verify]` select the agent and thinking level. No tools are granted by default. Names are labels, not automated workflow steps.
+- Specifying `target = "app"` makes `[profiles.build]` **planned only**. A task requests harness `pi`, model alias `build`, target `app` and the exact listed tools. Activation and explicit approval are still required.
+- Shared Pi profiles pass only `HOME` and `PATH`, time out after 10 minutes and retain output for 30 days by default. Override `env`, `timeout_ms`, `retain` or `retention_days` in the profile. Use `retain = []` for metadata only. Output alone does not save file edits: configure [change retention](#retain-private-results) before implementation.
+
+## Register two example projects
 
 The example registers two projects. Use `p1` to track a successful command and `p2` to track a failure.
 
-From the Agent Talk checkout, run the [example script](../examples/register-projects.sh) once with shell tracing off. It creates two project directories and a private configuration at `~/.config/agent-talk/config.json`. It refuses to overwrite an existing file.
+**Existing projects:** Save any edits and run `mix config.migrate` once from the Agent Talk checkout. It writes `~/.config/agent-talk/config.toml`, checks that the settings match, and keeps the original JSON as a backup. It never replaces an existing TOML file. For a custom location, run `mix config.migrate /absolute/path/config.json` and point `AGENT_TALK_CONFIG` at the sibling TOML file. Restart the hub. The hub reads TOML only. The CLI does not need the file.
+
+**New projects:** From the Agent Talk checkout, run the [example script](../examples/register-projects.sh) once with shell tracing off. It creates two project directories and a private configuration at `~/.config/agent-talk/config.toml`. It refuses to overwrite an existing file.
 
 ~~~sh
 sh examples/register-projects.sh
@@ -46,14 +65,13 @@ sh examples/register-projects.sh
 
 - Keep the configuration outside Git worktrees. Use absolute paths without symlinks.
 - Keep the directory private (0700) and the file owner-only (0600).
-- For a different location, set `AGENT_TALK_CONFIG` to the same absolute **path** in both terminals.
-- Never put the token in an environment variable or an argument.
+- For a different location, set `AGENT_TALK_CONFIG` to an absolute path when starting the hub.
 
-The hub and CLI compare the owner of the file and directory with the process's effective user ID. They read this ID directly from the operating system, not from an environment variable or an external command.
+The hub checks the directory and file against its effective user ID. Keep `pin.key` beside the configuration. The hub creates it once to preserve project fingerprints across restarts. On upgrade, a legacy `token` seeds that key; after the first successful load you can remove the field.
 
-Restart the hub after editing the configuration or rotating the token. Trust the local listener before starting the CLI: it sends a bearer token over loopback HTTP.
+Restart the hub after editing the configuration. The loopback API requires no credentials. Anyone with access to the listener can inspect retained results and submit registered commands. Do not share or forward the port.
 
-Profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none). Names starting with `AGENT_TALK_`, `HONEYCOMB_` or `OTEL_` are reserved. `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
+Project-specific command profiles require an absolute executable, fixed string arguments and a timeout of 1–86,400,000 ms. Optional `env` lists permitted variable names (default none). Names starting with `AGENT_TALK_`, `HONEYCOMB_` or `OTEL_` are reserved. `retention_days` defaults to 0 for metadata only (maximum 365). Targets and tools select prompt guidance, not permissions.
 
 Register only trusted foreground commands. They run with the hub user's permissions in the registered directory, with only the listed environment variables. Do not register interpreters that execute arbitrary stdin. A profile is not a sandbox.
 
@@ -124,8 +142,11 @@ Commit `agent-talk.toml` at the Git worktree root with only `project_id = "web"`
 
 The owner adds this `plan` field to the **private server registration** for `web`, substituting the full reviewed Git commit. Restart the server to load the settings. This does not activate anything.
 
-~~~json
-"plan": {"commit":"FULL_COMMIT", "spec":"sign-in", "tasks":["AUTH-1","AUTH-2","AUTH-3","AUTH-4"]}
+~~~toml
+[projects.web.plan]
+commit = "FULL_COMMIT"
+spec = "sign-in"
+tasks = ["AUTH-1", "AUTH-2", "AUTH-3", "AUTH-4"]
 ~~~
 
 From that checkout or a subdirectory:
@@ -145,8 +166,13 @@ A [category](design.md#task-categories) describes purpose. A profile and its app
 
 A planned profile is a registered command with an extra `task` field. For example, the following field declares which requests the command can serve. The owner must configure the executable and arguments to enforce exactly these capabilities. This is not a sandbox. Never give the command access to approvals, credentials or deployment. Do not register an equivalent unrestricted command.
 
-~~~json
-"task": {"harness":"pi","version":"reviewed-1","model":"coding","tools":["read","edit","write","bash"],"target":"app"}
+~~~toml
+[projects.web.profiles.coding.task]
+harness = "pi"
+version = "reviewed-1"
+model = "coding"
+tools = ["read", "edit", "write", "bash"]
+target = "app"
 ~~~
 
 For Pi, include the [Pi profile fields](#observe-a-pi-session) below. For other harnesses, use a trusted fresh-session wrapper with automatic instruction discovery disabled. Exactly one profile must match. Only `run-task` can use it. Restart after private configuration changes.
@@ -157,7 +183,7 @@ For Pi, include the [Pi profile fields](#observe-a-pi-session) below. For other 
 
 Inspect the private JSON: target, permissions, resolved references, exact input, prompt manifest and pins. The prompt pin identifies public instructions. The task pin also covers the reviewed commit, settings, dependencies, execution profile and input. The server includes the specification and applicable `AGENTS.md` files (root, then directories containing context paths) before the final task. It rejects missing context, symlinks, submodules, trees over 64 MiB or input over 64 KiB.
 
-If the owner approves **this execution**, add a project field `"approvals":{"AUTH-1":{"id":"review-1","pin":"TASK_PIN"}}` with the reviewed task pin. This authorizes explicit submissions for that pin until removed. It does not authorize release. Restart, then submit with the two values from preview:
+If the owner approves **this execution**, add a project field `approvals.AUTH-1 = { id = "review-1", pin = "TASK_PIN" }` under `[projects.web]` with the reviewed task pin. This authorizes explicit submissions for that pin until removed. It does not authorize release. Restart, then submit with the two values from preview:
 
 ~~~sh
 "$AT" run-task AUTH-1 --prompt-pin PROMPT_PIN --task-pin TASK_PIN --request-id account-1
@@ -167,8 +193,10 @@ The result is an attempt ID. The worker runs in a temporary copy of the pinned t
 
 After [independent checks](#record-independent-checks), record the decision with references to both the result and the evidence. To use this result in AUTH-4, explicitly select both verified attempts in the project registration:
 
-~~~json
-"bindings":{"AUTH-4":{"AUTH-1":"ATTEMPT_ID_1","AUTH-3":"ATTEMPT_ID_3"}}
+~~~toml
+[projects.web.bindings.AUTH-4]
+AUTH-1 = "ATTEMPT_ID_1"
+AUTH-3 = "ATTEMPT_ID_3"
 ~~~
 
 Use 32-character attempt IDs from the active revision. Preview AUTH-4 and review its own pins. Nothing chooses a retry, transfers artifacts or starts another task.
@@ -217,25 +245,26 @@ Use `failed` for a demonstrated failure. Leave the decision open if evidence is 
 
 By default, the hub keeps metadata only. To review a result after the snapshot is gone, the owner must select what to keep **before submission**. Add these fields to the private planned profile for AUTH-1, using the actual project paths:
 
-~~~json
-"retain": ["output", "changes", "evidence"],
-"change_paths": ["lib/account.ex", "test/account_test.exs"],
-"retention_days": 7
+~~~toml
+# Inside [projects.web.profiles.coding], before any subtables
+retain = ["output", "changes", "evidence"]
+change_paths = ["lib/account.ex", "test/account_test.exs"]
+retention_days = 7
 ~~~
 
-Restart the hub. Preview the task again and review its new pin. For an answer only, use `"retain": ["output"]` and set `retention_days`. Do not include `change_paths` in that case.
+Restart the hub. Preview the task again and review its new pin. For an answer only, use `retain = ["output"]` and set `retention_days`. Do not include `change_paths` in that case.
 
 | Kind | What the hub can keep |
 |---|---|
 | `task` | Task text from `run` or the selected task as JSON from `run-task`. A tracked command has no task body. |
 | `stdin` | Exact input prepared for the command, including instructions. This is not a record of what the model saw. |
-| `output` | Plain stdout or the final text of a complete Pi reply. Add `"report": "v1"` to require a [structured report](contracts.md#artifacts). |
+| `output` | Plain stdout or the final text of a complete Pi reply. Add `report = "v1"` to require a [structured report](contracts.md#artifacts). |
 | `changes` | Planned tasks only. A JSON list of changed paths with new text and executable flag, or `file: null` for deletion. Compare with the pinned commit. |
 | `evidence` | Independent check results submitted once by the reviewer, not the agent's report. |
 
 Select at most 16 distinct relative file paths, each up to 256 bytes. Use letters, digits, underscores, hyphens and non-leading dots in each component. The hub rejects links and unsupported files. An empty change list means **no changes at those paths**. It says nothing about other files.
 
-Use authenticated `show` (`GET /attempts/{id}`). An available entry in `artifacts` includes `content`, byte count, expiry in Unix seconds and a `local:KIND:PIN` reference. An absent kind or `not_retained` means retention was not enabled or is no longer permitted. `incomplete` means no usable result yet, failed capture or failed validation. `missing` means a recorded file is gone. `expired` means its time has elapsed. Do not interpret these states as an empty result.
+Use `show` (`GET /attempts/{id}`). An available entry in `artifacts` includes `content`, byte count, expiry in Unix seconds and a `local:KIND:PIN` reference. An absent kind or `not_retained` means retention was not enabled or is no longer permitted. `incomplete` means no usable result yet, failed capture or failed validation. `missing` means a recorded file is gone. `expired` means its time has elapsed. Do not interpret these states as an empty result.
 
 Keep the response private. Do not select content that can include secrets. The hub does not redact arbitrary text. It keeps UTF-8 without NUL, up to 64 KiB per artifact. It reserves up to 1,024 slots per database, one per selected kind. If the full request does not fit, the command still runs without capture. Missing evidence does not justify verification.
 
@@ -266,10 +295,15 @@ A verified task that supplies another task in its original plan needs both refer
 
 ## Observe a Pi session
 
-Use a separate profile with a trusted Pi executable, `args: []` and the following private field. Replace the example names with approved values. For planned work the version and ordered tool list must match the `task` policy. Its model alias selects this profile, not a provider directly.
+Use a separate profile with a trusted Pi executable, `args = []` and the following private field. Replace the example names with approved values. For planned work the version and ordered tool list must match the `task` policy. Its model alias selects this profile, not a provider directly.
 
-~~~json
-"pi": {"version":"reviewed-1","provider":"example","model":"approved-model","thinking":"high","tools":["read","edit","write","bash"]}
+~~~toml
+[projects.web.profiles.coding.pi]
+version = "reviewed-1"
+provider = "example"
+model = "approved-model"
+thinking = "high"
+tools = ["read", "edit", "write", "bash"]
 ~~~
 
 The optional `pi.thinking` setting passes `--thinking` to Pi. Omit it to preserve the harness default. Use a level supported by your Pi version and model (off, minimal, low, medium, high, xhigh or max). For example, register high for planning and medium for implementation. Select the registered profile, not a browser-supplied flag. History shows the requested level, not proof of what the provider used. Changing a planned profile requires a fresh task preview and approval.

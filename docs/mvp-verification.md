@@ -1,6 +1,6 @@
 # MVP implementation review
 
-**Server MVP incomplete.** The server authenticates requests and runs registered commands. Partial means an existing test covers only part of the scenario.
+**Server MVP incomplete.** The server validates loopback requests and runs registered commands. Partial means an existing test covers only part of the scenario.
 
 The [contract tests](../test/contracts_test.exs) preview the documented tasks and validate sample review reports, not hub enforcement. The scenarios below test server behavior. The proposed [rebuild test](research/agent-workflows.md#the-rebuild-test) measures delivery time and cost separately.
 
@@ -15,7 +15,7 @@ For P2 and P3, test direct navigation, normal use and refusal through the loopba
 | Scenario | Status | Current evidence and remaining gaps |
 |---|---|---|
 | R1.S1 | Covered | [Hub tests](../test/hub_test.exs) preview without admission, close the submitting CLI while a synthetic Pi command waits and read the approved final answer from another CLI after a Store restart. |
-| R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check credentials, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
+| R1.S2 | Covered | [Registration](../test/config_test.exs), [CLI](../test/cli_test.exs) and hub tests check loopback access, pins, overrides, duplicate races, lost responses, conflicts and capacity. |
 | R1.S3 | Partial | [Project tests](../test/project_test.exs) cover checkout identity, validated activation, replacement, status and SQLite restart. They also check pinned execution, explicit verified handoff, target changes and stale approvals. They reject missing references and expired local evidence. External artifact review remains manual. |
 | R2.S1 | Covered | Hub tests check exit 7, launch refusal, cancellation racing completion, timeout, worker crash, process-group cleanup and Store restart without relaunch. They check that new work stays blocked during cleanup and after loss of the group owner. Hard host failure remains untested. |
 | R2.S2 | Covered | [Pi tests](../test/pi_test.exs) cover reader accounting. Hub fixtures cover stderr, malformed records, early stdin closure, parser death and a failed summary write. See [slow storage measurements](instrumentation.md#reader-measurement) and [local trace checks](#local-trace-checks). Production budgets remain open. |

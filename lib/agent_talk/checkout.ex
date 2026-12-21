@@ -12,9 +12,9 @@ defmodule AgentTalk.Checkout do
     _ -> :error
   end
 
-  # Accept just the documented single TOML assignment, never project policy.
   defp identity!(text) do
-    [_, id] = Regex.run(~r/\A[ \t\r\n]*project_id[ \t]*=[ \t]*"([^"\n]+)"[ \t\r\n]*\z/, text)
+    %{"project_id" => id} = identity = TomlElixir.decode!(text)
+    true = map_size(identity) == 1
     true = Plan.label?(id)
     id
   end

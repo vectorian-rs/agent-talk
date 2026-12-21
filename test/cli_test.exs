@@ -10,12 +10,11 @@ defmodule AgentTalk.CLITest do
   @run ~w(run p a t plan/create-plan --pin) ++ [@pin, "--request-id", "req"]
 
   setup context do
-    {path, config} = AgentTalk.TestConfig.create(context.tmp_dir)
     caller = self()
     status = Map.get(context, :status, %{})
 
     hub = fn conn, _ ->
-      assert get_req_header(conn, "authorization") == ["Bearer " <> config["token"]]
+      assert get_req_header(conn, "authorization") == []
       {:ok, body, conn} = read_body(conn)
       send(caller, {conn.request_path, JSON.decode!(body)})
       code = Map.get(status, conn.request_path, 202)
@@ -34,8 +33,7 @@ defmodule AgentTalk.CLITest do
     %{
       env: %{
         "AGENT_TALK_PORT" => to_string(port),
-        "AGENT_TALK_PIN" => @pin,
-        "AGENT_TALK_CONFIG" => path
+        "AGENT_TALK_PIN" => @pin
       }
     }
   end
@@ -48,8 +46,8 @@ defmodule AgentTalk.CLITest do
     {code, out, File.read!(Path.join(ctx.tmp_dir, "log"))}
   end
 
-  test "invalid syntax shows usage before checking credentials", ctx do
-    missing = %{"AGENT_TALK_CONFIG" => Path.join(ctx.tmp_dir, "missing.json")}
+  test "invalid syntax shows usage; valid requests need no local config", ctx do
+    missing = %{"AGENT_TALK_CONFIG" => Path.join(ctx.tmp_dir, "missing.toml")}
 
     for args <- [
           [],
@@ -66,9 +64,8 @@ defmodule AgentTalk.CLITest do
       assert error =~ "agent-talk show ATTEMPT"
     end
 
-    assert {1, "", error} = invoke(ctx, ["show", @id], "", missing)
-    assert error =~ "invalid private Agent Talk configuration"
-    refute_received {"/show", _}
+    assert {0, _, ""} = invoke(ctx, @track, "", missing)
+    assert_received {"/start", _}
   end
 
   test "submit only identifiers and pinned input, without loading project code", ctx do

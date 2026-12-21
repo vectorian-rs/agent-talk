@@ -11,7 +11,12 @@ defmodule AgentTalk.ProjectTest do
     File.mkdir_p!(Path.join(root, ".agent-talk/tasks"))
     File.mkdir_p!(Path.join(root, ".agent-talk/specs"))
     File.write!(Path.join(root, ".agent-talk/specs/auth.md"), "Sign in once.")
-    File.write!(Path.join(root, "agent-talk.toml"), ~s(project_id = "p1"\n))
+
+    File.write!(
+      Path.join(root, "agent-talk.toml"),
+      "# Local checkout\nproject_id = 'p1' # identity only\n"
+    )
+
     task = File.read!("examples/auth/AUTH-1.json") |> JSON.decode!()
 
     for {id, deps} <- [{"B1", []}, {"B2", ["B1"]}] do
@@ -62,7 +67,7 @@ defmodule AgentTalk.ProjectTest do
   end
 
   defp serve(ctx, raw) do
-    File.write!(ctx.config_file, JSON.encode!(raw))
+    File.write!(ctx.config_file, TomlElixir.encode!(raw))
     config = Config.load!(ctx.catalog, ctx.config_file)
     start_supervised!({Store, {ctx.db, config}})
 
@@ -259,24 +264,25 @@ defmodule AgentTalk.ProjectTest do
 
     File.chmod!(script, 0o700)
 
-    profile = %{
-      "executable" => script,
-      "args" => [],
-      "timeout_ms" => 5000,
-      "pi" => %{
-        "version" => "1",
-        "provider" => "local",
-        "model" => "fixture",
-        "thinking" => "high",
-        "tools" => []
+    raw = %{
+      "projects" => %{"p1" => %{"directory" => ctx.root, "stack" => ["elixir"]}},
+      "agents" => %{
+        "fixture" => %{"executable" => script, "provider" => "local", "model" => "fixture"}
       },
-      "retain" => ["output"],
-      "retention_days" => 1
+      "profiles" => %{
+        "pi" => %{"agent" => "fixture", "thinking" => "high"},
+        "build" => %{
+          "agent" => "fixture",
+          "thinking" => "medium",
+          "target" => "app",
+          "tools" => ["edit"]
+        }
+      }
     }
 
     stop_supervised!(:http)
     stop_supervised!(Store)
-    ctx = serve(ctx, put_in(ctx.raw, ["projects", "p1", "profiles", "pi"], profile))
+    ctx = serve(ctx, raw)
     path = "/projects/p1/prompt"
     assert {200, _, project} = browser(ctx, "/projects/p1")
     assert project =~ path
@@ -285,8 +291,10 @@ defmodule AgentTalk.ProjectTest do
     assert page =~ "Pi"
     assert page =~ "fixture"
     assert page =~ "Thinking: high"
+    refute page =~ "Thinking: medium"
     assert {200, _, plan} = browser(ctx, "/projects/p1/plan")
     assert plan =~ "Thinking: high"
+    refute plan =~ "Thinking: medium"
     refute page =~ script
     {:ok, pack} = Prompts.compose(ctx.catalog, ["plan/create-spec"])
     activity = "plan/create-spec:" <> pack.digest
@@ -315,6 +323,7 @@ defmodule AgentTalk.ProjectTest do
     for invalid <- [
           %{form | input: " "},
           %{form | profile: "missing"},
+          %{form | profile: "build"},
           %{form | activity: activity <> "0"},
           Map.put(form, :command, "bad")
         ] do
@@ -356,7 +365,7 @@ defmodule AgentTalk.ProjectTest do
       })
 
     url = ~c"http://127.0.0.1:#{Map.new(ctx.env)["AGENT_TALK_PORT"]}/start"
-    headers = [{~c"authorization", to_charlist("Bearer " <> ctx.raw["token"])}]
+    headers = []
 
     assert {:ok, {{_, 202, _}, _, reply}} =
              :httpc.request(:post, {url, headers, ~c"application/json", body}, [],
@@ -464,14 +473,14 @@ defmodule AgentTalk.ProjectTest do
     assert {404, _, _} = browser(ctx, "/projects/missing")
     assert {403, _, _} = browser(ctx, "/projects/p1", %{action: "run"})
     assert {403, _, _} = browser(ctx, "/projects", %{code: "unused"})
-    assert {401, _, _} = browser(ctx, "/tasks/run")
+    assert {404, _, _} = browser(ctx, "/tasks/run")
     assert {200, _, review} = browser(ctx, "/review")
     refute review =~ "Sign in"
     assert {[], []} = Store.snapshot()
   end
 
   test "project reads reject non-loopback peers, foreign hosts and browser origins", ctx do
-    File.write!(ctx.config_file, JSON.encode!(ctx.raw))
+    File.write!(ctx.config_file, TomlElixir.encode!(ctx.raw))
     config = Config.load!(ctx.catalog, ctx.config_file)
     conn = Plug.Test.conn(:get, "http://127.0.0.1/projects/p1")
     assert Web.call(conn, config).status == 200
@@ -595,7 +604,7 @@ defmodule AgentTalk.ProjectTest do
     id = String.trim(out)
     details = finished(ctx, id)
     path = "/review/" <> id
-    assert {401, _, _} = browser(ctx, "/attempts/" <> id)
+    assert {200, _, _} = browser(ctx, "/attempts/" <> id)
 
     for public <- ["/", "/runs"] do
       assert {200, _, page} = browser(ctx, public)
@@ -792,7 +801,7 @@ defmodule AgentTalk.ProjectTest do
     for kind <- ~w(changes output),
         do: assert(result["artifacts"][kind]["status"] == "incomplete")
 
-    assert File.ls!(Path.dirname(ctx.config_file)) == ["config.json"]
+    assert Enum.sort(File.ls!(Path.dirname(ctx.config_file))) == ["config.toml", "pin.key"]
     ctx = review(ctx, ["B1"])
     json(ctx, ["activate"])
     assert {msg, 1} = cli(ctx, ["assess", id, "verified"])

@@ -10,8 +10,8 @@
 | Git · `.agent-talk/specs/sign-in.md` | Observable requirements and scenarios | [Markdown example](contracts.md#project-and-specification) |
 | Git · `.agent-talk/tasks/<id>.json` | One [v1 object](../priv/schemas/task-v1.schema.json) per task. Filename matches ID. | `AUTH-1.json` |
 | Agent Talk prompt catalog · Markdown | Reusable, immutable instructions selected by catalog path | `build/01af86549eb8-implement-backend.md` |
-| Private server configuration · JSON | [Plan selection](hub.md#activate-a-reviewed-plan): commit, spec ID, ordered task IDs. Also holds policy. | `"tasks": ["AUTH-1", "AUTH-2", "AUTH-3", "AUTH-4"]` |
-| Hub · SQLite | Active revision, attempts and decisions. Read via authenticated API. | `agent-talk status` |
+| Private server configuration · `config.toml` | [Plan selection](hub.md#activate-a-reviewed-plan): commit, spec ID, ordered task IDs. Also holds policy. | `tasks = ["AUTH-1", "AUTH-2", "AUTH-3", "AUTH-4"]` |
+| Hub · SQLite | Active revision, attempts and decisions. Read via the loopback API. | `agent-talk status` |
 
 **No plan file to maintain.** The hub uses the owner's ordered selection, not a directory scan. The [example project.json](../examples/auth/project.json) supplies target and prompt settings to local preview only. It is not the project identifier, an execution plan or a hub credential. The [legacy array](#older-array-format) is not the format for new tasks.
 
