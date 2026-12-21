@@ -3,7 +3,7 @@ defmodule AgentTalk.Planning do
   import Plug.Conn
   require EEx
   alias AgentTalk.Checkout
-  alias AgentTalk.Planning.Draft
+  alias AgentTalk.Planning.{Draft, Generation}
 
   @limit 24
 
@@ -23,24 +23,33 @@ defmodule AgentTalk.Planning do
   def call(conn, _), do: send_resp(conn, 403, "Invalid project.")
 
   defp handle(%{method: "GET"} = conn, context, source) do
-    render(conn, context, %{source: source, spec: %{}, scenarios: [], tasks: []}, [], 200)
+    render(
+      conn,
+      context,
+      %{source: source, spec: %{}, scenarios: [], tasks: [], feature: %{}},
+      [],
+      200
+    )
   end
 
   defp handle(%{method: "POST", body_params: params} = conn, context, source) do
     with %{"source" => pin, "action" => action, "spec" => spec}
          when is_binary(pin) and is_binary(action) and byte_size(action) <= 80 <- params,
          true <- Regex.match?(~r/\A[a-f0-9]{40}(?:[a-f0-9]{24})?\z/, pin),
-         true <- Map.keys(params) -- ~w(source action csrf spec tasks scenarios) == [],
+         true <-
+           Map.keys(params) -- ~w(source action csrf spec tasks scenarios name profile context) ==
+             [],
          :ok <- check_row(spec, :spec),
          {:ok, tasks} <- rows(params["tasks"] || %{}, :tasks),
          {:ok, scenarios} <- rows(params["scenarios"] || %{}, :scenarios) do
-      draft = %{source: pin, spec: spec, tasks: tasks, scenarios: scenarios}
+      feature = Map.take(params, ~w(name profile context))
+      draft = %{source: pin, spec: spec, tasks: tasks, scenarios: scenarios, feature: feature}
 
       cond do
         byte_size(JSON.encode!(draft)) > 131_072 ->
           send_resp(conn, 413, "Reduce draft to 128 KiB.")
 
-        oversized?([spec | tasks ++ scenarios]) ->
+        oversized?([feature, spec | tasks ++ scenarios]) ->
           render(conn, context, draft, ["Reduce each field to 4096 bytes."], 413)
 
         action == "repin:" <> source ->
@@ -55,6 +64,15 @@ defmodule AgentTalk.Planning do
             409,
             source
           )
+
+        String.starts_with?(action, "generate:") ->
+          case Generation.submit(action, normalize(draft), context) do
+            {:error, message, result} -> render(conn, context, draft, [message], 422, result)
+            {:error, message} -> render(conn, context, draft, List.wrap(message), 422)
+            {:ok, updated} -> render(conn, context, updated, [], 200, :imported)
+            {:preview, _, _, _} = preview -> render(conn, context, draft, [], 200, preview)
+            {:started, _, _} = started -> render(conn, context, draft, [], 202, started)
+          end
 
         action in ~w(validate export) ->
           validate(conn, context, draft, action)
@@ -141,19 +159,27 @@ defmodule AgentTalk.Planning do
 
   defp change(_, _, _), do: :error
 
-  defp validate(conn, context, draft, action) do
+  defp normalize(draft) do
     clean = fn row, group ->
       Map.new(Draft.fields(group), fn {key, _} ->
         {key, Map.get(row, key, "") |> String.replace("\r\n", "\n") |> String.trim()}
       end)
     end
 
-    normalized = %{
+    %{
       draft
-      | spec: clean.(draft.spec, :spec),
+      | feature:
+          Map.new(draft.feature, fn {k, v} ->
+            {k, String.trim(String.replace(v, "\r\n", "\n"))}
+          end),
+        spec: clean.(draft.spec, :spec),
         tasks: Enum.map(draft.tasks, &clean.(&1, :tasks)),
         scenarios: Enum.map(draft.scenarios, &clean.(&1, :scenarios))
     }
+  end
+
+  defp validate(conn, context, draft, action) do
+    normalized = normalize(draft)
 
     case Draft.validate(normalized, context) do
       {:error, errors} ->
@@ -211,7 +237,17 @@ defmodule AgentTalk.Planning do
     targets = Map.keys(context.project.guidance["targets"]) |> Enum.sort()
 
     body =
-      form(context.project_id, context.csrf, draft, errors, result, activities, extras, targets)
+      form(
+        context.project_id,
+        context.csrf,
+        draft,
+        errors,
+        result,
+        activities,
+        extras,
+        targets,
+        Generation.profiles(context.project)
+      )
 
     conn
     |> put_resp_content_type("text/html")
@@ -250,7 +286,7 @@ defmodule AgentTalk.Planning do
     :defp,
     :form,
     Path.join(__DIR__, "planning/form.html.eex"),
-    [:id, :csrf, :draft, :errors, :result, :activities, :extras, :targets],
+    [:id, :csrf, :draft, :errors, :result, :activities, :extras, :targets, :profiles],
     trim: true
   )
 end

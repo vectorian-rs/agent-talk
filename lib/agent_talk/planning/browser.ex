@@ -5,7 +5,8 @@ defmodule AgentTalk.Planning.Browser do
   alias AgentTalk.{Browser, Planning, View}
 
   @limit 512 * 1024
-  def call(conn, config, id) do
+  def call(conn, config, id, start) do
+    config = Map.put(config, :start, start)
     conn = put_resp_header(conn, "referrer-policy", "same-origin")
     origin = get_req_header(conn, "origin")
     port = get_sock_data(conn).port
@@ -44,7 +45,9 @@ defmodule AgentTalk.Planning.Browser do
         project_id: id,
         project: project,
         catalog: config.catalog,
-        csrf: token
+        csrf: token,
+        start: config.start,
+        pin: &AgentTalk.Config.pin(config, id, &1)
       })
     else
       nil -> conn |> put_resp_content_type("text/html") |> send_resp(404, View.project_error())
@@ -54,7 +57,7 @@ defmodule AgentTalk.Planning.Browser do
   end
 
   # One canonical shape per leaf. Reject aliases before Plug can collapse duplicates.
-  @key ~r/\A(?:csrf|source|action|spec\[[a-z_]+\]|(?:tasks|scenarios)\[[1-9][0-9]?\]\[[a-z_]+\])\z/
+  @key ~r/\A(?:csrf|source|action|name|profile|context|spec\[[a-z_]+\]|(?:tasks|scenarios)\[[1-9][0-9]?\]\[[a-z_]+\])\z/
   defp decode(nil), do: {:ok, %{}}
 
   defp decode(body) do

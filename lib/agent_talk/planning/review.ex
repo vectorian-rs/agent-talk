@@ -7,7 +7,7 @@ defmodule AgentTalk.Planning.Review do
     sections =
       for {key, title} <- Draft.fields(:spec),
           key != "spec",
-          value = draft.spec[key],
+          value = draft.spec[key] || "",
           String.trim(value) != "",
           do: {title, value}
 
@@ -83,8 +83,8 @@ defmodule AgentTalk.Planning.Review do
       check: nil
     }
 
-    case desc["constraints"] do
-      ["Inputs: " <> _, "Output: " <> output, _, "Simplify: " <> _, "Retest: " <> _] ->
+    case Draft.constraint_fields(desc["constraints"]) do
+      %{"output" => output} ->
         %{summary | objective: desc["objective"], output: output, check: desc["check"]}
 
       _ ->

@@ -414,6 +414,271 @@ defmodule AgentTalk.PlanningTest do
     {clone, plan, config, env}
   end
 
+  describe "feature generation over loopback" do
+    setup ctx do
+      start_supervised!(AgentTalk.Runner.Group)
+      start_supervised!({Task.Supervisor, name: AgentTalk.Workers})
+      script = Path.join(ctx.tmp_dir, "fixture-agent")
+
+      File.write!(script, """
+      #!/bin/sh
+      /bin/cat > ../received
+      /bin/cat ../answer
+      exit $(/bin/cat ../exit)
+      """)
+
+      File.chmod!(script, 0o700)
+
+      profile = %{
+        "executable" => script,
+        "args" => [],
+        "timeout_ms" => 5000,
+        "retain" => ["output"],
+        "retention_days" => 1
+      }
+
+      raw = put_in(ctx.raw, ~w(projects p1 profiles fixture), profile)
+      File.write!(ctx.config_file, JSON.encode!(raw))
+      {_, url} = local_hub(%{ctx | config: Config.load!(ctx.context.catalog, ctx.config_file)})
+      assert {200, _, page} = request(url)
+      assert page =~ "New feature"
+      assert page =~ ~s(value="fixture")
+      refute page =~ ~s(value="a1")
+
+      %{
+        url: url,
+        initial:
+          browser_form(url, %{"source" => ctx.source, "profile" => "fixture", "context" => ""})
+      }
+    end
+
+    test "review and refine two unrelated specifications, repair coverage and export v1", ctx do
+      history =
+        history_form(ctx.form)
+        |> put_in(~w(spec spec), "prompt-execution-history")
+        |> put_in(
+          ~w(spec request),
+          "I want to understand which prompt versions were used in previous executions, what they produced, how much they cost and whether they satisfied the original requirements."
+        )
+
+      for {name, fixture} <- [
+            {"Prompt Execution History", history},
+            {"Account privacy", ctx.form}
+          ] do
+        spec = fixture["spec"]
+        id = spec["spec"]
+        scenarios = Map.values(fixture["scenarios"])
+
+        initial =
+          Map.merge(ctx.initial, %{
+            "name" => name,
+            "context" => spec["findings"],
+            "spec" => Map.take(spec, ~w(spec request))
+          })
+
+        answer = spec |> Map.drop(~w(spec request)) |> Map.put("scenarios", scenarios)
+        {action, input} = generate(ctx, initial, "spec", JSON.encode!(answer))
+        assert input["spec_path"] == ".agent-talk/specs/#{id}.md"
+        assert input["name"] == name
+        assert input["request"] == spec["request"]
+        assert input["context"] == spec["findings"]
+
+        assert {422, _, _} =
+                 request(ctx.url, body: encode(Map.put(initial, "name", "Other"), action))
+
+        assert {200, _, page} = request(ctx.url, body: encode(initial, action))
+        assert page =~ "Imported for review. Not approved"
+        assert page =~ spec["behavior"]
+        assert page =~ "R1: Missing coverage"
+        reviewed = read_draft(page, initial)
+        assert reviewed["spec"] == spec
+        assert reviewed["scenarios"] == fixture["scenarios"]
+        reviewed = put_in(reviewed, ~w(spec decisions), "Refined after inspection")
+        ids = for i <- 1..map_size(fixture["tasks"]), do: "#{id}-0#{i}"
+
+        tasks =
+          for {task, i} <- Enum.with_index(Map.values(fixture["tasks"])) do
+            covers = if i == length(ids) - 1, do: ["R1"], else: String.split(task["covers"])
+
+            %{
+              "id" => Enum.at(ids, i),
+              "version" => 1,
+              "target" => "api",
+              "harness" => "test",
+              "model" => "local",
+              "tools" => [],
+              "prompts" => String.split(task["prompts"]),
+              "depends_on" => Enum.take(ids, i),
+              "task_description" => %{
+                "objective" => task["objective"],
+                "check" => task["check"],
+                "context" => [task["context"]],
+                "acceptance" =>
+                  for(s <- scenarios, s["id"] in covers, do: Planning.Draft.scenario(s)),
+                "constraints" => [
+                  "Inputs: " <> task["inputs"],
+                  "Output: " <> task["output"],
+                  task["constraints"],
+                  "Simplify: reuse existing checks",
+                  "Retest: repeat the scenarios"
+                ]
+              }
+            }
+          end
+
+        {action, input} = generate(ctx, reviewed, "plan", JSON.encode!(tasks))
+        assert input["specification"] == reviewed["spec"]
+        assert input["acceptance"] == Enum.map(scenarios, &Planning.Draft.scenario/1)
+        assert input["task_schema"]["properties"]["version"] == %{"const" => 1}
+        assert "build/01af86549eb8-implement-backend.md" in input["prompt_paths"]
+        assert Enum.take(input["task_ids"], length(ids)) == ids
+        assert {200, _, page} = request(ctx.url, body: encode(reviewed, action))
+        missing = List.last(scenarios)["id"]
+        assert page =~ "#{missing}: Missing coverage"
+        assert page =~ "Depends on <strong>#{id}-01"
+
+        for task <- tasks,
+            key <- ~w(objective check),
+            do: assert(page =~ task["task_description"][key])
+
+        draft = read_draft(page, reviewed)
+        assert {422, _, _} = request(ctx.url, body: encode(draft))
+        fixed = put_in(draft, ["tasks", to_string(length(ids)), "covers"], missing)
+
+        assert {422, _, bad_id} =
+                 request(ctx.url, body: encode(put_in(fixed, ~w(tasks 1 id), "other")))
+
+        assert bad_id =~ "use #{id}-01"
+        assert {200, _, zip} = request(ctx.url, body: encode(fixed))
+        assert {:ok, [{path, md} | files]} = :zip.extract(zip, [:memory])
+        assert to_string(path) == ".agent-talk/specs/#{id}.md"
+        assert md =~ name
+        assert md =~ "Refined after inspection"
+
+        assert Enum.map(files, &to_string(elem(&1, 0))) ==
+                 Enum.map(ids, &".agent-talk/tasks/#{&1}.json")
+
+        definitions = Enum.map(files, &JSON.decode!(elem(&1, 1)))
+
+        assert definitions ==
+                 List.update_at(
+                   tasks,
+                   -1,
+                   &put_in(&1, ~w(task_description acceptance), [
+                     Planning.Draft.scenario(List.last(scenarios))
+                   ])
+                 )
+
+        assert :ok =
+                 TaskDefinition.validate_set!(
+                   ctx.context.catalog,
+                   ctx.context.project.guidance,
+                   definitions
+                 )
+      end
+
+      assert git(ctx.root, ~w(status --porcelain)) == ""
+    end
+
+    test "feature IDs reserve space for the suffix and planning waits for decisions", ctx do
+      form = Map.merge(ctx.form, Map.put(ctx.initial, "name", "Privacy"))
+
+      for {n, status} <- [{37, 200}, {38, 422}] do
+        form = put_in(form, ~w(spec spec), String.duplicate("a", n))
+        assert {^status, _, _} = request(ctx.url, body: encode(form, "generate:spec:preview"))
+      end
+
+      open = put_in(form, ~w(spec questions), "Which policy?")
+      assert {422, _, page} = request(ctx.url, body: encode(open, "generate:plan:preview"))
+      assert page =~ "Which policy?"
+      refute page =~ "generate:plan:run:"
+
+      assert {422, _, _} =
+               request(ctx.url,
+                 body: encode(Map.put(form, "profile", "a1"), "generate:spec:preview")
+               )
+    end
+
+    test "failed, ambiguous and malformed proposals preserve edits", ctx do
+      form = Map.merge(ctx.form, Map.put(ctx.initial, "name", "Privacy"))
+
+      valid =
+        form["spec"]
+        |> Map.drop(~w(spec request))
+        |> Map.put("scenarios", Map.values(form["scenarios"]))
+        |> JSON.encode!()
+
+      for {kind, bytes, code} <- [
+            {"spec", "not json", 0},
+            {"spec", ~s({"a":1,"a":2}), 0},
+            {"plan", ~s([{"id":"account-01"}]), 0},
+            {"spec", valid, 1}
+          ] do
+        {action, _} = generate(ctx, form, kind, bytes, code)
+        assert {422, _, page} = request(ctx.url, body: encode(form, action))
+        assert page =~ if(code == 0, do: "Invalid generated", else: "No matching successful")
+        assert page =~ action
+        assert read_draft(page, form) == form
+        refute page =~ "Imported for review"
+      end
+    end
+  end
+
+  defp generate(ctx, form, kind, bytes, code \\ 0) do
+    File.write!(Path.join(ctx.tmp_dir, "answer"), bytes)
+    File.write!(Path.join(ctx.tmp_dir, "exit"), to_string(code))
+    received = Path.join(ctx.tmp_dir, "received")
+    File.rm(received)
+    assert {200, _, preview} = request(ctx.url, body: encode(form, "generate:#{kind}:preview"))
+    if kind == "spec", do: assert(preview =~ ".agent-talk/specs/#{form["spec"]["spec"]}.md")
+    [_, run] = Regex.run(~r/value="(generate:#{kind}:run:[^"]+)"/, preview)
+    assert {422, _, _} = request(ctx.url, body: encode(Map.put(form, "name", "Changed"), run))
+    refute File.exists?(received)
+    assert {202, _, page} = request(ctx.url, body: encode(form, run))
+    refute page =~ "Imported for review"
+    [_, import_action, attempt] = Regex.run(~r/value="(generate:#{kind}:import:(\w+))"/, page)
+    assert page =~ "/review/#{attempt}"
+    result = wait_result(ctx.url, attempt, 100)
+    assert result =~ "<dt>Exit</dt><dd>#{code}</dd>"
+
+    {:ok, pack} =
+      Prompts.compose(ctx.context.catalog, [
+        if(kind == "spec", do: "plan/create-spec", else: "@plan")
+      ])
+
+    prefix = pack.prompt <> "\n# Task\n\n"
+    stdin = File.read!(received)
+    assert String.starts_with?(stdin, prefix)
+    assert preview =~ Plug.HTML.html_escape(stdin)
+    {import_action, JSON.decode!(String.replace_prefix(stdin, prefix, ""))}
+  end
+
+  defp wait_result(url, attempt, tries) do
+    assert {200, _, page} = request(url, path: "/review/#{attempt}")
+
+    if tries == 0 or page =~ "<dt>State</dt><dd>Finished</dd>" do
+      page
+    else
+      Process.sleep(20)
+      wait_result(url, attempt, tries - 1)
+    end
+  end
+
+  defp read_draft(page, initial) do
+    fields =
+      Regex.scan(~r/<textarea name="([^"]+)"[^>]*>\n(.*?)<\/textarea>/s, page,
+        capture: :all_but_first
+      ) ++
+        Regex.scan(~r/<input name="([^"]+)"[^>]*value="([^"]*)"/, page, capture: :all_but_first)
+
+    params =
+      Map.new(fields, fn [name, value] -> {name, value} end)
+      |> URI.encode_query()
+      |> Plug.Conn.Query.decode()
+
+    Map.merge(Map.take(initial, ~w(source csrf profile)), params)
+  end
+
   defp history_form(form) do
     scenario = fn id, must, condition, result ->
       %{"id" => id, "must" => must, "when" => condition, "then" => result}

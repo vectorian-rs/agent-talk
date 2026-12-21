@@ -31,7 +31,7 @@ defmodule AgentTalk.Web do
 
       match?(["projects", _, "plan"], conn.path_info) ->
         [_, id, _] = conn.path_info
-        AgentTalk.Planning.Browser.call(conn, config, id)
+        AgentTalk.Planning.Browser.call(conn, config, id, &dispatch("/start", &1, config))
 
       not allowed_origin?(conn) ->
         send_resp(conn, 403, "Forbidden")
@@ -249,8 +249,7 @@ defmodule AgentTalk.Web do
               byte_size(input) <= 65_536 do
     with true <- String.trim(input) != "" and Enum.all?(parts, &is_binary/1),
          {:ok, %{digest: ^pin} = pack} <- Prompts.compose(catalog, parts) do
-      text = if String.ends_with?(input, "\n"), do: input, else: input <> "\n"
-      {:ok, pack, pack.prompt <> "\n# Task\n\n" <> text}
+      {:ok, pack, Prompts.with_input(pack, input)}
     else
       _ -> :error
     end
