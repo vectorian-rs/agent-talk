@@ -77,6 +77,22 @@ files = [
 ]
 ```
 
+## Workflow
+
+A **task** defines the outcome and the evidence that it is complete. A **workflow** defines the steps a project uses to reach that outcome. Task dependencies describe which work must finish first, not the steps within a task.
+
+Agent Talk proposes three kinds of project workflow:
+
+| Workflow | What the project decides |
+| --- | --- |
+| Plan | How to turn an idea into a spec and a plan, including how to review them. |
+| Build | How to implement, check, and review a task. |
+| Deploy | How to release a build and check the result in the target environment. |
+
+For example, T1 must pass under both VM configurations. One project's Build workflow can run both configurations locally. Another can use CI and ask an independent agent to review the results. The task's acceptance criteria stay the same.
+
+These are examples, not a fixed sequence. The workflow format and how a project selects a workflow remain open questions.
+
 ## Composable context
 
 Context is the material an agent needs for a task. The task specifies what to include. It needs no separate context document.
