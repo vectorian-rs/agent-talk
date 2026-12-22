@@ -99,24 +99,24 @@ Context is the material an agent needs for a task. The task specifies what to in
 
 ### Prompts
 
-| Prompt | When to include it |
-| --- | --- |
-| Base | Use Simplified Technical English (STE) for technical prose or Ponytail for code. |
-| Repository | Include the project's conventions for the relevant area, such as the frontend or infrastructure. |
-| Role | Include responsibilities that the goal does not already specify. |
-| Stack | Include technology-specific rules that the repository prompt does not cover. |
+Name each prompt `prompts/<domain>/<verb>-<object>-<hash>.md`. The directory identifies the area of work: `dev` for development or `docs` for documentation. The filename starts with the action so related tasks sort together.
 
-During onboarding, record the conventions for each area of the repository. For example, if the frontend prompt covers Astro, omit a separate Astro prompt.
+Use the first 12 hexadecimal characters of the SHA-256 hash of the file contents as the prompt ID. Plans use the ID, not the path. Moving a file preserves its ID. After editing a prompt, update the filename suffix and the plans that should use the new version.
 
-Directories help people find prompts. The orchestrator uses the first 12 hexadecimal characters of each prompt's SHA-256 content hash. Moving a prompt does not change its ID. Changing its contents does.
+| Domain | Prompt | When to use it |
+| --- | --- | --- |
+| Development | [Implement code](../prompts/dev/implement-code-fd53ff1daed5.md) | Make the smallest complete change using the Ponytail guidelines. |
+| Development | [Review simplicity](../prompts/dev/review-simplicity-109c3aeb92eb.md) | Check reuse, clarity, efficiency, and design. |
+| Development | [Simplify code](../prompts/dev/simplify-code-e7e182143311.md) | Improve readability without changing behavior. |
+| Documentation | [Review documentation](../prompts/docs/review-documentation-9ae9eb18a474.md) | Report findings on changes under `docs/` without editing files. |
+| Documentation | [Write documentation](../prompts/docs/write-documentation-3006aee046e8.md) | Write technical prose in Simplified Technical English. |
 
-```text
-prompts/
-├── base/
-│   ├── fd53ff1daed5-ponytail.md
-│   └── 3006aee046e8-simplified-technical-english.md
-├── roles/
-└── stacks/
+During onboarding, record conventions for each area of the repository. Include only instructions the task needs. For example, omit a separate Astro prompt if the frontend prompt already covers those rules.
+
+Use Review simplicity alone for findings only. To let the agent apply fixes, authorize edits in the Simplify task and select both prompts:
+
+```toml
+prompts = ["e7e182143311", "109c3aeb92eb"]
 ```
 
 ### File selection
