@@ -1,63 +1,98 @@
 # Concepts
 
-The planning agent decides what each task needs. The Elixir orchestrator reads the selected material and starts a session for the task. The building agent gets a single atomic task.
-
-## The list of concepts
-
-Spec:
-
-Plan:
+The spec describes what the feature must do. The plan divides the work into tasks. Each task gives an agent enough information to make and check one change without reading the whole spec or plan.
 
 ## One spec and one plan per scope
 
-An idea can start as a conversation, a Markdown note, or both. The MVP needs two files:
+An **idea** describes a problem and why it matters. It can start as a conversation, a Markdown note, or both.
 
-| File            | Purpose                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------- |
-| `spec-mvp.md`   | Describe what the feature must do. Give each requirement an ID and a WHEN/THEN scenario. |
-| `plan-mvp.toml` | Describe how to build the feature. Store each task in a `[[tasks]]` table.               |
+A **spec** defines the requirements for a feature. Each requirement has an ID and describes behavior or a constraint that you can check.
 
-The plan is the collection of tasks. It needs no separate task files or Markdown copy. The spec and plan share the same scope name. For example, `plan-mvp.toml` refers to requirements in `spec-mvp.md`.
+A **plan** is a collection of tasks. Each `[[tasks]]` table in the TOML plan describes one task. The spec and plan share a scope name, such as `mvp`.
 
-## Workflow
+## Task
 
-### Planning
+| Field | Purpose |
+| --- | --- |
+| `id` | Identify the task within the plan. |
+| `goal` | State the outcome of the task. |
+| `acceptance` | State what demonstrates that the task is complete. |
+| `scope` | Define what the agent may and may not change. |
+| `requirements` | Link the task to the spec for review and traceability. |
+| `depends_on` | Identify the tasks that must finish first. |
+| `prompts` | Select reusable instructions by content hash. |
+| `files` | Select the files and the parts of each file the agent needs. |
 
-| Step                                     | What the session needs                                       | Result                                     |
-| ---------------------------------------- | ------------------------------------------------------------ | ------------------------------------------ |
-| Discuss the idea                         | The idea and the user's answers                              | A draft spec                               |
-| Simplify the spec                        | The draft spec and the agreed constraints                    | A simpler spec with the same requirements  |
-| Apply Simplified Technical English (STE) | The simpler spec and the STE prompt                          | The final spec                             |
-| Write the plan                           | The final spec, repository conventions, and relevant code    | A draft plan with precise tasks            |
-| Review the plan                          | The spec, the draft plan, and the sources the tasks refer to | A final plan that covers every requirement |
+### Requirements and acceptance criteria
 
-These steps update the same two files. Draft and final describe the state of a file, not separate files. See [Planning](planning.md) for the relationship between requirements and tasks.
+A requirement describes the feature. Task acceptance criteria describe the evidence for one change. For example, a requirement can specify callback order. A regression test must detect a change in that order.
 
-### Building
+The planning agent writes `acceptance` directly in each task. The plan reviewer compares the tasks with the spec in Git. If a requirement changes, use its ID to find the affected tasks and review their acceptance criteria.
 
-Start a separate session for each task. Run independent tasks in parallel. For example, a frontend task can use an agreed API contract without the backend implementation. If the task needs the backend result, declare the dependency in the plan.
+The orchestrator does not parse the spec or derive acceptance criteria from requirement IDs. The building agent and the code reviewer use the criteria in the task.
 
-### Deploying
+### Example: `spec-mvp.md`
 
-Give the deployment session the build to release, the target environment, the release instructions, and the checks for that release.
+```markdown
+# Result.validate_fanout
+
+## FR-01: Callback execution
+
+WHEN a caller supplies two callbacks to `Result.validate_fanout`,
+THEN the function calls each callback exactly once, from left to right.
+
+## NFR-01: VM compatibility
+
+WHEN the caller uses either supported VM configuration,
+THEN the callback count and order stay the same.
+```
+
+### Example: `plan-mvp.toml`
+
+This example assumes the function already meets both requirements. The task adds regression coverage. The paths illustrate the test and the interface it uses.
+
+```toml
+[[tasks]]
+id = "T1"
+goal = "Add regression coverage for Result.validate_fanout."
+requirements = ["FR-01", "NFR-01"]
+depends_on = []
+prompts = ["fd53ff1daed5"]
+
+acceptance = [
+  "The test fails if either callback runs zero times or more than once.",
+  "The test fails if the second callback runs before the first.",
+  "The test passes under both supported VM configurations."
+]
+
+scope = [
+  "Change tests only.",
+  "Reuse the existing test infrastructure.",
+  "Do not change production code or dependencies."
+]
+
+files = [
+  { path = "test/result_test.exs", mode = "full" },
+  { path = "lib/result.ex", mode = "codemap" }
+]
+```
 
 ## Composable context
 
-Context is the material a session needs to do its work. It is not a separate document. For building, the task specifies what to include.
+Context is the material an agent needs for a task. The task specifies what to include. It needs no separate context document.
 
-| Component             | When to include it                                                                                                      |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Base prompt           | When its rules apply to the work. Use STE to edit technical prose and Ponytail to write code.                           |
-| Repository prompt     | When the task needs the project's conventions for an area such as the frontend, backend, or infrastructure.             |
-| Role prompt           | Only when the instruction omits a responsibility. For example, a review prompt can define what the reviewer must check. |
-| Stack prompt          | Only when the task needs technology-specific rules that the repository prompt does not cover.                           |
-| Requirements and code | Only when the task needs them to implement or check the change.                                                         |
+### Prompts
 
-During onboarding, record how the repository handles each area. For example, the frontend prompt can describe the project's Astro components and checks. A task that says “Implement the frontend timeline” then needs neither a frontend role nor a separate Astro prompt.
+| Prompt | When to include it |
+| --- | --- |
+| Base | Use Simplified Technical English (STE) for technical prose or Ponytail for code. |
+| Repository | Include the project's conventions for the relevant area, such as the frontend or infrastructure. |
+| Role | Include responsibilities that the goal does not already specify. |
+| Stack | Include technology-specific rules that the repository prompt does not cover. |
 
-### Prompt organization
+During onboarding, record the conventions for each area of the repository. For example, if the frontend prompt covers Astro, omit a separate Astro prompt.
 
-Directories help people find prompts. The orchestrator resolves each prompt by the first 12 hexadecimal characters of its SHA-256 content hash. Moving a prompt does not change its ID. Editing its contents does.
+Directories help people find prompts. The orchestrator uses the first 12 hexadecimal characters of each prompt's SHA-256 content hash. Moving a prompt does not change its ID. Changing its contents does.
 
 ```text
 prompts/
@@ -68,54 +103,18 @@ prompts/
 └── stacks/
 ```
 
-The planning agent selects the prompts for each task. The orchestrator does not load a directory by default.
+### File selection
 
-## Example: `plan-mvp.toml`
+Every task declares `files`. Use `files = []` if the task needs no existing files. Select the smallest useful part of each file.
 
-This example uses illustrative repository paths. Both tasks use the Ponytail prompt. T2 needs the event type that T1 defines.
-
-```toml
-[[tasks]]
- id = "T1"
- goal = "Add regression coverage for Result.validate_fanout."
- requirements = ["FR-01"]
- depends_on = []
- prompts = ["fd53ff1daed5"]
-
- acceptance = [
-   "Both callbacks execute exactly once.",
-   "The first callback executes before the second.",
-   "The regression test passes under both VM configurations."
- ]
-
- scope = [
-   "Change tests only.",
-   "Reuse the existing test infrastructure.",
-   "Do not change production code or dependencies."
- ]
-
- files = [
-   { path = "test/result_test.exs", mode = "full" },
-   { path = "lib/result.ex", mode = "codemap" }
- ]
-```
-
-## Acceptance criteria
-
-The spec defines the acceptance criteria once, as WHEN/THEN scenarios. Each task refers to them through `requirements`. Tasks have no `checks` field.
-
-The orchestrator includes the scenarios for the selected requirements in the task context. The building agent uses them to check the change. If several tasks contribute to one requirement, check the complete scenario after those tasks finish.
+| Mode | What the agent gets |
+| --- | --- |
+| `full` | The complete file when the task needs the implementation. |
+| `codemap` | The signatures and types when the task needs only the interface. |
+| `slice` | A line range. For example, `lines = [45, 80]` includes lines 45 through 80. Line numbers start at 1. |
 
 ## Context assembly
 
-**The planning agent selects.** Put the instructions and task-specific constraints in the task. Select the prompt IDs, requirement IDs, and file paths. Choose the smallest useful part of each file:
+The planning agent selects the prompts and file references. The Elixir orchestrator resolves those references from the current revision. If a reference is missing or ambiguous, the orchestrator reports the task ID and the reference instead of starting the session.
 
-| Mode      | What the orchestrator reads                                             |
-| --------- | ----------------------------------------------------------------------- |
-| `full`    | The complete file when the task needs the implementation.               |
-| `codemap` | The signatures and types when the task needs only the interface.        |
-| `slice`   | The specified lines, including both endpoints. Line numbers start at 1. |
-
-**The orchestrator resolves.** After the dependencies finish, read the selected prompts, requirement sections, and file contents from the current revision. Stop before starting the session if a reference is missing or ambiguous. Report the task ID and the reference.
-
-**The building agent implements and checks.** The session starts with the selected material. The agent does not need to find the files or read them again to understand the task. Omit the planning transcript, unrelated requirements, and other tasks.
+The assignment contains the goal, acceptance criteria, scope, prompt text, and selected code. The orchestrator keeps the IDs, dependencies, and hashes out of the assignment. The agent needs neither the planning transcript nor unrelated tasks.
