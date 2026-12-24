@@ -1,116 +1,105 @@
-# Planning: Idea → Spec → Plan
+# Planning
 
-Agent Talk has three phases: **Planning → Building → Deploying**. Planning turns an idea into a spec and a plan. The plan tells the next agent what to build. The spec defines how to check the result.
-
-| Step | Question                                |
-| ---- | --------------------------------------- |
-| Idea | What problem do you need to solve? Why? |
-| Spec | What conditions must the feature meet?  |
-| Plan | How do you build and check the feature? |
-
-An idea can be one sentence. A spec can contain one requirement. A plan can contain one task. Add details only to make the meaning clear.
-
-## Three concepts
-
-| Concept     | Question | Definition                                             |
-| ----------- | -------- | ------------------------------------------------------ |
-| Feature     | Why?     | A capability you want to deliver.                      |
-| Requirement | What?    | An observable condition that the feature must satisfy. |
-| Task        | How?     | A single unit of work you can check independently.     |
-
-Each requirement is either functional (FR) or non-functional (NFR).
-
-### Ownership is a tree
-
-A feature owns both its requirements and its tasks. The spec lists the requirements. The plan lists the tasks.
-
-```text
-Feature: Agent timeline
-├── Requirements (Spec)
-│   ├── FR-01
-│   ├── FR-02
-│   └── NFR-01
-└── Tasks (Plan)
-    ├── T1
-    ├── T2
-    ├── T3
-    └── T4
-```
-
-### Traceability is a graph
-
-A task can address several requirements. Several tasks can address the same requirement.
-
-```text
-FR-01  ─── T1, T2
-FR-02  ─── T1, T3
-NFR-01 ─── T4
-```
-
-Write each applicable requirement ID only once per task. Find all the tasks for a requirement by looking for its ID in the plan.
-
-T1 collects the activity data for both views. The graph shows T1 for two requirements. The plan contains T1 only once.
+Planning turns an idea into a spec and a plan. The planning agent selects the project's [workflows](concepts.md#workflow) and uses them to write the tasks. The plan reviewer checks the tasks against the spec and the workflows.
 
 ## Idea
 
-1. Describe the problem.
-2. Identify the people who have the problem.
-3. Explain why the problem matters.
-4. State the known constraints.
-5. Identify the assumptions separately.
-6. Leave the implementation decisions open.
+- Describe the problem.
+- Identify who has the problem.
+- Explain why the problem matters.
+- State the known constraints.
+- Keep assumptions separate from facts.
+- Leave the implementation decisions open.
 
-> When a project delivery slows down, I want to see what each agent does. This helps me see where the agents spend their time.
+> When a project slows down, I want to see what each agent does and where the time goes.
 
 ## Spec
 
-The spec states what the feature must do. It does not specify how to build the feature.
+Describe the behavior of each feature. Give each requirement a unique ID within the spec. Use WHEN and THEN to describe the expected result.
 
-**Functional requirements** describe the behavior of the feature. **Non-functional requirements** specify the quality targets and constraints.
-
-Give each requirement an ID. Write its acceptance criteria as WHEN/THEN scenarios. Refer to the ID in the plan instead of copying the scenarios.
+Define project-wide constraints once. For example, Agent Talk runs on one node. It keeps the orchestration data on that node. It needs no external infrastructure.
 
 ### Example: `spec-timeline.md`
 
 ```markdown
-# Feature: Agent timeline
+# Agent timeline
 
 Show the activity of the agents over time.
 
-## Requirements
+## Current activity
 
-| ID     | Requirement                                                                       |
-| ------ | --------------------------------------------------------------------------------- |
-| FR-01  | Show the running agents and their current tasks.                                  |
-| FR-02  | Show the start time and duration of each task.                                    |
-| NFR-01 | When ten agents run, show each task change within 100 ms after the event arrives. |
+### FR-01: Current task
+
+WHEN an agent starts a task,
+THEN the dashboard shows the agent and its current task.
+
+## Task history
+
+### FR-02: Task duration
+
+WHEN an agent completes a task in five seconds,
+THEN the timeline shows a five-second interval from the start of the task.
+
+### NFR-01: Update latency
+
+WHEN ten agents run and a task changes,
+THEN the timeline shows the change within 100 ms after the event arrives.
 ```
 
-A WHEN/THEN scenario shows the expected behavior. This example applies to FR-02:
+## Plan
 
-> **WHEN** an agent completes a task in five seconds, **THEN** the timeline shows a five-second interval from the start of the task.
+Use the [effective configuration](concepts.md#configuration) to select a workflow for each part of the work. State one measurable goal for each workflow. Keep unrelated work, such as a general cleanup, in a separate workflow.
 
-**Project-wide invariants** are constraints that apply to every spec. Define these constraints once. Include only the requirements specific to the feature in each spec.
+### Project conventions
 
-Agent Talk runs on one node. It keeps the orchestration data on that node. It needs no external infrastructure.
+Check the repository instructions during onboarding. Use `mise tasks ls` to find the operations the project exposes. Check the command and its working directory before you put it in the plan. Use the root task if the root `mise.toml` already includes the component tasks.
 
-## Implementation plan
+### Task selection
 
-Divide the work into tasks that you can check independently. Give the requirement IDs for each task. Identify the tasks that must finish before each task can start.
+1. Read the selected workflow's `tasks` array in order.
+2. Give each task a unique ID in the plan.
+3. Set the executor and the effective limits for each automated task.
+4. State the goal and scope of each task.
+5. Write the acceptance criteria in the task. Keep the requirement IDs for traceability.
+6. Select the [file references](concepts.md#file-selection) the task needs.
+7. Declare the [writable paths](concepts.md#write-ownership) separately.
+8. Convert the selected prompt paths to content IDs for each agent task.
+9. Convert the task order and failure targets to plan task IDs.
+10. Record the workflow hash and the original task name.
 
-### Example: Agent timeline
+### Example: `plan-timeline.toml`
 
-This table summarizes the [TOML tasks](concepts.md#context-assembly).
+This table summarizes the backend tasks for the timeline. It uses the [backend feature workflow](concepts.md#workflow). The frontend tasks for the two views are outside this excerpt.
 
-| ID  | Description             | Requirements | Depends on |
-| --- | ----------------------- | ------------ | ---------- |
-| T1  | Collect agent activity. | FR-01, FR-02 | —          |
-| T2  | Display running agents. | FR-01        | T1         |
-| T3  | Display task intervals. | FR-02        | T1         |
-| T4  | Check update latency.   | NFR-01       | T2, T3     |
+| ID | Task | Executor | Depends on | On failure |
+| --- | --- | --- | --- | --- |
+| T1 | Add unit tests and implement task events for both views. | Agent | — | Stop |
+| T2 | Run `mise run backend:verify`. | Command | T1 | T1 |
+| T3 | Review the change for simplicity. | Agent | T2 | T1 |
 
-The plan shows the dependencies between tasks. The orchestrator assigns the tasks to the agents. It decides which tasks run in parallel. It also decides when to try a task again.
+T1 supports FR-01 and FR-02. Its tests must detect an incorrect agent ID, start time, or duration. Only T1 can change the implementation and test files. T2 and T3 use `write_paths = []`.
+
+The backend change passes when T2 exits with status 0 and T3 reports no unresolved simplicity findings. A separate check must measure the 100 ms target in NFR-01 across the complete system.
+
+### Retry example
+
+T1 writes a failing test and repairs the code in one session. If T2 fails, the orchestrator starts a fresh T1 session with the failure report and current changes. T2 runs again before T3. If T3 rejects the change, T1 gets the review findings instead.
+
+The loop ends successfully when T3 accepts the change. A failure without a transition, a timeout, or an exhausted attempt limit stops the loop for inspection. See [limits and exit conditions](concepts.md#limits-and-exit-conditions).
+
+### Plan review
+
+Compare the plan with the spec and the selected workflows in Git.
+
+- Check that the tasks cover every requirement.
+- Check that each task has enough context to meet its acceptance criteria.
+- Check the prompt IDs, file paths, and commands against the repository.
+- Check that the dependencies contain no cycles.
+- Check that tasks with overlapping write paths run in sequence.
+- Check that no task can change the rules that govern its own execution.
+- Check that each retry loop has a success condition and an attempt limit.
+- Check that the plan keeps all mandatory reviews and approvals.
 
 ## Handoff to Building
 
-The planning agent gives the spec and the plan to the orchestrator. The orchestrator [assembles the context](concepts.md#context-assembly) for each task. The building agent gets one task and its context, including the [acceptance criteria](concepts.md#acceptance-criteria) from the spec.
+Give the orchestrator the plan. The orchestrator uses the [task definitions](concepts.md#task) to run the work. It resolves the selected prompts and files. It does not need the spec, the workflow definitions, or the planning transcript.

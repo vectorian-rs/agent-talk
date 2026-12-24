@@ -4,14 +4,14 @@ Agent Talk is a minimal, local-only orchestrator for coding agents. It runs on o
 
 ## Why
 
-I want to understand a team of agents the way I understand a running system. A flame chart shows me where a program spends its time. I want the same visibility into how agents work so I can spot bottlenecks and cut unnecessary steps.
+I want to understand a team of agents the way I understand a running system. A flame chart shows me where a program spends its time. I want to see where agents wait, repeat work, or need help. I can then change a workflow and [measure whether it improves](concepts.md#workflow-improvement).
 
 ## How
 
-Elixir manages long-running agent processes. For each task, the orchestrator [selects the prompts and context](concepts.md) the agent needs. Prompt files are plain text and under version control. The workflow has three phases:
+The planning agent uses the spec and the project's [workflows](concepts.md#workflow) to write a plan. The Elixir orchestrator runs the tasks in the plan. The timeline shows [each attempt](concepts.md#execution), its result, and how long it took.
 
-| [Planning](planning.md) | Building             | Deploying          |
-| ----------------------- | -------------------- | ------------------ |
-| Plan and spec out       | Implement and verify | Release and verify |
+| [Planning](planning.md) | Building | Deploying |
+| --- | --- | --- |
+| Turn an idea into a spec and a plan. | Implement and check the change. | Release the build and check the result. |
 
-Processes use the **-ing** form. Inputs and outputs are nouns: planning turns an idea into a spec, then a plan.
+The phase names end in **-ing**. The inputs and outputs are nouns, such as idea, spec, and plan.
