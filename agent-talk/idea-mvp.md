@@ -39,3 +39,5 @@ SQLite links each attempt to its project, workflow run, task, and prompt version
 Optimization runs separately from execution. The developer inspects execution history to decide what to optimize, starting with prompts. Idea review is the minimum workflow to instrument, not a predetermined optimization target.
 
 The first version must support selecting comparable attempts from SQLite and extracting their inputs, prompt versions, outputs, evaluation criteria, results, and feedback for GEPA. Once enough examples exist, GEPA can propose prompt changes and evaluate them against a baseline. Running that search or demonstrating an improvement is not a first-version requirement.
+
+See concepts.md for more.
