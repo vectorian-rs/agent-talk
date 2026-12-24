@@ -1,21 +1,25 @@
 # Agent Talk
 
-Agent Talk orchestrates agents that develop and deploy software. It records what agents do, how long each task takes, and whether it succeeds. This helps identify where agents lose time and which engineering practices improve results.
+Agent Talk orchestrates agents that develop and deploy software.
 
 ## Problem
 
-Churning out AI slop is not an option. But overly complex workflows can stall development as agents repeat work and run unnecessary checks.
+Generating AI slop is easy. Complex workflows can stall development and hide where agents waste time.
 
 ## Desired outcome
 
-Break work into small, atomic tasks with clear instructions and measurable outcomes. Use immediate feedback to fix the current implementation. Use execution history to improve future workflows.
+Break work into small, atomic tasks that agents can complete reliably with low reasoning effort. Measure which engineering practices improve results.
 
 ## Implementation
 
+Markdown prompts define behavior. TOML tasks define execution. Workflows compose tasks. A planning agent expands a workflow into a plan with explicit dependencies, prompt versions, acceptance criteria, and time limits.
+
 ### Execution loop
 
-The workflow defines how to respond to feedback. The plan fixes the instructions, prompt versions, and execution limits for the run. If a test fails, the workflow sends the failure details back to the agent for a fix, then reruns the test.
+A small Elixir executor runs the plan using the Codex CLI, commands, or human input. If verification or review fails, the workflow sends the findings back to implementation.
+
+Each attempt records the input, output, tool calls, elapsed time, token usage when available, and an `OK` or `ERR` result.
 
 ### Optimization loop
 
-The optimization loop runs independently of active plans. It evaluates changes to prompts, workflows, models, or context selection. For example, it can compare two prompt versions on similar tasks and measure how often the resulting code passes all tests on the first attempt.
+Runs separately. It uses execution history to evaluate prompt changes for future plans. For example, which prompt helps agents pass verification more often on the first attempt?
