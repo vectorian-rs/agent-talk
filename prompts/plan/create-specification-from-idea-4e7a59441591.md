@@ -1,4 +1,4 @@
-# Create a specification from an idea
+# Create specification from an idea
 
 Turn the idea into a concise description of what the system must do.
 A developer should be able to implement it and a reviewer should be

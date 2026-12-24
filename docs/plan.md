@@ -1,8 +1,6 @@
 # Plan
 
-A `plan.toml` defines a directed graph of executable tasks. Dependencies determine which tasks can start, while failure transitions determine which tasks to repeat within the plan’s retry limits.
-
-The developer writes `docs/idea.md`, then uses the Agent Talk CLI or UI to advance one task at a time. Each advance authorizes one attempt of a ready task. Editing a file or approving a transition is not a task and consumes no attempts.
+A `plan.toml` defines a directed graph of executable tasks. Dependencies determine which tasks can start, while failure transitions determine which tasks to repeat within the plan’s retry limits. The developer writes `docs/idea.md`, then uses the Agent Talk CLI or UI to advance one task at a time.
 
 ## Example(plan-initial.md)
 
@@ -12,8 +10,7 @@ version = 1
 [[tasks]]
 id = "review-idea"
 executor = "agent"
-additional_prompts = ["prompts/plan/review-an-idea-53381b0f8d6b.md"]
-prompt = ""
+prompts = [{ path = "prompts/plan/review-idea-d8b1ae8f8517.md" }]
 files = [{ path = "docs/idea.md" }]
 write_paths = []
 depends_on = []
@@ -23,8 +20,9 @@ max_attempts = 3
 [[tasks]]
 id = "specify"
 executor = "agent"
-additional_prompts = ["prompts/plan/create-a-specification-from-an-idea-7fb82eb51220.md"]
-prompt = """
+prompts = [
+  { path = "prompts/plan/create-specification-from-idea-4e7a59441591.md" },
+  """
 Write docs/spec.md for the first version of Agent Talk. Give each requirement
 a stable ID and a Given/When/Then scenario. Cover these outcomes:
 - The CLI, API and UI each expose enabled projects and task state.
@@ -32,7 +30,8 @@ a stable ID and a Given/When/Then scenario. Cover these outcomes:
   the findings, revised input and accepted Markdown.
 - A developer can extract comparable GEPA examples without external logs
   or running an optimization search.
-"""
+""",
+]
 files = [{ path = "docs/idea.md" }]
 write_paths = ["docs/spec.md"]
 depends_on = ["review-idea"]
@@ -43,13 +42,15 @@ max_attempts = 3
 [[tasks]]
 id = "plan"
 executor = "agent"
-additional_prompts = ["prompts/plan/translate-spec-to-plan-eba0ea185c18.md"]
-prompt = """
+prompts = [
+  { path = "prompts/plan/translate-spec-to-plan-eba0ea185c18.md" },
+  """
 Write docs/plan.toml for the approved specification. Use docs/plan.md as a
 format reference. Map each requirement ID to a task in its prompt and give
 each scenario an observable check. Keep dependencies acyclic and retries
 bounded. Include GEPA example extraction, not prompt optimization runs.
-"""
+""",
+]
 files = [{ path = "docs/spec.md" }, { path = "docs/plan.md" }]
 write_paths = ["docs/plan.toml"]
 depends_on = ["specify"]
@@ -75,19 +76,18 @@ Keep a field in TOML only if the executor uses it to run, constrain or measure t
 
 Each `[[tasks]]` entry defines one task. Include the common fields and the fields for its executor. Only `on_failure` is optional.
 
-| Field                | TOML type          | Applies to | Purpose                                                                                                   |
-| -------------------- | ------------------ | ---------- | --------------------------------------------------------------------------------------------------------- |
-| `id`                 | String             | Both       | Identify the task uniquely within the plan.                                                               |
-| `executor`           | String             | Both       | Select `agent` or `command`.                                                                              |
-| `depends_on`         | String array       | Both       | Require successful completion of these task IDs. An empty array starts a branch.                          |
-| `on_failure`         | String             | Both       | Name the task to offer after failure. Omit to stop for inspection.                                        |
-| `timeout_seconds`    | Positive integer   | Both       | Limit one attempt, excluding time waiting for approval.                                                   |
-| `max_attempts`       | Positive integer   | Both       | Limit attempts in this run, including the first.                                                          |
-| `write_paths`        | String array       | Both       | Allow changes only to these project paths. An empty array means read-only.                                |
-| `prompt`             | String             | Agent      | Supply the task instructions, constraints and acceptance criteria.                                        |
-| `additional_prompts` | String array       | Agent      | Load versioned Markdown files in order. Use an empty array for none.                                      |
-| `files`              | Inline table array | Agent      | Supply ordered project paths with optional inclusive line ranges. Use an empty array for no file context. |
-| `command`            | String array       | Command    | Run the executable and arguments from the project root without a shell.                                   |
+| Field             | TOML type          | Applies to | Purpose                                                                                                   |
+| ----------------- | ------------------ | ---------- | --------------------------------------------------------------------------------------------------------- |
+| `id`              | String             | Both       | Identify the task uniquely within the plan.                                                               |
+| `executor`        | String             | Both       | Select `agent` or `command`.                                                                              |
+| `depends_on`      | String array       | Both       | Require successful completion of these task IDs. An empty array starts a branch.                          |
+| `on_failure`      | String             | Both       | Name the task to offer after failure. Omit to stop for inspection.                                        |
+| `timeout_seconds` | Positive integer   | Both       | Limit one attempt, excluding time waiting for approval.                                                   |
+| `max_attempts`    | Positive integer   | Both       | Limit attempts in this run, including the first.                                                          |
+| `write_paths`     | String array       | Both       | Allow changes only to these project paths. An empty array means read-only.                                |
+| `prompts`         | Array              | Agent      | Supply one or more instructions in order. Each entry is inline text or a `{ path }` reference.            |
+| `files`           | Inline table array | Agent      | Supply ordered project paths with optional inclusive line ranges. Use an empty array for no file context. |
+| `command`         | String array       | Command    | Run the executable and arguments from the project root without a shell.                                   |
 
 Validate references, prompt hashes, positive limits and acyclic dependencies before execution. An input may be absent at planning time if a prerequisite declares it as an output. Failure routes are separate from dependencies. The developer approves each transition, including retries. Returning to an earlier task invalidates its downstream passes, not their history or attempt counts. Stop for inspection on timeout, exhausted attempts, or failure without a route. Run one task at a time per worktree so changes can be attributed to an attempt.
 
@@ -99,12 +99,11 @@ Use project-relative paths. Reject missing inputs, paths escaping the project, i
 
 For an agent, start a fresh session. Assemble **one Markdown input** in this order:
 
-1. **Instructions** — concatenate the verified Markdown files in `additional_prompts` in order.
-2. **Task** — insert `prompt` verbatim.
-3. **Write scope** — list `write_paths` or state that the task is read-only.
-4. **Context** — label each selection with its path and range, then fence its exact text as data. Use a fence longer than any matching run in the text.
-5. **Feedback** — include relevant retry findings, not the previous conversation.
-6. **Result** — request `OK` or `ERR` and a one-sentence summary first. Leave the remaining report to the prompt.
+1. **Instructions** — use one entry in `prompts` by default. For composition, join entries in order with a blank line. Use strings verbatim and resolve `{ path }` to a complete, verified Markdown file. Reject empty lists and blank instructions.
+2. **Write scope** — list `write_paths` or state that the task is read-only.
+3. **Context** — label each selection with its path and range, then fence its exact text as data. Use a fence longer than any matching run in the text.
+4. **Feedback** — include relevant retry findings, not the previous conversation.
+5. **Result** — request `OK` or `ERR` and a one-sentence summary first. Leave the remaining report to the prompt.
 
 Store the exact input sent to the harness and a manifest of its ordered components with byte offsets and content hashes. This lets GEPA distinguish reusable instructions from task wording, file content and retry feedback even though the harness receives a single string. A changed draft is a changed input, not evidence that a different prompt worked better.
 
@@ -114,8 +113,8 @@ Record every attempt in SQLite, including failures. Link it to the project, run,
 
 | Measurement                                   | Category   | What to record                                                                                              |
 | --------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `prompt_bytes, prompt_lines`                  | Input      | Size of the task prompt alone.                                                                              |
-| `additional_prompt_count`                     | Input      | Number of reusable prompts, with path, hash, bytes and lines for each.                                      |
+| `prompt_count`                                | Input      | Number of entries, recording position, source (inline or file), path if applicable and SHA-256 per entry.   |
+| `prompt_bytes, prompt_lines`                  | Input      | Size of each resolved entry and of the combined instructions, including separators.                         |
 | `context_files, context_lines, context_bytes` | Input      | Distinct injected paths and total selected text. Keep path, range, source hash and size per selection.      |
 | `input_bytes, input_lines`                    | Input      | Complete assembled harness input, including formatting and retry feedback.                                  |
 | `input_tokens`                                | Input      | Input tokens reported across all model calls in this attempt.                                               |

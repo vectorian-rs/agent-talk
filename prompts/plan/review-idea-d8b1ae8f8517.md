@@ -1,4 +1,4 @@
-# Review an idea
+# Review idea
 
 Read the idea. Decide whether another agent can write a specification
 without inventing key product decisions. Review the idea as written.
