@@ -15,9 +15,9 @@ to check the result. Split work that requires several independent decisions.
 - Assign a unique ID and reference the requirement IDs it covers.
 - State the goal, required inputs, files it may change, and time limit.
 - Choose an agent for work that needs judgment, a command for deterministic
-  work, or a human for a decision that needs their input.
+  work, and leave developer decisions outside the task graph.
 - For an agent, list the exact prompt versions in order. For a command,
-  give the command to run. For a human, state the decision needed.
+  give the command to run.
 - Derive observable acceptance criteria from the scenarios.
 
 ## Order the work

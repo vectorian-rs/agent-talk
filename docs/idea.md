@@ -26,13 +26,13 @@ Other workflows define their own deliverables. Implementing and deploying softwa
 
 ## Implementation
 
-Markdown prompts define behavior. TOML tasks define execution. Workflows compose tasks. A planning agent expands a workflow into a plan with explicit dependencies, prompt versions, acceptance criteria, and time limits.
+Markdown prompts define behavior. TOML tasks define execution. Workflows compose tasks. A planning agent expands a workflow into a plan with explicit dependencies, prompt versions and time limits. Prompts state the acceptance criteria. Separate commands can verify measurable conditions.
 
 ### Execution loop
 
-A small Elixir executor runs the plan using the Codex CLI, commands, or human input. If verification or review fails, the workflow sends the findings back to implementation.
+The developer writes `docs/idea.md`, then advances one task at a time through the Agent Talk CLI or UI. A small Elixir executor runs each task using the Codex CLI or a local command. If verification or review fails, the workflow sends the findings back to implementation.
 
-SQLite links each attempt to its project, workflow run, task, and prompt version when applicable. It retains the exact prompt text, input, output, acceptance criteria, review or verification feedback, tool calls, elapsed time, token usage when available, and an `OK` or `ERR` result. Retries preserve earlier attempts.
+SQLite links each attempt to its project, workflow run, task, and prompt version when applicable. It retains the exact prompts and their criteria, input, output, file changes, review or verification feedback, tool calls, elapsed time, token usage when available, and an `OK` or `ERR` result. Retries preserve earlier attempts.
 
 ### Optimization loop
 
