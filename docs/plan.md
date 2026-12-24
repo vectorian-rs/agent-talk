@@ -1,8 +1,8 @@
 # Plan
 
-A `plan.toml` defines a directed graph of executable tasks. Dependencies determine which tasks can start, while failure transitions determine which tasks to repeat within the plan’s retry limits. The developer writes `docs/idea.md`, then uses the Agent Talk CLI or UI to advance one task at a time.
+A `plan.toml` defines a directed graph of executable tasks. Dependencies determine which tasks can start, while failure transitions determine which tasks to repeat within the plan’s retry limits. The developer writes `docs/idea.md`, then uses the Agent Talk CLI or UI to continue.
 
-## Example(plan-initial.md)
+## Example: `plan-initial.toml`
 
 ```toml
 version = 1
@@ -22,15 +22,7 @@ id = "specify"
 executor = "agent"
 prompts = [
   { path = "prompts/plan/create-specification-from-idea-4e7a59441591.md" },
-  """
-Write docs/spec.md for the first version of Agent Talk. Give each requirement
-a stable ID and a Given/When/Then scenario. Cover these outcomes:
-- The CLI, API and UI each expose enabled projects and task state.
-- After a failed review, revision and approval, SQLite retains both attempts,
-  the findings, revised input and accepted Markdown.
-- A developer can extract comparable GEPA examples without external logs
-  or running an optimization search.
-""",
+  "Write the first-version specification to docs/spec.md using the reviewed docs/idea.md.",
 ]
 files = [{ path = "docs/idea.md" }]
 write_paths = ["docs/spec.md"]
@@ -44,12 +36,7 @@ id = "plan"
 executor = "agent"
 prompts = [
   { path = "prompts/plan/translate-spec-to-plan-eba0ea185c18.md" },
-  """
-Write docs/plan.toml for the approved specification. Use docs/plan.md as a
-format reference. Map each requirement ID to a task in its prompt and give
-each scenario an observable check. Keep dependencies acyclic and retries
-bounded. Include GEPA example extraction, not prompt optimization runs.
-""",
+  "Write the implementation plan for docs/spec.md to docs/plan.toml. Follow the task definition in docs/plan.md. Put requirement IDs and acceptance criteria in the relevant agent prompts.",
 ]
 files = [{ path = "docs/spec.md" }, { path = "docs/plan.md" }]
 write_paths = ["docs/plan.toml"]
