@@ -1,10 +1,10 @@
 # Agent Talk
 
-Agent Talk orchestrates agents that develop and deploy software.
+Agent Talk is an instrumentation and optimization system for agentic work, with orchestration as its data collection mechanism.
 
 ## Problem
 
-Generating AI slop is easy. Complex workflows can stall development and hide where agents waste time.
+When an agentic workflow stalls, a solo developer needs to know which tasks took repeated attempts, why they failed, and which prompts were used. Without that history, it is hard to tell whether a prompt change actually helped.
 
 ## Desired outcome
 
@@ -12,11 +12,17 @@ Break work into small, atomic tasks that agents can complete reliably with low r
 
 ## First version
 
-Agent Talk helps solo developers orchestrate agentic work. The developer starts with a natural-language idea and uses a review prompt to give it structure.
+The primary deliverable is a SQLite database of structured execution history that serves as the data source for GEPA.
 
-The developer approves each workflow transition. Each workflow defines its own deliverable, from a Markdown artifact to a deployed system.
+The minimum end-to-end workflow is idea review. A solo developer submits a natural-language idea. An agent applies a versioned review prompt and returns either a reviewed Markdown idea or questions about missing information. The developer answers the questions and repeats the review until the idea passes. The developer approves each workflow transition.
 
-The first version succeeds when developers can list Agent Talk-enabled projects and track the current state of each task through the CLI, API, and UI. Execution history is sufficient for later optimization.
+Other workflows define their own deliverables. Implementing and deploying software are not required to demonstrate the first version.
+
+### Success criteria
+
+- Through each of the CLI, API, and UI, a developer can list Agent Talk-enabled projects and inspect the current state of each task.
+- After an idea fails review and then passes, the developer can retrieve the reviewed Markdown and inspect both attempts in SQLite, including the original findings and the revised input.
+- The developer can prepare evaluation examples for GEPA from those records without reconstructing the run from external logs.
 
 ## Implementation
 
@@ -26,8 +32,10 @@ Markdown prompts define behavior. TOML tasks define execution. Workflows compose
 
 A small Elixir executor runs the plan using the Codex CLI, commands, or human input. If verification or review fails, the workflow sends the findings back to implementation.
 
-Each attempt records the input, output, tool calls, elapsed time, token usage when available, and an `OK` or `ERR` result.
+SQLite links each attempt to its project, workflow run, task, and prompt version when applicable. It retains the exact prompt text, input, output, acceptance criteria, review or verification feedback, tool calls, elapsed time, token usage when available, and an `OK` or `ERR` result. Retries preserve earlier attempts.
 
 ### Optimization loop
 
-Runs separately. It uses execution history to evaluate prompt changes for future plans. For example, which prompt helps agents pass verification more often on the first attempt?
+Optimization runs separately from execution. The developer inspects execution history to decide what to optimize, starting with prompts. Idea review is the minimum workflow to instrument, not a predetermined optimization target.
+
+The first version must support selecting comparable attempts from SQLite and extracting their inputs, prompt versions, outputs, evaluation criteria, results, and feedback for GEPA. Once enough examples exist, GEPA can propose prompt changes and evaluate them against a baseline. Running that search or demonstrating an improvement is not a first-version requirement.
