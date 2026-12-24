@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1190" width="1600" height="1190" role="img" aria-labelledby="title desc">
+  <title id="title">Agent Talk on a single laptop</title>
+  <desc id="desc">A developer starts a reviewed plan. One local Elixir node resolves repository inputs and runs Pi sessions, commands and human decisions. It records each attempt in SQLite. Separately, GEPA reads the pinned prompts and local execution history. A proposed prompt change goes to a pull request for human review, never into a running plan.</desc>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="#353a42"/></pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#dbcfa7"/></marker>
+    <style>
+      text {font: 19px Arial, Helvetica, sans-serif; fill:#bbc1cb}
+      .h {font-size:26px;font-weight:bold;fill:#e6e8ec}
+      .main {font-size:46px;font-weight:bold;fill:#e6e8ec}
+      .sub {font-size:21px}
+      .label,.code,.small,.dark {font-family:'SFMono-Regular',Consolas,monospace}
+      .label,.dark {font-size:15px;letter-spacing:1px;font-weight:bold;fill:#dbcfa7}
+      .dark {fill:#171a1d}
+      .code {font-size:18px;fill:#e6e8ec}
+      .small {font-size:16px;fill:#bbc1cb}
+      .accent {fill:#dbcfa7}
+      .muted {fill:#8f97a4}
+      .center {text-anchor:middle}
+      .frame {fill:#171a1d;stroke:#545b66;stroke-width:1.6}
+      .icon,.edge,.opt {fill:none;stroke:#dbcfa7;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+      .edge,.opt {marker-end:url(#arrow)}
+      .opt {stroke-dasharray:7 7}
+      .rule {stroke:#353a42;stroke-width:2;fill:none}
+    </style>
+  </defs>
+  <rect width="1600" height="1190" fill="#121416"/>
+  <g id="heading">
+  <text x="48" y="46" class="label">AGENT TALK / PROPOSED ARCHITECTURE</text>
+  <text x="46" y="102" class="main">Agent Talk on a single laptop</text>
+  <text x="48" y="142" class="sub">Elixir runs the plan. SQLite keeps the evidence. Prompt changes go through review.</text>
+  <path class="edge" d="M1150 62h60"/>
+  <text x="1228" y="68" class="">Task execution</text>
+  <path class="opt" d="M1150 105h60"/>
+  <text x="1228" y="111" class="">Optional optimization</text>
+  </g>
+  <g id="laptop">
+  <rect x="316" y="185" width="1238" height="914" rx="32" fill="#202328" stroke="#606976" stroke-width="2"/>
+  <rect x="335" y="207" width="1200" height="871" rx="18" fill="#171a1d" stroke="#121416" stroke-width="3"/>
+  <rect x="335" y="207" width="1200" height="871" rx="18" fill="url(#grid)"/>
+  <circle cx="935" cy="196" r="4" fill="#8f97a4"/>
+  <path d="M278 1099H1590V1110Q1581 1137 1524 1137H344Q295 1137 278 1110Z" fill="#353a42" stroke="#606976" stroke-width="2"/>
+  <path d="M822 1099H1048L1034 1114H836Z" fill="#171a1d"/>
+  <text x="366" y="245" class="label">LOCAL WORKTREE</text>
+  <text x="1300" y="245" class="label">ONE ELIXIR NODE</text>
+  </g>
+  <g id="developer">
+  <circle cx="139" cy="274" r="72" fill="#171a1d" stroke="#353a42" stroke-width="2"/>
+  <circle cx="139" cy="256" r="22" class="icon"/>
+  <path class="icon" d="M95 316Q97 290 125 288H153Q181 290 183 316Z"/>
+  <text x="139" y="390" class="h center">Developer</text>
+  <text x="139" y="426" class="center">Starts a reviewed plan.</text>
+  <text x="139" y="454" class="center">Approves releases.</text>
+  <path class="edge" d="M211 274H935V336"/>
+  <rect x="474" y="256" width="239" height="35" rx="5" fill="#171a1d"/>
+  <text x="594" y="279" class="label center">RUN PLAN.TOML</text>
+  </g>
+  <g id="repository">
+  <path d="M362 347Q362 335 374 335H487L512 358H654Q666 358 666 370V696Q666 708 654 708H374Q362 708 362 696Z" class="frame"/>
+  <text x="382" y="393" class="h">Git repository</text>
+  <path class="rule" d="M362 413H666"/>
+  <text x="382" y="442" class="code">agent-talk.toml</text>
+  <text x="382" y="465" class="">Workflow descriptions</text>
+  <text x="382" y="497" class="code">spec.toml</text>
+  <text x="382" y="520" class="">Requirements and scenarios</text>
+  <text x="382" y="552" class="code">plan.toml</text>
+  <text x="382" y="575" class="">Tasks and model selection</text>
+  <text x="382" y="607" class="code">prompts/**/*.md</text>
+  <text x="382" y="630" class="">Pinned by content hash</text>
+  <text x="382" y="662" class="code">Source files</text>
+  <text x="382" y="685" class="">Current worktree</text>
+  </g>
+  <g id="elixir">
+  <rect x="728" y="338" width="416" height="370" rx="10" fill="#171a1d" stroke="#bba86d" stroke-width="2"/>
+  <path fill="#dbcfa7" d="M728 350Q728 338 740 338H1132Q1144 338 1144 350V390H728Z"/>
+  <text x="750" y="370" class="dark">AGENT TALK / ELIXIR</text>
+  <path class="edge" d="M666 516H725"/>
+  <text x="750" y="430" class="h">Task dispatch</text>
+  <text x="750" y="463" class="">Run tasks when dependencies pass.</text>
+  <text x="750" y="491" class="">Apply timeouts and retry limits.</text>
+  <path class="rule" d="M750 512H1122"/>
+  <text x="750" y="543" class="label">AGENT TASKS ONLY</text>
+  <text x="750" y="576" class="h">Precise context</text>
+  <text x="750" y="603" class="">Full files, interfaces or line ranges.</text>
+  <text x="750" y="641" class="h">Prompt assembly</text>
+  <text x="750" y="668" class="">Combine prompts, instructions, context,</text>
+  <text x="750" y="693" class="">requirements and retry findings.</text>
+  </g>
+  <g id="tasks">
+  <rect x="1206" y="338" width="302" height="370" rx="10" fill="#121416" stroke="#545b66" stroke-width="1.6"/>
+  <circle cx="1229" cy="361" r="4" fill="#8f97a4"/>
+  <circle cx="1248" cy="361" r="4" fill="#8f97a4"/>
+  <circle cx="1267" cy="361" r="4" fill="#8f97a4"/>
+  <text x="1304" y="366" class="label">TASK TYPES</text>
+  <path class="rule" d="M1206 386H1508M1226 509H1488M1226 607H1488"/>
+  <text x="1226" y="418" class="label">AGENT</text>
+  <text x="1226" y="449" class="h">Pi session</text>
+  <text x="1226" y="476" class="">Use the selected provider,</text>
+  <text x="1226" y="499" class="">model and thinking level.</text>
+  <text x="1226" y="541" class="label">COMMAND</text>
+  <text x="1226" y="578" class="code">$ mise run verify</text>
+  <text x="1226" y="638" class="label">HUMAN</text>
+  <text x="1226" y="675" class="">Wait for a decision.</text>
+  <path class="edge" d="M1144 426H1204"/>
+  <path class="edge" d="M1206 684H1146"/>
+  </g>
+  <g id="instrumentation">
+  <path class="edge" d="M936 708V755H1197V810"/>
+  <rect x="972" y="737" width="198" height="36" rx="4" fill="#171a1d"/>
+  <text x="1071" y="761" class="label center">INSTRUMENTATION</text>
+  </g>
+  <g id="sqlite">
+  <path d="M968 841V1000C968 1054 1500 1054 1500 1000V841Z" fill="#171a1d" stroke="#bba86d" stroke-width="2"/>
+  <ellipse cx="1234" cy="841" rx="266" ry="28" fill="#25292f" stroke="#bba86d" stroke-width="2"/>
+  <text x="1234" y="848" class="label center">SQLITE / LOCAL EXECUTION HISTORY</text>
+  <text x="1000" y="906" class="h">One record per attempt</text>
+  <text x="1000" y="939" class="">Task, revision, prompt IDs, model and context</text>
+  <text x="1000" y="969" class="">Status, evidence, duration, tokens and cost</text>
+  <text x="1000" y="1004" class="small accent">T2  /  attempt 2  /  passed  /  8.4 s</text>
+  </g>
+  <g id="optimization">
+  <path class="opt" d="M514 708V814"/>
+  <rect x="406" y="743" width="216" height="34" rx="4" fill="#171a1d"/>
+  <text x="514" y="766" class="label center">PINNED PROMPTS</text>
+  <rect x="362" y="816" width="429" height="225" rx="10" fill="#171a1d" stroke="#bba86d" stroke-width="2" stroke-dasharray="7 6"/>
+  <text x="386" y="851" class="label">OPTIONAL / SEPARATE PROCESS</text>
+  <text x="386" y="895" class="h">GEPA prompt optimization</text>
+  <text x="386" y="933" class="">Use past attempts to propose a change.</text>
+  <text x="386" y="964" class="">Test the candidate on unseen cases.</text>
+  <text x="386" y="995" class="">Compare quality, cost and review time.</text>
+  <path class="opt" d="M968 926H794"/>
+  <text x="879" y="910" class="label center">HISTORY</text>
+  <path class="opt" d="M362 926H264"/>
+  <text x="312" y="906" class="label center">OPEN PR</text>
+  </g>
+  <g id="review">
+  <rect x="20" y="811" width="242" height="231" rx="10" fill="#171a1d" stroke="#bba86d" stroke-width="1.6"/>
+  <circle cx="53" cy="846" r="5" class="icon"/>
+  <circle cx="53" cy="883" r="5" class="icon"/>
+  <circle cx="84" cy="883" r="5" class="icon"/>
+  <path class="icon" d="M53 851V878M84 878V858Q84 845 68 845M75 838L68 845L75 852"/>
+  <text x="103" y="867" class="label">GIT / PR</text>
+  <text x="39" y="925" class="h">Pull request</text>
+  <text x="39" y="961" class="">New prompt version</text>
+  <text x="39" y="989" class="">and comparison</text>
+  <text x="39" y="1017" class="">against the original.</text>
+  <path class="opt" d="M139 811V500"/>
+  <rect x="25" y="590" width="230" height="121" rx="0" fill="#121416"/>
+  <text x="139" y="619" class="label center">OWNER REVIEW</text>
+  <text x="139" y="654" class="center">Merge or reject.</text>
+  <text x="139" y="683" class="center">Future plans only.</text>
+  </g>
+</svg>
