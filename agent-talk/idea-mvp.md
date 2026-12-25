@@ -30,7 +30,7 @@ Markdown prompts define behavior. TOML tasks define execution. Workflows compose
 
 ### Execution loop
 
-The developer writes `docs/idea.md`, then advances one task at a time through the Agent Talk CLI or UI. A small Elixir executor runs each task using the Codex CLI or a local command. If verification or review fails, the workflow sends the findings back to implementation.
+The developer writes `docs/idea.md`, then advances one task at a time through the Agent Talk CLI or UI. A small Elixir executor runs agent tasks through the Pi CLI and local commands directly. By default, Pi uses `gpt-6.3-astra` with `medium` thinking. If verification or review fails, the workflow sends the findings back to implementation.
 
 SQLite links each attempt to its project, workflow run, task, and prompt version when applicable. It retains the exact prompts and their criteria, input, output, file changes, review or verification feedback, tool calls, elapsed time, token usage when available, and an `OK` or `ERR` result. Retries preserve earlier attempts.
 

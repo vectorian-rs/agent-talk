@@ -52,7 +52,7 @@ Run each scenario in this section through the CLI, API and UI independently.
 
 ## Implementation constraints
 
-Markdown prompts define behavior and acceptance criteria. TOML tasks define execution. A small Elixir executor runs agent tasks through the Codex CLI and local commands directly. SQLite stores the structured history, including `OK` or `ERR` for each attempt. Optimization runs separately from execution.
+Markdown prompts define behavior and acceptance criteria. TOML tasks define execution. A small Elixir executor runs agent tasks through the Pi CLI and local commands directly. The default model is `gpt-6.3-astra` and the default thinking level is `medium`. SQLite stores the structured history, including `OK` or `ERR` for each attempt. Optimization runs separately from execution.
 
 ## Open questions
 
