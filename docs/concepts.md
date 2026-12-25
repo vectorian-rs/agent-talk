@@ -1,17 +1,8 @@
 # Concepts
 
-The following concepts are important for Agent Talk:
-
-- Spec
-- Prompt
-- Task
-- Workflow
-- Execution plan
-- Run
-- Phase
-- Executor
-
 ## Spec
+
+A specification (spec) describes what a feature must do and how to check it. Each requirement has an ID and at least one acceptance scenario.
 
 ## Prompt
 
@@ -19,54 +10,60 @@ A prompt tells an agent what to do and how to judge the result. It can be inline
 
 ## Task
 
-A task is the smallest unit of work the executor can run. It defines one outcome, the inputs needed to produce it and the files it may change. A task runs either an agent with a prompt or a command.
+A task is the smallest unit of work the executor can run and check separately. It specifies one result, the inputs and the files it can change.
 
-For example, the idea review task supplies the draft to the agent for review. It grants no write access, so the agent reports gaps without editing the draft.
+The executor gives a prompt to an agent or runs a command. For example, the idea review task lets the agent read the draft and report gaps without changing the draft.
 
-### Task fields in TOML
+## Workflow
 
-Each `[[tasks]]` entry defines one task. Only `on_failure` and `additional_prompts` are optional among the fields that apply to its executor. Tasks can also override execution plan defaults.
+A workflow is a reusable group of tasks that produce one result. Each task belongs to one workflow.
+
+For example, a backend workflow implements a change, runs tests and reviews the code. If a check fails, the implementation task gets the findings on the next attempt.
+
+## Execution plan
+
+An execution plan lists the workflows, tasks and execution settings for one feature. One GitHub issue tracks the plan. One pull request (PR) delivers the feature.
+
+Task dependencies determine which tasks can start. Failure transitions identify which task to repeat after a failed check.
+
+You can revise the plan without changing how the executor runs it. Each task execution uses the plan revision in effect when the task starts.
+
+## Run
+
+A workflow run includes all attempts to complete its tasks. A retry creates a new attempt and preserves the previous result.
+
+[Instrumentation](instrumentation.md) records each attempt in SQLite. It links the inputs, output and verdict to the task, run and plan revision.
+
+## Phase
+
+A phase groups workflows by purpose. The three phases are Plan, Build and Deploy.
+
+For example, the Build phase groups frontend, backend and infrastructure workflows. Integration tests start after all three workflows pass their checks.
+
+## Executor
+
+You give instructions and approvals to an agent. The agent can call the Agent Talk API. Your decisions are not tasks.
+
+The executor runs the tasks in the plan. It checks dependencies and approvals before it starts each task. It runs independent tasks in parallel up to a fixed limit. It records each result and waits for your approval before a retry.
+
+## Execution settings in TOML
+
+The plan sets a fixed limit on parallel tasks with `max_concurrent_tasks`. Tasks can override the default harness, model, reasoning effort, timeout and attempt limit.
+
+`timeout_seconds` limits each attempt. `max_attempts` counts the first attempt and all retries.
+
+## Task fields in TOML
+
+Each `[[tasks]]` entry defines one task. Only `on_failure` and `additional_prompts` are optional for the task types they apply to.
 
 | Field                | TOML type          | Applies to | Purpose                                                                                                   |
 | -------------------- | ------------------ | ---------- | --------------------------------------------------------------------------------------------------------- |
 | `id`                 | String             | Both       | Identify the task uniquely within the plan.                                                               |
 | `executor`           | String             | Both       | Select `agent` or `command`.                                                                              |
-| `depends_on`         | String array       | Both       | Require successful completion of these task IDs. An empty array starts a branch.                          |
+| `depends_on`         | String array       | Both       | List the tasks that must pass first. An empty array means no prerequisites.                               |
 | `on_failure`         | String             | Both       | Name the task to offer after failure. Omit to stop for inspection.                                        |
 | `write_paths`        | String array       | Both       | Allow changes only to these project paths. An empty array means read-only.                                |
 | `prompt`             | String or table    | Agent      | Primary instruction: inline text or a `{ path }` reference to a complete Markdown file.                   |
 | `additional_prompts` | Array              | Agent      | Additional instructions in order, each in the same format as `prompt`. Defaults to `[]`.                  |
 | `files`              | Inline table array | Agent      | Supply ordered project paths with optional inclusive line ranges. Use an empty array for no file context. |
 | `command`            | String array       | Command    | Run the executable and arguments from the project root without a shell.                                   |
-
-## Workflow
-
-A workflow template groups related tasks for reuse. Each workflow in an execution plan is a concrete instance that delivers one change through one pull request (PR). Each task belongs to one workflow. When the PR merges, all tasks in that workflow move from `TBD` to `DONE`.
-
-A workflow lists its task IDs. `depends_on` identifies prerequisites. `on_failure` identifies the task to repeat after a failed check.
-
-For example, a planning workflow reviews an idea, writes a spec and verifies the resulting implementation plan. One PR delivers the reviewed artifacts.
-
-## Execution plan
-
-An execution plan is a TOML file listing workflows, task dependencies and retry rules for a scope of work, such as an MVP. It sets defaults for the harness, model, reasoning effort, timeout and maximum executions per task.
-
-A task inherits each setting it does not override. `timeout_seconds` limits one execution. `max_attempts` includes the first execution and all retries.
-
-One GitHub issue tracks the plan. Each workflow has a checklist item linked to its PR. The issue shows progress as workflows merge.
-
-## Run
-
-An execution is a single run of a task. A retry creates a new execution and preserves the previous result. For example, a review that returns `ERR` and a second review that returns `OK` after revision are two executions of the same task.
-
-[Instrumentation](instrumentation.md) records each execution in SQLite. It captures the resolved instructions, file context, settings, tool calls, output, file changes, elapsed time, token usage when available and verdict. An `OK` verdict can unblock the next task, but only a merged PR marks the work `DONE`.
-
-## Phase
-
-A phase groups workflows by purpose. Plan, Build and Deploy are suggested phases. For example, the Build phase might include separate workflows for the API and CLI. Task dependencies, not phase names, determine execution order.
-
-## Executor
-
-The executor is the component that runs tasks at the developer's request through the CLI or UI. It checks dependencies, resolves settings and inputs, invokes the agent harness or command, enforces limits and records the execution. The developer approves each transition, including retries.
-
-For example, when a review returns `ERR`, the executor shows the findings and waits for the developer to request another review.
