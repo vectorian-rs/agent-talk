@@ -6,7 +6,7 @@ Without a clear structure, the AI must guess what matters most. This reduces the
 
 ## The idea
 
-A simple workflow that records each step helps us find where the work goes wrong. We can use these records to improve the workflow as the project develops.
+A simple workflow with instrumentation makes it obvious where the work goes wrong. We can use these records to improve the workflow as the project develops.
 
 ## The solution
 
@@ -37,6 +37,10 @@ A specification (spec) describes what the system must do and how to check it. Fu
 - **FR:** The CLI lists enabled projects.
 - **NFR:** For 100 enabled projects, the CLI returns the list within one second.
 
-## Workflow (??)
+## Workflow
 
-## Phase (??)
+A workflow is a reusable **container** that groups tasks needed to achieve one result. For example, `implement-backend-feature` groups the tasks needed to build and check a backend feature.
+
+## Phase
+
+A phase is a **container** that groups related workflows by purpose. For example, the build phase groups frontend and backend workflows and their tasks.
