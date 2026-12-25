@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1190" width="1600" height="1190" role="img" aria-labelledby="title desc">
   <title id="title">Agent Talk on a single laptop</title>
-  <desc id="desc">A developer starts a reviewed plan. One local Elixir node resolves repository inputs and runs Pi sessions, commands and human decisions. It records each attempt in SQLite. Separately, GEPA reads the pinned prompts and local execution history. A proposed prompt change goes to a pull request for human review, never into a running plan.</desc>
+  <desc id="desc">The developer gives instructions and approvals to an agent. The agent can call the Agent Talk API. One local Elixir node runs Pi sessions and commands in parallel up to the plan limit. SQLite records each attempt and its plan revision. A separate GEPA process proposes prompt changes for review.</desc>
   <defs>
     <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="#353a42"/></pattern>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#dbcfa7"/></marker>
@@ -49,11 +49,14 @@
   <circle cx="139" cy="256" r="22" class="icon"/>
   <path class="icon" d="M95 316Q97 290 125 288H153Q181 290 183 316Z"/>
   <text x="139" y="390" class="h center">Developer</text>
-  <text x="139" y="426" class="center">Starts a reviewed plan.</text>
+  <text x="139" y="426" class="center">Instructs the agent.</text>
   <text x="139" y="454" class="center">Approves releases.</text>
-  <path class="edge" d="M211 274H935V336"/>
-  <rect x="474" y="256" width="239" height="35" rx="5" fill="#171a1d"/>
-  <text x="594" y="279" class="label center">RUN PLAN.TOML</text>
+  <path class="edge" d="M211 274H449"/>
+  <rect x="452" y="252" width="166" height="44" rx="6" class="frame"/>
+  <text x="535" y="280" class="label center">AGENT</text>
+  <path class="edge" d="M618 274H935V336"/>
+  <rect x="681" y="256" width="188" height="35" rx="5" fill="#171a1d"/>
+  <text x="775" y="279" class="label center">AGENT TALK API</text>
   </g>
   <g id="repository">
   <path d="M362 347Q362 335 374 335H487L512 358H654Q666 358 666 370V696Q666 708 654 708H374Q362 708 362 696Z" class="frame"/>
@@ -61,10 +64,10 @@
   <path class="rule" d="M362 413H666"/>
   <text x="382" y="442" class="code">agent-talk.toml</text>
   <text x="382" y="465" class="">Workflow descriptions</text>
-  <text x="382" y="497" class="code">spec.toml</text>
-  <text x="382" y="520" class="">Requirements and scenarios</text>
-  <text x="382" y="552" class="code">plan.toml</text>
-  <text x="382" y="575" class="">Tasks and model selection</text>
+  <text x="382" y="497" class="code">idea.md, spec.toml</text>
+  <text x="382" y="520" class="code">design.md, contracts/</text>
+  <text x="382" y="552" class="code">execution-plan.toml</text>
+  <text x="382" y="575">Workflows, tasks and limits</text>
   <text x="382" y="607" class="code">prompts/**/*.md</text>
   <text x="382" y="630" class="">Pinned by content hash</text>
   <text x="382" y="662" class="code">Source files</text>
@@ -75,9 +78,10 @@
   <path fill="#dbcfa7" d="M728 350Q728 338 740 338H1132Q1144 338 1144 350V390H728Z"/>
   <text x="750" y="370" class="dark">AGENT TALK / ELIXIR</text>
   <path class="edge" d="M666 516H725"/>
-  <text x="750" y="430" class="h">Task dispatch</text>
-  <text x="750" y="463" class="">Run tasks when dependencies pass.</text>
-  <text x="750" y="491" class="">Apply timeouts and retry limits.</text>
+  <text x="750" y="420" class="h">Task execution</text>
+  <text x="750" y="447">Check dependencies and approvals.</text>
+  <text x="750" y="474">Limit the number of parallel tasks.</text>
+  <text x="750" y="501">Apply timeouts and retry limits.</text>
   <path class="rule" d="M750 512H1122"/>
   <text x="750" y="543" class="label">AGENT TASKS ONLY</text>
   <text x="750" y="576" class="h">Precise context</text>
@@ -92,15 +96,15 @@
   <circle cx="1248" cy="361" r="4" fill="#8f97a4"/>
   <circle cx="1267" cy="361" r="4" fill="#8f97a4"/>
   <text x="1304" y="366" class="label">TASK TYPES</text>
-  <path class="rule" d="M1206 386H1508M1226 509H1488M1226 607H1488"/>
+  <path class="rule" d="M1206 386H1508M1226 547H1488"/>
   <text x="1226" y="418" class="label">AGENT</text>
   <text x="1226" y="449" class="h">Pi session</text>
   <text x="1226" y="476" class="">Use the selected provider,</text>
   <text x="1226" y="499" class="">model and thinking level.</text>
-  <text x="1226" y="541" class="label">COMMAND</text>
-  <text x="1226" y="578" class="code">$ mise run verify</text>
-  <text x="1226" y="638" class="label">HUMAN</text>
-  <text x="1226" y="675" class="">Wait for a decision.</text>
+  <text x="1226" y="579" class="label">COMMAND</text>
+  <text x="1226" y="610" class="h">Local command</text>
+  <text x="1226" y="637">Run without a shell.</text>
+  <text x="1226" y="668" class="code">$ mise run verify</text>
   <path class="edge" d="M1144 426H1204"/>
   <path class="edge" d="M1206 684H1146"/>
   </g>
@@ -114,7 +118,7 @@
   <ellipse cx="1234" cy="841" rx="266" ry="28" fill="#25292f" stroke="#bba86d" stroke-width="2"/>
   <text x="1234" y="848" class="label center">SQLITE / LOCAL EXECUTION HISTORY</text>
   <text x="1000" y="906" class="h">One record per attempt</text>
-  <text x="1000" y="939" class="">Task, revision, prompt IDs, model and context</text>
+  <text x="1000" y="939" class="">Task, plan revision, prompts, model and context</text>
   <text x="1000" y="969" class="">Status, evidence, duration, tokens and cost</text>
   <text x="1000" y="1004" class="small accent">T2  /  attempt 2  /  passed  /  8.4 s</text>
   </g>
