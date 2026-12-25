@@ -1,8 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1690" width="1480" height="1690" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1820" width="1480" height="1820" role="img" aria-labelledby="title desc">
   <title id="title">Agent Talk: Plan, Build, Deploy</title>
-  <desc
-    id="desc"
-  >Review the plan against the spec. Run three development workflows in parallel. Failed verification or review returns to implementation. After all reviews pass, deploy to dev and run a smoke test. Roll back on failure. On success, approve the release before a human deploys to prod.</desc>
+  <desc id="desc">Review the idea, write the spec and define the contracts. Generate and review the plan. Run independent build workflows in parallel up to the plan limit. Check the combined feature and the environment before deployment. Test the release in dev before the developer approves production. Roll back a failed release in either environment.</desc>
   <defs>
     <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="#353a42" /></pattern>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#dbcfa7" /></marker>
@@ -22,56 +20,66 @@
       .tag { font: bold 15px monospace; letter-spacing: 1px; fill: #dbcfa7; text-anchor: middle }
     </style>
   </defs>
-  <rect width="1480" height="1690" fill="#121416" />
+  <rect width="1480" height="1820" fill="#121416" />
   <text x="44" y="46" class="label">AGENT TALK / WORKFLOWS</text>
   <text x="42" y="101" style="font-size:46px">From idea to production</text>
   <rect class="stage" x="40" y="132" width="1400" height="254" rx="12" />
   <rect x="41" y="133" width="1398" height="252" rx="12" fill="url(#dots)" />
   <text x="68" y="168" class="label">01 / PLAN</text>
-  <rect class="stage" x="40" y="454" width="1400" height="692" rx="12" />
-  <rect x="41" y="455" width="1398" height="690" rx="12" fill="url(#dots)" />
+  <rect class="stage" x="40" y="454" width="1400" height="818" rx="12" />
+  <rect x="41" y="455" width="1398" height="816" rx="12" fill="url(#dots)" />
   <text x="68" y="490" class="label">02 / BUILD</text>
-  <rect class="stage" x="40" y="1246" width="1400" height="412" rx="12" />
-  <rect x="41" y="1247" width="1398" height="410" rx="12" fill="url(#dots)" />
-  <text x="68" y="1282" class="label">03 / DEPLOY</text>
-  <path class="line flow" d="M370 260h50" />
-  <path class="line flow" d="M714 260h50" />
-  <path class="line flow" d="M1058 260h50" />
-  <g transform="translate(78 190)">
-    <rect class="box" width="292" height="140" rx="7" />
-    <path stroke="#353a42" d="M1 38H291" />
-  <text x="18" y="25" class="label">INPUT</text>
-  <text x="18" y="71" class="title">Idea.md</text>
-  <text x="18" y="100" class="note">Problem, motivation and</text>
-  <text x="18" y="125" class="note">desired outcome.</text>
+  <text x="1004" y="490" class="note">Run tasks in parallel up to the plan limit.</text>
+  <rect class="stage" x="40" y="1320" width="1400" height="468" rx="12" />
+  <rect x="41" y="1321" width="1398" height="466" rx="12" fill="url(#dots)" />
+  <text x="68" y="1356" class="label">03 / DEPLOY</text>
+  <path class="line flow" d="M316 260h30" />
+  <path class="line flow" d="M588 260h30" />
+  <path class="line flow" d="M860 260h30" />
+  <path class="line flow" d="M1132 260h30" />
+  <g transform="translate(76 190)">
+    <rect class="box" width="240" height="140" rx="7" />
+    <path stroke="#353a42" d="M1 38H239" />
+    <text x="14" y="25" class="label">INPUT / idea.md</text>
+    <text x="14" y="71">Review the idea</text>
+    <text x="14" y="100" class="note">Check the problem</text>
+    <text x="14" y="125" class="note">and expected result.</text>
   </g>
-  <g transform="translate(422 190)">
-    <rect class="box" width="292" height="140" rx="7" />
-    <path stroke="#353a42" d="M1 38H291" />
-  <text x="18" y="25" class="label">REQUIREMENTS</text>
-  <text x="18" y="71" class="title">Spec.toml</text>
-  <text x="18" y="100" class="note">Features, requirements</text>
-  <text x="18" y="125" class="note">and acceptance scenarios.</text>
+  <g transform="translate(348 190)">
+    <rect class="box" width="240" height="140" rx="7" />
+    <path stroke="#353a42" d="M1 38H239" />
+    <text x="14" y="25" class="label">SPEC / spec.toml</text>
+    <text x="14" y="71">Write the spec</text>
+    <text x="14" y="100" class="note">Define requirements</text>
+    <text x="14" y="125" class="note">and acceptance tests.</text>
   </g>
-  <g transform="translate(766 190)">
-    <rect class="box" width="292" height="140" rx="7" />
-    <path stroke="#353a42" d="M1 38H291" />
-  <text x="18" y="25" class="label">PLAN</text>
-  <text x="18" y="71" class="title">Plan.toml</text>
-  <text x="18" y="100" class="note">Tasks, dependencies,</text>
-  <text x="18" y="125" class="note">prompts and file references.</text>
+  <g transform="translate(620 190)">
+    <rect class="box" width="240" height="140" rx="7" />
+    <path stroke="#353a42" d="M1 38H239" />
+    <text x="14" y="25" class="label">TECHNICAL DESIGN</text>
+    <text x="14" y="71">Define contracts</text>
+    <text x="14" y="100" class="note">Specify the API, image,</text>
+    <text x="14" y="125" class="note">storage and static files.</text>
   </g>
-  <g transform="translate(1110 190)">
-    <rect class="box" width="292" height="140" rx="7" />
-    <path fill="#dbcfa7" d="M0 7Q0 0 7 0H285Q292 0 292 7V38H0Z" />
-  <text x="18" y="25" class="label ink">REVIEW</text>
-  <text x="18" y="71" class="title">Review plan</text>
-  <text x="18" y="100" class="note">Check coverage, task order</text>
-  <text x="18" y="125" class="note">and context against the spec.</text>
+  <g transform="translate(892 190)">
+    <rect class="box" width="240" height="140" rx="7" />
+    <path stroke="#353a42" d="M1 38H239" />
+    <text x="14" y="25" class="label">EXECUTION PLAN</text>
+    <text x="14" y="71">Generate the plan</text>
+    <text x="14" y="100" class="note">Write tasks and limits</text>
+    <text x="14" y="125" class="note">to execution-plan.toml.</text>
   </g>
-  <path class="line retry flow" d="M1180 330V358H912V332" />
-  <rect x="997" y="345" width="98" height="26" rx="5" fill="#121416" />
-  <text x="1046" y="363" class="tag">REVISE</text>
+  <g transform="translate(1164 190)">
+    <rect class="box" width="240" height="140" rx="7" />
+    <path fill="#dbcfa7" d="M0 7Q0 0 7 0H233Q240 0 240 7V38H0Z" />
+    <text x="14" y="25" class="label ink">REVIEW</text>
+    <text x="14" y="71">Review the plan</text>
+    <text x="14" y="100" class="note">Check coverage, task</text>
+    <text x="14" y="125" class="note">order and inputs.</text>
+  </g>
+  <path class="line retry flow" d="M1236 330V358H1012V332" />
+  <rect x="1075" y="345" width="98" height="26" rx="5" fill="#121416" />
+  <text x="1124" y="363" class="tag">REVISE</text>
   <path class="line " d="M1332 330V420H292" />
   <rect x="976" y="407" width="168" height="26" rx="5" fill="#121416" />
   <text x="1060" y="425" class="tag">PLAN APPROVED</text>
@@ -85,8 +93,8 @@
     <path stroke="#353a42" d="M1 38H337" />
   <text x="18" y="25" class="label">T1 / AGENT</text>
   <text x="18" y="71" class="title">Implement backend</text>
-  <text x="18" y="100" class="note">Ponytail.md + Elixir.md</text>
-  <text x="18" y="125" class="note">Selected source files</text>
+  <text x="18" y="100" class="note">Elixir API and Docker image</text>
+  <text x="18" y="125" class="note">API, image and storage contracts</text>
   </g>
   <path class="line flow" d="M269 712v54" />
   <g transform="translate(100 768)">
@@ -102,13 +110,13 @@
     <path stroke="#353a42" d="M1 38H337" />
   <text x="18" y="25" class="label">T3 / AGENT</text>
   <text x="18" y="71" class="title">Review backend</text>
-  <text x="18" y="100" class="note">Simplicity.md + Elixir.md</text>
-  <text x="18" y="125" class="note">Diff and worktree</text>
+  <text x="18" y="100" class="note">Check the API and image.</text>
+  <text x="18" y="125" class="note">Report any contract mismatch.</text>
   </g>
   <path class="line retry flow" d="M438 1012H474V640H440" />
   <path class="line retry" d="M438 826h36" />
   <circle cx="474" cy="826" r="4" fill="#dbcfa7" />
-  <path class="line " d="M269 1084V1196" />
+  <path class="line" d="M269 1084V1196" />
   <rect class="boundary" x="524" y="510" width="432" height="610" rx="10" />
   <text x="544" y="541" class="workflow">develop-frontend</text>
   <path class="line flow" d="M740 420V508" />
@@ -118,8 +126,8 @@
     <path stroke="#353a42" d="M1 38H337" />
   <text x="18" y="25" class="label">T4 / AGENT</text>
   <text x="18" y="71" class="title">Implement frontend</text>
-  <text x="18" y="100" class="note">Ponytail.md + TypeScript.md</text>
-  <text x="18" y="125" class="note">Selected source files</text>
+  <text x="18" y="100" class="note">Astro frontend</text>
+  <text x="18" y="125" class="note">API and static file contracts</text>
   </g>
   <path class="line flow" d="M717 712v54" />
   <g transform="translate(548 768)">
@@ -135,13 +143,13 @@
     <path stroke="#353a42" d="M1 38H337" />
   <text x="18" y="25" class="label">T6 / AGENT</text>
   <text x="18" y="71" class="title">Review frontend</text>
-  <text x="18" y="100" class="note">Simplicity.md + TypeScript.md</text>
-  <text x="18" y="125" class="note">Diff and worktree</text>
+  <text x="18" y="100" class="note">Check the frontend and API.</text>
+  <text x="18" y="125" class="note">Report any contract mismatch.</text>
   </g>
   <path class="line retry flow" d="M886 1012H922V640H888" />
   <path class="line retry" d="M886 826h36" />
   <circle cx="922" cy="826" r="4" fill="#dbcfa7" />
-  <path class="line " d="M717 1084V1196" />
+  <path class="line flow" d="M717 1084V1148" />
   <rect class="boundary" x="972" y="510" width="432" height="610" rx="10" />
   <text x="992" y="541" class="workflow">develop-infra</text>
   <path class="line flow" d="M1188 420V508" />
@@ -151,8 +159,8 @@
     <path stroke="#353a42" d="M1 38H337" />
   <text x="18" y="25" class="label">T7 / AGENT</text>
   <text x="18" y="71" class="title">Implement infra</text>
-  <text x="18" y="100" class="note">Ponytail.md + Terraform.md</text>
-  <text x="18" y="125" class="note">Selected source files</text>
+  <text x="18" y="100" class="note">Terraform modules for AWS</text>
+  <text x="18" y="125" class="note">Image, storage and static files</text>
   </g>
   <path class="line flow" d="M1165 712v54" />
   <g transform="translate(996 768)">
@@ -168,60 +176,64 @@
     <path stroke="#353a42" d="M1 38H337" />
   <text x="18" y="25" class="label">T9 / AGENT</text>
   <text x="18" y="71" class="title">Review infra</text>
-  <text x="18" y="100" class="note">Simplicity.md + Terraform.md</text>
-  <text x="18" y="125" class="note">Diff and worktree</text>
+  <text x="18" y="100" class="note">Check the Terraform changes.</text>
+  <text x="18" y="125" class="note">Report any contract mismatch.</text>
   </g>
   <path class="line retry flow" d="M1334 1012H1370V640H1336" />
   <path class="line retry" d="M1334 826h36" />
   <circle cx="1370" cy="826" r="4" fill="#dbcfa7" />
-  <path class="line " d="M1165 1084V1196" />
-  <path class="line " d="M269 1196H1165" />
-  <circle cx="717" cy="1196" r="4" fill="#dbcfa7" />
-  <rect x="381" y="1183" width="222" height="26" rx="5" fill="#121416" />
-  <text x="492" y="1201" class="tag">ALL REVIEWS PASS</text>
-  <rect class="boundary" x="70" y="1300" width="1008" height="334" rx="10" />
-  <text x="90" y="1331" class="workflow">deploy-to-dev</text>
-  <path class="line flow" d="M717 1196V1223H294V1352" />
-  <g transform="translate(94 1354)">
-    <rect class="box" width="264" height="122" rx="7" />
-    <path stroke="#353a42" d="M1 38H263" />
-  <text x="18" y="25" class="label">T10 / COMMAND</text>
-  <text x="18" y="71" class="title">Deploy to dev</text>
-  <text x="18" y="100" class="note">Deploy the reviewed build.</text>
+  <path class="line" d="M1165 1084V1196" />
+  <path class="line flow" d="M269 1196H526" />
+  <path class="line flow" d="M1165 1196H908" />
+  <rect class="box" x="528" y="1150" width="378" height="96" rx="7" />
+  <text x="717" y="1182" class="tag">INTEGRATION / COMMAND</text>
+  <text x="717" y="1220" text-anchor="middle">Test the combined feature</text>
+  <path class="line flow" d="M717 1246V1296H254V1374" />
+  <rect x="416" y="1283" width="174" height="26" rx="5" fill="#121416" />
+  <text x="503" y="1301" class="tag">TESTS PASS</text>
+  <rect class="boundary" x="76" y="1376" width="332" height="198" rx="10" />
+  <text x="96" y="1407" class="workflow">investigate-env</text>
+  <rect class="box" x="96" y="1426" width="292" height="128" rx="7" />
+  <text x="114" y="1454" class="label">AGENT</text>
+  <text x="114" y="1489">Check the environment</text>
+  <text x="114" y="1527" class="note">Report changes and risks.</text>
+  <path class="line flow" d="M388 1470H498" />
+  <g transform="translate(448 1376)">
+    <rect class="boundary" width="412" height="388" rx="10" />
+    <text x="22" y="31" class="workflow">deploy-to-dev</text>
+    <rect class="box" x="52" y="50" width="336" height="88" rx="7" />
+    <text x="70" y="78" class="label">T10 / COMMAND</text>
+    <text x="70" y="115">Deploy to dev</text>
+    <path class="line flow" d="M220 138v32" />
+    <rect class="box" x="52" y="172" width="336" height="82" rx="7" />
+    <text x="70" y="200" class="label">T11 / COMMAND</text>
+    <text x="70" y="234">Run smoke tests in dev</text>
+    <path class="line retry flow" d="M52 94H26V326H50" />
+    <path class="line retry" d="M52 213H26" />
+    <circle cx="26" cy="213" r="4" fill="#dbcfa7" />
+    <rect class="box" x="52" y="286" width="336" height="80" rx="7" />
+    <text x="70" y="314" class="label">T12 / COMMAND</text>
+    <text x="70" y="348">Roll back dev</text>
   </g>
-  <path class="line flow" d="M358 1415h50" />
-  <g transform="translate(410 1354)">
-    <rect class="box" width="266" height="122" rx="7" />
-    <path stroke="#353a42" d="M1 38H265" />
-  <text x="18" y="25" class="label">T11 / COMMAND</text>
-  <text x="18" y="71" class="title">Smoke test</text>
-  <text x="18" y="100" class="note">Check the dev release.</text>
-  </g>
-  <path class="line flow" d="M676 1415h108" />
-  <rect x="701" y="1402" width="60" height="26" rx="5" fill="#121416" />
-  <text x="731" y="1420" class="tag">PASS</text>
-  <g transform="translate(786 1354)">
-    <rect class="box" width="266" height="122" rx="7" />
-    <path stroke="#353a42" d="M1 38H265" />
-  <text x="18" y="25" class="label">T13 / HUMAN</text>
-  <text x="18" y="71" class="title">Approve release</text>
-  <text x="18" y="100" class="note">Authorize production use.</text>
-  </g>
-  <path class="line retry flow" d="M543 1476v58" />
-  <rect x="511" y="1492" width="64" height="26" rx="5" fill="#121416" />
-  <text x="543" y="1510" class="tag">FAIL</text>
-  <g transform="translate(410 1536)">
-    <rect class="box" width="266" height="82" rx="7" />
-    <path stroke="#353a42" d="M1 38H265" />
-  <text x="18" y="25" class="label">T12 / COMMAND</text>
-  <text x="18" y="71" class="title">Roll back dev</text>
-  </g>
-  <path class="line flow" d="M1052 1415h76" />
-  <g transform="translate(1130 1354)">
-    <rect class="box" width="272" height="122" rx="7" />
-    <path fill="#dbcfa7" d="M0 7Q0 0 7 0H265Q272 0 272 7V38H0Z" />
-  <text x="18" y="25" class="label ink">T14 / HUMAN</text>
-  <text x="18" y="71" class="title">Deploy to prod</text>
-  <text x="18" y="100" class="note">Use the approved build.</text>
+  <path class="line flow" d="M836 1589H926V1470H1042" />
+  <rect x="865" y="1507" width="122" height="50" rx="5" fill="#121416" />
+  <text x="926" y="1525" class="tag">DEV PASSED</text>
+  <text x="926" y="1547" class="tag">APPROVED</text>
+  <g transform="translate(992 1376)">
+    <rect class="boundary" width="412" height="388" rx="10" />
+    <text x="22" y="31" class="workflow">deploy-to-prod</text>
+    <rect class="box" x="52" y="50" width="336" height="88" rx="7" />
+    <text x="70" y="78" class="label">T14 / COMMAND</text>
+    <text x="70" y="115">Deploy to prod</text>
+    <path class="line flow" d="M220 138v32" />
+    <rect class="box" x="52" y="172" width="336" height="82" rx="7" />
+    <text x="70" y="200" class="label">D03 / COMMAND</text>
+    <text x="70" y="234">Run smoke tests in prod</text>
+    <path class="line retry flow" d="M52 94H26V326H50" />
+    <path class="line retry" d="M52 213H26" />
+    <circle cx="26" cy="213" r="4" fill="#dbcfa7" />
+    <rect class="box" x="52" y="286" width="336" height="80" rx="7" />
+    <text x="70" y="314" class="label">D04 / COMMAND</text>
+    <text x="70" y="348">Roll back prod</text>
   </g>
 </svg>
