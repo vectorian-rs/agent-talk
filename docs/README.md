@@ -28,7 +28,7 @@ A task is the smallest unit of work that Agent Talk can run and check separately
 
 ### Execution Plan
 
-An execution plan lists the tasks and their dependencies. The executor uses the plan to select the model and thinking level and to identify which tasks can run in parallel.
+An execution plan lists tasks, their dependencies, execution settings and failure transitions. Dependencies determine which tasks can start. Failure transitions determine which tasks to repeat after a failed check.
 
 ## Spec
 
@@ -40,6 +40,8 @@ A specification (spec) describes what the system must do and how to check it. Fu
 ## Workflow
 
 A workflow is a reusable **container** that groups tasks needed to achieve one result. For example, `implement-backend-feature` groups the tasks needed to build and check a backend feature.
+
+A workflow can contain execution loops. Each loop uses feedback from failed checks to repeat the relevant tasks until they pass or reach a limit.
 
 ## Phase
 
