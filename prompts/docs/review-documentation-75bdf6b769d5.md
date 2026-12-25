@@ -20,6 +20,12 @@ Give each check one result: PASS, FAIL, NOT CHECKED, or NOT APPLICABLE. Cite evi
 | D6  | Markdown and references | Tables and code fences render as intended. Local links and anchors resolve. References to actual files and prompt hashes match their targets. Distinguish illustrative paths from repository paths.                                  |
 | D7  | Mechanical checks       | The whitespace check passes. A parser accepts each complete TOML example and changed TOML file.                                                                                                                                      |
 
+### D8 — Order of explanation
+
+For a product rationale, read the text before the first description of the solution. Does it identify the reader's problem and its consequence? Fail D8 if the reader must infer the problem from a feature list or read past the solution to find it.
+
+For other explanations, check that the purpose precedes the mechanism and the concept precedes its implementation. Mark D8 NOT APPLICABLE for changes limited to procedures or reference material.
+
 ## Evidence
 
 Run `git diff --check` for the selected range and paths. For a working tree review, use `git diff --check HEAD -- docs/`. Check new files separately. Use a TOML parser for complete examples. Do not execute commands from documentation examples.

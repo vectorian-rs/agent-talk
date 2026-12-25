@@ -6,6 +6,13 @@ Write the target text in Simplified Technical English (STE). STE is a controlled
 
 Use STE for procedures, runbooks, agent step logs, API how-tos, and instructions. Do NOT use STE for nuance, risk analysis, or research summaries; there, the caveats are the content. Say when you step out of STE.
 
+## Order of explanation
+
+- Start a product rationale with a problem the reader faces. Show its consequence. Explain what the reader needs before you introduce the solution.
+- Explain the purpose before the mechanism. Define a concept before you describe its implementation.
+- Read the opening without the solution. Can the reader explain the problem and why it matters? If not, rewrite the opening.
+- For a procedure, state the goal before the steps. Do not add a product rationale to a procedure or reference.
+
 ## Rules
 
 1. Keep procedural sentences to 20 words or fewer. Keep descriptive sentences to 25 words or fewer.

@@ -1,12 +1,6 @@
 # Instrumentation
 
-For any system where the operating parameters are important to keep within reasonable boundaries a sufficient measurement of running paramters must be collected.
-
-Agent Talk Executor records each task execution so developers can compare inputs, costs and outcomes.
-
-Resolve `files` against the working tree at the start of each execution, after prerequisites finish. A path alone selects the whole file. For a slice, use `{ path = "lib/result.ex", lines = [45, 80] }` for lines 45 through 80 inclusive (36 lines). Prefer the smallest selection that preserves meaning. Use full files and slices only; no implicit imports, glob expansion, or generated code maps.
-
-Use project-relative paths. Reject missing inputs, paths escaping the project, invalid ranges, overlapping selections and mismatched prompt hashes before dispatch. A new output belongs in `write_paths`, not `files`. Reading a file does not grant permission to edit it. Command arguments are not injected context.
+For any system where the operating parameters are important to keep within reasonable boundaries a sufficient measurement of running paramters must be collected. Agent Talk Executor records each task execution so developers can compare inputs, costs and outcomes.
 
 For an agent, start a fresh session. Assemble **one Markdown input** in this order:
 
