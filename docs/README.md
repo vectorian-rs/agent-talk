@@ -2,35 +2,37 @@
 
 ## The problem
 
-Without a clear structure, the AI must guess what matters most. This reduces the quality of its work and leads to subpar implementations.
+Without a clear structure, the AI must guess what matters most. This reduces the quality of the implementation.
 
 ## The idea
 
-A lean instrumented workflow with visibility into where things go wrong and there is a clear way for improving the system together with the project development has the most potential to fix this problem.
+A simple workflow that records each step helps us find where the work goes wrong. We can use these records to improve the workflow as the project develops.
 
 ## The solution
 
-The solution is small atomic tasks executed with just enough thinking quickly (few mins tops), organized into workflows (like: implement-backend-feature) and phases (planning, building, etc.) with a small amount of code gluing it together.
+We divide the work into small tasks. Each task has one result and should take at most a few minutes. The agent uses only as much reasoning as the task needs.
+
+We group tasks into workflows such as `implement-backend-feature`. We group workflows into phases such as planning and building. A small amount of code coordinates the work.
 
 ## Core concepts
 
-The following concepts are used
+Agent Talk uses the following concepts:
 
 ### Prompt
 
-A prompt is a set of instructions that tells an agent what and how to do with acceptance criteria. We use [precise context](precise-context.md) to improve our workflow.
+A prompt tells an agent what to do, how to do it and which acceptance criteria to apply. We use [precise context](../prompts/dev/precise-context-aeef2ace1272.md) to improve our workflow.
 
 ### Task
 
-A task is the smallest unit of work that Agent Talk can run and check separately. It can be either a command or a prompt that the task actually executes.
+A task is the smallest unit of work that Agent Talk can run and check separately. For each task, Agent Talk runs a command or gives a prompt to an agent.
 
-### Eexcution Plan
+### Execution Plan
 
-Running a collection of tasks requires a structured input so the executor can make decisions what model to use, what thinking level and what can run parallel.
+An execution plan lists the tasks and their dependencies. The executor uses the plan to select the model and thinking level and to identify which tasks can run in parallel.
 
 ## Spec
 
-A specification (spec) describes what the system must do and how to verify it. Functional requirements (FRs) describe behavior. Non-functional requirements (NFRs) set measurable constraints on that behavior.
+A specification (spec) describes what the system must do and how to check it. Functional requirements (FRs) describe behavior. Non-functional requirements (NFRs) set measurable constraints on that behavior.
 
 - **FR:** The CLI lists enabled projects.
 - **NFR:** For 100 enabled projects, the CLI returns the list within one second.

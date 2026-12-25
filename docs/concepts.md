@@ -13,11 +13,6 @@ The following concepts are important for Agent Talk:
 
 ## Spec
 
-A specification (spec) describes what the system must do and how to verify it. Functional requirements (FRs) describe behavior. Non-functional requirements (NFRs) set measurable constraints on that behavior.
-
-- **FR:** The CLI lists enabled projects.
-- **NFR:** For 100 enabled projects, the CLI returns the list within one second.
-
 ## Prompt
 
 A prompt tells an agent what to do and how to judge the result. It can be inline text or a reference to a versioned Markdown file. For example, the [idea review prompt](../prompts/plan/review-idea-d8b1ae8f8517.md) asks the agent to identify decisions that would block a specification writer.
