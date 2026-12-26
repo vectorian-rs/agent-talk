@@ -66,8 +66,8 @@
     <path stroke="#353a42" d="M1 38H239" />
     <text x="14" y="25" class="label">EXECUTION PLAN</text>
     <text x="14" y="71">Generate the plan</text>
-    <text x="14" y="100" class="note">Write tasks and limits</text>
-    <text x="14" y="125" class="note">to execution-plan.toml.</text>
+    <text x="14" y="100" class="note">Select workflows and</text>
+    <text x="14" y="125" class="note">their prerequisites.</text>
   </g>
   <g transform="translate(1164 190)">
     <rect class="box" width="240" height="140" rx="7" />
@@ -86,12 +86,12 @@
   <path class="line retry flow" d="M1236 160h52" />
   <text x="1302" y="165" class="label">ON FAILURE</text>
   <rect class="boundary" x="76" y="510" width="432" height="610" rx="10" />
-  <text x="96" y="541" class="workflow">develop-backend</text>
+  <text x="96" y="541" class="workflow">backend / develop</text>
   <path class="line flow" d="M292 420V508" />
   <g transform="translate(100 568)">
     <rect class="box" width="338" height="144" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T1 / AGENT</text>
+  <text x="18" y="25" class="label">IMPLEMENT / AGENT</text>
   <text x="18" y="71" class="title">Implement backend</text>
   <text x="18" y="100" class="note">Elixir API and Docker image</text>
   <text x="18" y="125" class="note">API, image and storage contracts</text>
@@ -100,15 +100,15 @@
   <g transform="translate(100 768)">
     <rect class="box" width="338" height="116" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T2 / COMMAND</text>
+  <text x="18" y="25" class="label">VERIFY / COMMAND</text>
   <text x="18" y="71" class="title">Verify backend</text>
-  <text x="18" y="100" class="cmd">mise run backend:verify</text>
+  <text x="18" y="100" class="cmd">mise -C backend run verify</text>
   </g>
   <path class="line flow" d="M269 884v54" />
   <g transform="translate(100 940)">
     <rect class="box" width="338" height="144" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T3 / AGENT</text>
+  <text x="18" y="25" class="label">REVIEW-CODE / AGENT</text>
   <text x="18" y="71" class="title">Review backend</text>
   <text x="18" y="100" class="note">Check the API and image.</text>
   <text x="18" y="125" class="note">Report any contract mismatch.</text>
@@ -118,13 +118,13 @@
   <circle cx="474" cy="826" r="4" fill="#dbcfa7" />
   <path class="line" d="M269 1084V1196" />
   <rect class="boundary" x="524" y="510" width="432" height="610" rx="10" />
-  <text x="544" y="541" class="workflow">develop-frontend</text>
+  <text x="544" y="541" class="workflow">frontend / develop</text>
   <path class="line flow" d="M740 420V508" />
   <circle cx="740" cy="420" r="4" fill="#dbcfa7" />
   <g transform="translate(548 568)">
     <rect class="box" width="338" height="144" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T4 / AGENT</text>
+  <text x="18" y="25" class="label">IMPLEMENT / AGENT</text>
   <text x="18" y="71" class="title">Implement frontend</text>
   <text x="18" y="100" class="note">Astro frontend</text>
   <text x="18" y="125" class="note">API and static file contracts</text>
@@ -133,15 +133,15 @@
   <g transform="translate(548 768)">
     <rect class="box" width="338" height="116" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T5 / COMMAND</text>
+  <text x="18" y="25" class="label">VERIFY / COMMAND</text>
   <text x="18" y="71" class="title">Verify frontend</text>
-  <text x="18" y="100" class="cmd">mise run frontend:verify</text>
+  <text x="18" y="100" class="cmd">mise -C frontend run verify</text>
   </g>
   <path class="line flow" d="M717 884v54" />
   <g transform="translate(548 940)">
     <rect class="box" width="338" height="144" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T6 / AGENT</text>
+  <text x="18" y="25" class="label">REVIEW-CODE / AGENT</text>
   <text x="18" y="71" class="title">Review frontend</text>
   <text x="18" y="100" class="note">Check the frontend and API.</text>
   <text x="18" y="125" class="note">Report any contract mismatch.</text>
@@ -151,13 +151,13 @@
   <circle cx="922" cy="826" r="4" fill="#dbcfa7" />
   <path class="line flow" d="M717 1084V1148" />
   <rect class="boundary" x="972" y="510" width="432" height="610" rx="10" />
-  <text x="992" y="541" class="workflow">develop-infra</text>
+  <text x="992" y="541" class="workflow">infra / develop</text>
   <path class="line flow" d="M1188 420V508" />
   <circle cx="1188" cy="420" r="4" fill="#dbcfa7" />
   <g transform="translate(996 568)">
     <rect class="box" width="338" height="144" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T7 / AGENT</text>
+  <text x="18" y="25" class="label">IMPLEMENT / AGENT</text>
   <text x="18" y="71" class="title">Implement infra</text>
   <text x="18" y="100" class="note">Terraform modules for AWS</text>
   <text x="18" y="125" class="note">Image, storage and static files</text>
@@ -166,15 +166,15 @@
   <g transform="translate(996 768)">
     <rect class="box" width="338" height="116" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T8 / COMMAND</text>
+  <text x="18" y="25" class="label">VERIFY / COMMAND</text>
   <text x="18" y="71" class="title">Verify infra</text>
-  <text x="18" y="100" class="cmd">mise run infra:verify</text>
+  <text x="18" y="100" class="cmd">mise -C infra run verify</text>
   </g>
   <path class="line flow" d="M1165 884v54" />
   <g transform="translate(996 940)">
     <rect class="box" width="338" height="144" rx="7" />
     <path stroke="#353a42" d="M1 38H337" />
-  <text x="18" y="25" class="label">T9 / AGENT</text>
+  <text x="18" y="25" class="label">REVIEW-CODE / AGENT</text>
   <text x="18" y="71" class="title">Review infra</text>
   <text x="18" y="100" class="note">Check the Terraform changes.</text>
   <text x="18" y="125" class="note">Report any contract mismatch.</text>
@@ -194,7 +194,7 @@
   <rect class="boundary" x="76" y="1376" width="332" height="198" rx="10" />
   <text x="96" y="1407" class="workflow">investigate-env</text>
   <rect class="box" x="96" y="1426" width="292" height="128" rx="7" />
-  <text x="114" y="1454" class="label">AGENT</text>
+  <text x="114" y="1454" class="label">INSPECT-ENV / COMMAND</text>
   <text x="114" y="1489">Check the environment</text>
   <text x="114" y="1527" class="note">Report changes and risks.</text>
   <path class="line flow" d="M388 1470H498" />
@@ -202,17 +202,17 @@
     <rect class="boundary" width="412" height="388" rx="10" />
     <text x="22" y="31" class="workflow">deploy-to-dev</text>
     <rect class="box" x="52" y="50" width="336" height="88" rx="7" />
-    <text x="70" y="78" class="label">T10 / COMMAND</text>
+    <text x="70" y="78" class="label">PREPARE + DEPLOY</text>
     <text x="70" y="115">Deploy to dev</text>
     <path class="line flow" d="M220 138v32" />
     <rect class="box" x="52" y="172" width="336" height="82" rx="7" />
-    <text x="70" y="200" class="label">T11 / COMMAND</text>
-    <text x="70" y="234">Run smoke tests in dev</text>
+    <text x="70" y="200" class="label">SMOKE + REVIEW-RELEASE</text>
+    <text x="70" y="234">Check the dev release</text>
     <path class="line retry flow" d="M52 94H26V326H50" />
     <path class="line retry" d="M52 213H26" />
     <circle cx="26" cy="213" r="4" fill="#dbcfa7" />
     <rect class="box" x="52" y="286" width="336" height="80" rx="7" />
-    <text x="70" y="314" class="label">T12 / COMMAND</text>
+    <text x="70" y="314" class="label">ROLLBACK / COMMAND</text>
     <text x="70" y="348">Roll back dev</text>
   </g>
   <path class="line flow" d="M836 1589H926V1470H1042" />
@@ -223,17 +223,17 @@
     <rect class="boundary" width="412" height="388" rx="10" />
     <text x="22" y="31" class="workflow">deploy-to-prod</text>
     <rect class="box" x="52" y="50" width="336" height="88" rx="7" />
-    <text x="70" y="78" class="label">T14 / COMMAND</text>
+    <text x="70" y="78" class="label">PREPARE + DEPLOY</text>
     <text x="70" y="115">Deploy to prod</text>
     <path class="line flow" d="M220 138v32" />
     <rect class="box" x="52" y="172" width="336" height="82" rx="7" />
-    <text x="70" y="200" class="label">D03 / COMMAND</text>
-    <text x="70" y="234">Run smoke tests in prod</text>
+    <text x="70" y="200" class="label">SMOKE + REVIEW-RELEASE</text>
+    <text x="70" y="234">Check the prod release</text>
     <path class="line retry flow" d="M52 94H26V326H50" />
     <path class="line retry" d="M52 213H26" />
     <circle cx="26" cy="213" r="4" fill="#dbcfa7" />
     <rect class="box" x="52" y="286" width="336" height="80" rx="7" />
-    <text x="70" y="314" class="label">D04 / COMMAND</text>
+    <text x="70" y="314" class="label">ROLLBACK / COMMAND</text>
     <text x="70" y="348">Roll back prod</text>
   </g>
 </svg>

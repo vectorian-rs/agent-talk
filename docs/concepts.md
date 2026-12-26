@@ -1,69 +1,113 @@
 # Concepts
 
-## Spec
+A specification can describe several features. Each feature has one execution plan, one tracking issue and one pull request. Each requirement has an ID and an acceptance scenario.
 
-A specification (spec) describes what a feature must do and how to check it. Each requirement has an ID and at least one acceptance scenario.
+## Where definitions live
 
-## Prompt
-
-A prompt tells an agent what to do and how to judge the result. It can be inline text or a reference to a versioned Markdown file. For example, the [idea review prompt](../prompts/plan/review-idea-d8b1ae8f8517.md) asks the agent to identify decisions that would block a specification writer.
-
-## Task
-
-A task is the smallest unit of work the executor can run and check separately. It specifies one result, the inputs and the files it can change.
-
-The executor gives a prompt to an agent or runs a command. For example, the idea review task lets the agent read the draft and report gaps without changing the draft.
-
-## Workflow
-
-A workflow is a reusable group of tasks that produce one result. Each task belongs to one workflow.
-
-For example, a backend workflow implements a change, runs tests and reviews the code. If a check fails, the implementation task gets the findings on the next attempt.
-
-## Execution plan
-
-An execution plan lists the workflows, tasks and execution settings for one feature. One GitHub issue tracks the plan. One pull request (PR) delivers the feature.
-
-Task dependencies determine which tasks can start. Failure transitions identify which task to repeat after a failed check.
-
-You can revise the plan without changing how the executor runs it. Each task execution uses the plan revision in effect when the task starts.
-
-## Run
-
-A workflow run includes all attempts to complete its tasks. A retry creates a new attempt and preserves the previous result.
-
-[Instrumentation](instrumentation.md) records each attempt in SQLite. It links the inputs, output and verdict to the task, run and plan revision.
+| Source | Defines |
+| --- | --- |
+| [Bundled defaults](../defaults/agent-talk.toml) | Phases, reusable workflows, task definitions, limits and command policy. |
+| [Project configuration](../agent-talk.toml) | Local additions and overrides. Tables merge by key. A supplied value or list replaces the old one. |
+| [Project stack](../agent-talk/stack.md) | Shared tools, versions, component directories and checks. A feature design describes only new decisions and contracts. |
+| [Prompts](../prompts/) | Standalone instructions. A prompt does not load configuration or call another prompt. |
+| [Feature plan](../agent-talk/plans/plan-preview.toml) | A goal, requirements, checks and specific uses of workflows. |
 
 ## Phase
 
-A phase groups workflows by purpose. The three phases are Plan, Build and Deploy.
+A phase groups workflows for display. The default order is Plan, Build, Deploy. A project can change the groups. Only dependencies determine what can start.
 
-For example, the Build phase groups frontend, backend and infrastructure workflows. Integration tests start after all three workflows pass their checks.
+## Workflow
 
-## Executor
+A workflow defines reusable steps for one result. In the defaults:
 
-You give instructions and approvals to an agent. The agent can call the Agent Talk API. Your decisions are not tasks.
+```toml
+[workflows.develop]
+phase = "build"
+tasks = ["implement", "verify", "review-code"]
+on_failure = { verify = "implement", review-code = "implement" }
+```
 
-The executor runs the tasks in the plan. It checks dependencies and approvals before it starts each task. It runs independent tasks in parallel up to a fixed limit. It records each result and waits for your approval before a retry.
+The executor turns this list into two dependencies. It resolves each name in `[tasks]`. A task definition can be reused. Each resulting task belongs to one workflow instance.
 
-## Execution settings in TOML
+The [login plan](../examples/user-login/execution-plan.toml) uses `develop` three times. For example:
 
-The plan sets a fixed limit on parallel tasks with `max_concurrent_tasks`. Tasks can override the default harness, model, reasoning effort, timeout and attempt limit.
+```toml
+[workflows.backend]
+uses = "develop"
+directory = "backend"
+goal = "Implement the API and session checks against the agreed contracts."
+write_paths = { implement = ["backend/"] }
+```
 
-`timeout_seconds` limits each attempt. `max_attempts` counts the first attempt and all retries.
+This produces `backend.implement → backend.verify → backend.review-code`. A failed check offers a retry of `backend.implement`, never `frontend.implement`.
 
-## Task fields in TOML
+## Task
 
-Each `[[tasks]]` entry defines one task. Only `on_failure` and `additional_prompts` are optional for the task types they apply to.
+A task is the smallest action the executor can run and check separately. An `agent` gets one assembled input. A `command` runs one named mise task. Developer decisions are not tasks.
 
-| Field                | TOML type          | Applies to | Purpose                                                                                                   |
-| -------------------- | ------------------ | ---------- | --------------------------------------------------------------------------------------------------------- |
-| `id`                 | String             | Both       | Identify the task uniquely within the plan.                                                               |
-| `executor`           | String             | Both       | Select `agent` or `command`.                                                                              |
-| `depends_on`         | String array       | Both       | List the tasks that must pass first. An empty array means no prerequisites.                               |
-| `on_failure`         | String             | Both       | Name the task to offer after failure. Omit to stop for inspection.                                        |
-| `write_paths`        | String array       | Both       | Allow changes only to these project paths. An empty array means read-only.                                |
-| `prompt`             | String or table    | Agent      | Primary instruction: inline text or a `{ path }` reference to a complete Markdown file.                   |
-| `additional_prompts` | Array              | Agent      | Additional instructions in order, each in the same format as `prompt`. Defaults to `[]`.                  |
-| `files`              | Inline table array | Agent      | Supply ordered project paths with optional inclusive line ranges. Use an empty array for no file context. |
-| `command`            | String array       | Command    | Run the executable and arguments from the project root without a shell.                                   |
+### One prompt
+
+```toml
+[tasks.review-idea]
+executor = "agent"
+prompt = { file = "prompts/plan/review-idea-d8b1ae8f8517.md" }
+additional_prompts = []
+```
+
+The empty list is optional. This task gets one instruction file. The project supplies the idea as data in `files`, not as another instruction.
+
+### Several prompts, one session
+
+The project adds a writing convention to the bundled spec writer. The effective task includes:
+
+```toml
+[tasks.write-spec]
+executor = "agent"
+additional_prompts = [{ file = "prompts/docs/write-documentation-ste-9ea55ac35402.md" }]
+prompt = { file = "prompts/plan/create-specification-from-idea-4e7a59441591.md" }
+context = ["evidence"]
+write_paths = ["agent-talk/spec-mvp.md"]
+```
+
+The executor appends the primary prompt after the additional prompts in list order. This is one attempt, not a series of agent calls. Use separate tasks when an intermediate result needs its own check, approval or retry.
+
+### One prompt with selected context
+
+```toml
+[tasks.generate-plans]
+executor = "agent"
+prompt = { file = "prompts/plan/translate-spec-to-execution-plans-e95eef238452.md" }
+context = ["workflows", "tasks"]
+output = "execution-plans"
+```
+
+The project supplies the stack and spec once on `workflows.plan-features`. Both generation and review use them. The generic planner selects workflows. It does not merge configuration, look up prompts or choose executables.
+
+| Agent field | Meaning |
+| --- | --- |
+| `prompt` | One inline string or `{ file = "…" }` with a SHA-256 prefix in the filename. |
+| `additional_prompts` | Optional instructions in the same format. Omitted means `[]`. |
+| `files` | Ordered `{ path = "…" }` selections, optionally with inclusive `start` and `end` lines. Workflow files precede task files. |
+| `context` | Optional ordered data: `workflows` and `tasks` select effective definitions; `evidence` selects relevant prerequisite inputs, results, changes and decisions. No prior conversation. |
+| `output` | Result format. Default: verdict and report. `execution-plans` adds the [plan contract](plans.md). |
+| `write_paths` | Allowed project-relative files or directories ending in `/`. Default: read-only. |
+
+Assignment, scope, files, context, feedback and output format are not reusable prompt text. [Instrumentation](instrumentation.md) records each part separately.
+
+### Command
+
+```toml
+[tasks.verify]
+executor = "command"
+command = ["mise", "run", "verify"]
+```
+
+The only approved executable is `mise`. The executor inserts `-C backend` for the backend instance. It checks that `backend/mise.toml` defines `verify` and runs the argument array from the assigned worktree without a shell. A project cannot widen the allowlist. Review the mise files: the allowlist does not sandbox their contents.
+
+## Run
+
+A run records one execution of a plan. The CLI, UI and agents using the API share the same operations. A developer approves each transition, including retries. Ready tasks can run in parallel up to `max_concurrent_tasks`.
+
+Each independent implementation branch has a persistent Git worktree. A retry starts a fresh Pi session there with the failed check's findings. It preserves prior changes. Recheck affected downstream tasks in dependency order.
+
+`timeout_seconds` limits one attempt. `max_attempts` counts the first attempt and retries per task and run. Stop the affected branch at the limit. Each attempt records the plan revision in effect when it starts.

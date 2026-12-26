@@ -63,14 +63,14 @@
   <text x="382" y="393" class="h">Git repository</text>
   <path class="rule" d="M362 413H666"/>
   <text x="382" y="442" class="code">agent-talk.toml</text>
-  <text x="382" y="465" class="">Workflow descriptions</text>
+  <text x="382" y="465" class="code">agent-talk/stack.md</text>
   <text x="382" y="497" class="code">idea.md, spec.toml</text>
   <text x="382" y="520" class="code">design.md, contracts/</text>
   <text x="382" y="552" class="code">execution-plan.toml</text>
   <text x="382" y="575">Workflows, tasks and limits</text>
   <text x="382" y="607" class="code">prompts/**/*.md</text>
   <text x="382" y="630" class="">Pinned by content hash</text>
-  <text x="382" y="662" class="code">Source files</text>
+  <text x="382" y="662" class="code">Source files, mise.toml</text>
   <text x="382" y="685" class="">Current worktree</text>
   </g>
   <g id="elixir">
@@ -87,8 +87,8 @@
   <text x="750" y="576" class="h">Precise context</text>
   <text x="750" y="603" class="">Full files, interfaces or line ranges.</text>
   <text x="750" y="641" class="h">Prompt assembly</text>
-  <text x="750" y="668" class="">Combine prompts, instructions, context,</text>
-  <text x="750" y="693" class="">requirements and retry findings.</text>
+  <text x="750" y="668" class="">Use one prompt or combine several.</text>
+  <text x="750" y="693" class="">Add selected context and findings.</text>
   </g>
   <g id="tasks">
   <rect x="1206" y="338" width="302" height="370" rx="10" fill="#121416" stroke="#545b66" stroke-width="1.6"/>
@@ -120,7 +120,7 @@
   <text x="1000" y="906" class="h">One record per attempt</text>
   <text x="1000" y="939" class="">Task, plan revision, prompts, model and context</text>
   <text x="1000" y="969" class="">Status, evidence, duration, tokens and cost</text>
-  <text x="1000" y="1004" class="small accent">T2  /  attempt 2  /  passed  /  8.4 s</text>
+  <text x="1000" y="1004" class="small accent">backend.verify  /  attempt 2  /  passed  /  8.4 s</text>
   </g>
   <g id="optimization">
   <path class="opt" d="M514 708V814"/>

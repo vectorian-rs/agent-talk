@@ -1,0 +1,64 @@
+# Candidate for the application in idea.md, not the Agent Talk repository.
+# Paths refer to that project's worktree. No credentials or live approvals here.
+[plan]
+id = "user-login"
+goal = "Sign in an existing user and protect the page and API in one PR."
+requirements = ["LOGIN-01", "LOGIN-02", "LOGIN-03", "LOGIN-04"]
+blocked_by = [
+  "Resolve the owner decisions in idea.md. Approve the design and interface contracts.",
+  "Supply the component mise tasks, environment bindings and existing Terraform module versions.",
+]
+acceptance = [
+  "A valid login opens the protected page. Invalid credentials do not disclose the account.",
+  "Direct API requests without a valid session fail. Verify session expiry.",
+  "Test the combined revision in dev. Require explicit production approval for the tested digest and production plan. Never rebuild between environments.",
+  "Record smoke results and rollback targets. Never include secrets or session values in evidence.",
+]
+
+# Three independent instances of the same workflow, each in its own worktree.
+[workflows.backend]
+uses = "develop"
+directory = "backend"
+goal = "Implement the API and session checks against the agreed contracts."
+files = [{ path = "contracts/login/openapi.yaml" }, { path = "contracts/login/image.toml" }, { path = "contracts/login/storage.toml" }]
+write_paths = { implement = ["backend/"] }
+
+[workflows.frontend]
+uses = "develop"
+directory = "frontend"
+goal = "Build the Astro login page and protected view. Use API contract examples until integration."
+files = [{ path = "contracts/login/openapi.yaml" }, { path = "contracts/login/static.toml" }]
+write_paths = { implement = ["frontend/"] }
+
+[workflows.infra]
+uses = "develop"
+directory = "infra"
+goal = "Use approved Terraform modules for ECS, S3 and DynamoDB. Validate with fixtures. No AWS changes during build."
+files = [{ path = "contracts/login/image.toml" }, { path = "contracts/login/storage.toml" }, { path = "contracts/login/static.toml" }]
+write_paths = { implement = ["infra/"] }
+
+# Use the combined revision. Inspect ambiguous failures before choosing a branch.
+[workflows.integration]
+uses = "integrate"
+directory = "integration"
+depends_on = ["backend.review-code", "frontend.review-code", "infra.review-code"]
+
+[workflows.investigate-env]
+uses = "investigate-env"
+directory = "infra"
+depends_on = ["integration.verify"]
+goal = "Check the Terraform bindings against the target environment without writes."
+on_failure = { inspect-env = "infra.implement" }
+
+[workflows.deploy-to-dev]
+uses = "deploy"
+directory = "infra"
+args = ["dev"]
+depends_on = ["investigate-env.inspect-env"]
+
+[workflows.deploy-to-prod]
+uses = "deploy"
+directory = "infra"
+args = ["prod"]
+depends_on = ["deploy-to-dev.review-release"]
+goal = "Prepare the production plan. Deploy only the approved digest after merge and explicit developer approval."
