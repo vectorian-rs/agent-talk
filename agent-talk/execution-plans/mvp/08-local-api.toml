@@ -8,7 +8,6 @@ acceptance = [
   "Run the selected start and retry scenarios over HTTP independently. Reject blocked requests before invoking any task. Do not duplicate scheduling logic.",
 ]
 
-[workflows.code]
-uses = "develop"
+[workflows.develop]
 files = [{ path = "docs/plans.md" }]
 write_paths = { implement = ["lib/agent_talk/api.ex", "lib/agent_talk/server.ex", "test/api_test.exs", "test/server_test.exs"] }

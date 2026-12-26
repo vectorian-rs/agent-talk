@@ -10,7 +10,6 @@ acceptance = [
   "Exclude live tests by default. A separate live trial requires explicit authorization, authenticated Pi access and a disposable project.",
 ]
 
-[workflows.code]
-uses = "develop"
+[workflows.develop]
 files = [{ path = "docs/plans.md" }]
 write_paths = { implement = ["lib/agent_talk/projects.ex", "lib/agent_talk/cli.ex", "test/projects_test.exs", "test/cli_test.exs", "test/cli_review_test.exs", "test/live_review_test.exs"] }

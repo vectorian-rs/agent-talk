@@ -9,6 +9,5 @@ acceptance = [
   "Stop a long check at its deadline. Record elapsed time and only changes made during this attempt. Exclude pre-existing edits.",
 ]
 
-[workflows.code]
-uses = "develop"
+[workflows.develop]
 write_paths = { implement = ["lib/agent_talk/process.ex", "lib/agent_talk/command.ex", "lib/agent_talk/measurements.ex", "test/process_test.exs", "test/command_test.exs", "test/measurements_test.exs"] }

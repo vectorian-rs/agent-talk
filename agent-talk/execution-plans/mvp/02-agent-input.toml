@@ -9,7 +9,6 @@ acceptance = [
   "Change only retry findings. The assembled input changes, the prompt hashes do not, and no previous conversation is included.",
 ]
 
-[workflows.code]
-uses = "develop"
+[workflows.develop]
 files = [{ path = "docs/instrumentation.md" }, { path = "docs/concepts.md" }]
 write_paths = { implement = ["lib/agent_talk/input.ex", "test/input_test.exs"] }

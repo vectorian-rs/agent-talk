@@ -6,11 +6,14 @@ A specification can describe several features. Each feature has one execution pl
 
 | Source | Defines |
 | --- | --- |
-| [Bundled defaults](../defaults/agent-talk.toml) | Phases, reusable workflows, task definitions, limits and command policy. |
-| [Project configuration](../agent-talk.toml) | Local additions and overrides. Tables merge by key. A supplied value or list replaces the old one. |
+| [Project configuration](../agent-talk.toml) | Active definition files, defaults, limits, command policy and project overrides. |
+| [Workflows](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) | Phases, task order, recovery tasks and failure routes. |
+| [Tasks](../agent-talk/workflows/tasks-da3d37e25820.toml) | Reusable agent and command definitions. |
 | [Project stack](../agent-talk/stack.md) | Shared tools, versions, component directories and checks. A feature design describes only new decisions and contracts. |
 | [Prompts](../prompts/) | Standalone instructions. A prompt does not load configuration or call another prompt. |
-| [Feature plan](../agent-talk/plans/plan-preview.toml) | A goal, requirements, checks and specific uses of workflows. |
+| [Execution plan](../agent-talk/execution-plans/mvp/01-plan-preview.toml) | A goal, requirements, checks and specific uses of workflows. |
+
+Onboarding starts with bundled definitions. The project pins both files in `[definitions]`. Workflow, task and prompt filenames end in the first 12 lowercase hexadecimal characters of SHA-256 over the exact bytes. To change a definition, save the new version and update its pin.
 
 ## Phase
 
@@ -18,7 +21,7 @@ A phase groups workflows for display. The default order is Plan, Build, Deploy. 
 
 ## Workflow
 
-A workflow defines reusable steps for one result. In the defaults:
+A workflow defines reusable steps for one result. The workflow file defines `develop` once:
 
 ```toml
 [workflows.develop]
@@ -29,7 +32,7 @@ on_failure = { verify = "implement", review-code = "implement" }
 
 The executor turns this list into two dependencies. It resolves each name in `[tasks]`. A task definition can be reused. Each resulting task belongs to one workflow instance.
 
-The [login plan](../examples/user-login/execution-plan.toml) uses `develop` three times. For example:
+The [MVP plans](../agent-talk/execution-plans/mvp/) select it with `[workflows.develop]`. The [login plan](../examples/user-login/execution-plan.toml) needs three instances, so it names each one and sets `uses`:
 
 ```toml
 [workflows.backend]
@@ -66,7 +69,7 @@ executor = "agent"
 additional_prompts = [{ file = "prompts/docs/write-documentation-ste-9ea55ac35402.md" }]
 prompt = { file = "prompts/plan/create-specification-from-idea-4e7a59441591.md" }
 context = ["evidence"]
-write_paths = ["agent-talk/spec-mvp.md"]
+write_paths = ["agent-talk/spec-{name}.md"]
 ```
 
 The executor appends the primary prompt after the additional prompts in list order. This is one attempt, not a series of agent calls. Use separate tasks when an intermediate result needs its own check, approval or retry.
@@ -81,7 +84,7 @@ context = ["workflows", "tasks"]
 output = "execution-plans"
 ```
 
-The project supplies the stack and spec once on `workflows.plan-features`. Both generation and review use them. The generic planner selects workflows. It does not merge configuration, look up prompts or choose executables.
+The project supplies the stack and spec once on `workflows.plan-features`. The executor replaces `{name}` with the [selected spec name](plans.md#from-project-to-feature). Both generation and review use them. The generic planner selects workflows. It does not merge configuration, look up prompts or choose executables.
 
 | Agent field | Meaning |
 | --- | --- |

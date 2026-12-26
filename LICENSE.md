@@ -5,7 +5,7 @@ These licenses apply only to the components listed below.
 ## Ponytail
 
 - Source: [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)
-- Used in: the `implement-code-ponytail` prompt in `prompts/dev/`.
+- Used in: the `implement-code-ponytail` prompt in `prompts/build/`.
 - Changes: Removed the skill metadata, session controls, and selectable levels. Retained the coding instructions.
 
 ### License

@@ -27,7 +27,7 @@ The UI groups tasks by phase and workflow so the developer can track progress.
 
 | ID | Requirement | Given | When | Then |
 | --- | --- | --- | --- | --- |
-| RUN-01 | Resolve one [plan](../docs/plans.md) per feature. | Two features use a bundled workflow with a project override. | The agent returns two TOML plans. | The executor expands both, applies the override and preserves other defaults. Each revision includes prerequisites, phases, workflows, tasks, failure routes, prompt pins and limits. |
+| RUN-01 | Resolve one [plan](../docs/plans.md) per feature. | Two features use a pinned workflow with a project override. | The agent returns two TOML plans. | The executor verifies the workflow and task file hashes, applies the override and preserves other defaults. Each revision includes prerequisites, phases, workflows, tasks, failure routes, prompt pins and limits. |
 | RUN-02 | Control execution through the CLI, UI or an agent using the API. | Two tasks are ready. | The developer requests one task through any interface. | Only the selected task starts. |
 | RUN-03 | Require developer approval for each workflow transition, including retries. | A review has finished with `OK` or `ERR`. | The developer has not approved the next step. | Neither a successor nor a retry starts automatically. |
 | RUN-04 | Prevent execution until prerequisites pass. | Verification depends on a review that returned `ERR`. | The developer requests verification. | Verification does not run. |

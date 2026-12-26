@@ -1,51 +1,3 @@
-# Bundled definitions. Projects override fields in their own agent-talk.toml.
-approved_commands = ["mise"]
-
-[plan]
-phases = ["plan", "build", "deploy"]
-max_concurrent_tasks = 3
-
-[defaults]
-harness = "pi"
-model = "gpt-6.3-astra"
-effort = "medium"
-timeout_seconds = 900
-max_attempts = 3
-
-# Workflows reference tasks. The list is shorthand for a chain of prerequisites.
-[workflows.onboarding]
-phase = "plan"
-tasks = ["onboard-project"]
-
-[workflows.specify]
-phase = "plan"
-tasks = ["review-idea", "write-spec", "define-design"]
-
-[workflows.plan-features]
-phase = "plan"
-tasks = ["generate-plans", "review-plans"]
-on_failure = { review-plans = "generate-plans" }
-
-[workflows.develop]
-phase = "build"
-tasks = ["implement", "verify", "review-code"]
-on_failure = { verify = "implement", review-code = "implement" }
-
-[workflows.integrate]
-phase = "build"
-tasks = ["verify"]
-
-[workflows.investigate-env]
-phase = "deploy"
-tasks = ["inspect-env"]
-
-# Use once per environment. Rollback is never a success step.
-[workflows.deploy]
-phase = "deploy"
-tasks = ["prepare", "deploy", "smoke", "review-release"]
-recovery = ["rollback"]
-on_failure = { deploy = "rollback", smoke = "rollback" }
-
 # Plan
 [tasks.onboard-project]
 executor = "agent"
@@ -80,7 +32,7 @@ context = ["workflows", "tasks", "evidence"]
 # Build
 [tasks.implement]
 executor = "agent"
-prompt = { file = "prompts/dev/implement-code-ponytail-00a8a29b5d69.md" }
+prompt = { file = "prompts/build/implement-code-ponytail-00a8a29b5d69.md" }
 
 [tasks.verify]
 executor = "command"
@@ -88,7 +40,7 @@ command = ["mise", "run", "verify"]
 
 [tasks.review-code]
 executor = "agent"
-prompt = { file = "prompts/dev/review-code-simplicity-613a781421a9.md" }
+prompt = { file = "prompts/build/review-code-simplicity-613a781421a9.md" }
 context = ["evidence"]
 
 # Deploy. The project must provide these named tasks before use.

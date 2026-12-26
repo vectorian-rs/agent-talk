@@ -1,20 +1,34 @@
-# Only the inputs and instructions specific to this project.
+[definitions]
+workflows = "agent-talk/workflows/workflows-d4a2cc8c4a68.toml"
+tasks = "agent-talk/workflows/tasks-da3d37e25820.toml"
+
+[defaults]
+harness = "pi"
+model = "gpt-6.3-astra"
+effort = "medium"
+timeout_seconds = 900
+max_attempts = 3
+
+[execution]
+max_concurrent_tasks = 3
+approved_commands = ["mise"]
+
+# Project overrides. {name} selects the current idea and spec, for example mvp.
 [tasks.onboard-project]
 write_paths = ["agent-talk/stack.md", "agent-talk.toml", "mise.toml", "docs/mise.toml"]
 
 [tasks.review-idea]
-files = [{ path = "agent-talk/idea-mvp.md" }]
+files = [{ path = "agent-talk/idea-{name}.md" }]
 
 [tasks.write-spec]
 additional_prompts = [{ file = "prompts/docs/write-documentation-ste-9ea55ac35402.md" }]
-write_paths = ["agent-talk/spec-mvp.md"]
+write_paths = ["agent-talk/spec-{name}.md"]
 
 [tasks.define-design]
 files = [{ path = "agent-talk/stack.md" }]
 
-# Both the planner and the reviewer need the same sources.
 [workflows.plan-features]
-files = [{ path = "agent-talk/stack.md" }, { path = "agent-talk/spec-mvp.md" }]
+files = [{ path = "agent-talk/stack.md" }, { path = "agent-talk/spec-{name}.md" }]
 
 [workflows.develop]
-files = [{ path = "AGENTS.md" }, { path = "agent-talk/stack.md" }, { path = "agent-talk/spec-mvp.md" }]
+files = [{ path = "AGENTS.md" }, { path = "agent-talk/stack.md" }, { path = "agent-talk/spec-{name}.md" }]

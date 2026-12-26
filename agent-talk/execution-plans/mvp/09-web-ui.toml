@@ -8,7 +8,6 @@ acceptance = [
   "Submit one selected start, a blocked action and an approved retry through HTML independently. Check the stored results and retrieve the accepted Markdown.",
 ]
 
-[workflows.code]
-uses = "develop"
+[workflows.develop]
 files = [{ path = "docs/plans.md" }]
 write_paths = { implement = ["lib/agent_talk/ui.ex", "lib/agent_talk/ui/", "lib/agent_talk/server.ex", "test/ui_test.exs", "test/ui_actions_test.exs", "test/server_test.exs"] }

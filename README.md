@@ -7,7 +7,7 @@ Agent Talk coordinates development tasks and records what happened on each attem
 ## Define once, use per feature
 
 ```text
-Bundled workflows + project overrides       Spec + stack + contracts
+Pinned definitions + project overrides      Spec + stack + contracts
                    │                            │
                    └── executor assembles input ┘
                                   ↓
@@ -20,7 +20,7 @@ Bundled workflows + project overrides       Spec + stack + contracts
                    approved run → attempts → evidence
 ```
 
-Start with the [workflow definitions](defaults/agent-talk.toml). The [project file](agent-talk.toml) supplies local differences. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
+[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-d4a2cc8c4a68.toml) and [tasks](agent-talk/workflows/tasks-da3d37e25820.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
 
 | Phase | Workflow | Steps |
 | --- | --- | --- |
@@ -38,7 +38,13 @@ An agent task can use [one prompt or several](docs/concepts.md#task). The execut
 
 ## First implementation plans
 
-Each file in [agent-talk/plans/](agent-talk/plans/) proposes one PR. Start with [plan preview](agent-talk/plans/plan-preview.toml). Arrows show prerequisites, not a required serial order.
+Each idea has its own spec and set of execution plans. Several sets can progress in parallel with the same workflow and task definitions.
+
+```text
+agent-talk/idea-mvp.md → agent-talk/spec-mvp.md → agent-talk/execution-plans/mvp/
+```
+
+Start with [01-plan-preview.toml](agent-talk/execution-plans/mvp/01-plan-preview.toml). Each [MVP execution plan](agent-talk/execution-plans/mvp/) proposes one PR. The number shows dependency depth. Only `depends_on` sets the order, so an unrelated blocked plan does not delay a ready branch.
 
 ```mermaid
 flowchart TD

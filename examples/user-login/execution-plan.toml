@@ -38,15 +38,13 @@ files = [{ path = "contracts/login/image.toml" }, { path = "contracts/login/stor
 write_paths = { implement = ["infra/"] }
 
 # Use the combined revision. Inspect ambiguous failures before choosing a branch.
-[workflows.integration]
-uses = "integrate"
+[workflows.integrate]
 directory = "integration"
 depends_on = ["backend.review-code", "frontend.review-code", "infra.review-code"]
 
 [workflows.investigate-env]
-uses = "investigate-env"
 directory = "infra"
-depends_on = ["integration.verify"]
+depends_on = ["integrate.verify"]
 goal = "Check the Terraform bindings against the target environment without writes."
 on_failure = { inspect-env = "infra.implement" }
 

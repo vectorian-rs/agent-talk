@@ -10,7 +10,6 @@ acceptance = [
   "After changing the source and reopening SQLite, retrieve the Markdown associated with the successful approval.",
 ]
 
-[workflows.code]
-uses = "develop"
+[workflows.develop]
 files = [{ path = "prompts/plan/review-idea-d8b1ae8f8517.md" }]
 write_paths = { implement = ["lib/agent_talk/artifact.ex", "test/artifact_test.exs", "test/idea_review_test.exs"] }

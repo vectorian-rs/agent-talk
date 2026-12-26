@@ -26,7 +26,7 @@ Agent Talk uses the following concepts:
 
 ### Prompt
 
-A prompt tells an agent what to do, how to do it and which acceptance criteria to apply. We use [precise context](../prompts/dev/precise-context-ecd7395515b3.md) to improve our workflow.
+A prompt tells an agent what to do, how to do it and which acceptance criteria to apply. We use [precise context](../prompts/build/precise-context-ecd7395515b3.md) to improve our workflow.
 
 ### Task
 

@@ -12,6 +12,8 @@ For an agent, start a fresh session. Assemble **one Markdown input** in this ord
 
 Store large values once in SQLite, keyed by the SHA-256 hash of their exact bytes. Keep the plan revision, prompts, assembled input, feedback, output, tool traces and diff as separate values. Reference them by hash from each attempt.
 
+Snapshot the project configuration, pinned definition files, idea, spec and stack used by the run. Hash each resolved workflow and task definition separately so an unrelated edit does not change its identity. Identify a plan by project, spec name and stable plan ID. Store revisions by content hash, not filename.
+
 Keep an ordered manifest of input components with byte offsets and hashes. Record the ordered prompt hashes separately from the assembled input hash. Changing files or feedback does not change prompt identity.
 
 ## Measurements

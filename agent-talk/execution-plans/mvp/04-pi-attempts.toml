@@ -9,7 +9,6 @@ acceptance = [
   "Persist the verdict, input manifest, output, tool events, diff and available token usage. Reopen the database and recover the same report.",
 ]
 
-[workflows.code]
-uses = "develop"
+[workflows.develop]
 files = [{ path = "docs/instrumentation.md" }]
 write_paths = { implement = ["lib/agent_talk/pi.ex", "lib/agent_talk/attempt.ex", "test/pi_test.exs", "test/attempt_test.exs", "test/fixtures/pi/"] }
