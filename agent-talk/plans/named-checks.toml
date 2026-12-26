@@ -1,0 +1,14 @@
+[plan]
+id = "named-checks"
+goal = "Run a named local check with a deadline and persist its result."
+requirements = ["RUN-05", "RUN-06", "RUN-12", "HIST-03"]
+depends_on = ["attempt-history"]
+acceptance = [
+  "Run mise with an argument array through an Elixir port. In a temporary project select the component verify task rather than the root task.",
+  "Record ERR and diagnostics for a missing file, then OK after adding it. Reject direct executables, mise exec and missing or out-of-tree tasks before launch.",
+  "Stop a long check at its deadline. Record elapsed time and only changes made during this attempt. Exclude pre-existing edits.",
+]
+
+[workflows.code]
+uses = "develop"
+write_paths = { implement = ["lib/agent_talk/process.ex", "lib/agent_talk/command.ex", "lib/agent_talk/measurements.ex", "test/process_test.exs", "test/command_test.exs", "test/measurements_test.exs"] }

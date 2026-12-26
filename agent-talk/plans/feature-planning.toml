@@ -1,0 +1,15 @@
+[plan]
+id = "feature-planning"
+goal = "Onboard a project and turn one specification into reviewable feature plans."
+requirements = ["RUN-01", "RUN-11", "RUN-13"]
+depends_on = ["workflow-runs"]
+acceptance = [
+  "Run onboarding twice on a temporary backend and frontend with a test agent. Preserve local settings, one stack document and one verify task per component.",
+  "Start plan-features without an existing plan. Verify the input contains only selected catalog data and supplied files. Parse two TOML candidates and resolve their dependencies.",
+  "Reject a malformed candidate without changing the active revision. Return review findings to generation. Activate only the exact reviewed and approved revision.",
+]
+
+[workflows.code]
+uses = "develop"
+files = [{ path = "defaults/agent-talk.toml" }, { path = "docs/plans.md" }, { path = "agent-talk.toml" }]
+write_paths = { implement = ["lib/agent_talk/planner.ex", "test/planner_test.exs", "test/onboarding_test.exs", "test/fixtures/planning/"] }

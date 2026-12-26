@@ -1,0 +1,15 @@
+[plan]
+id = "comparison-export"
+goal = "Extract comparable evaluation examples from stored attempts alone."
+requirements = ["HIST-04"]
+depends_on = ["attempt-history"]
+blocked_by = ["Decide how comparable attempts are selected."]
+acceptance = [
+  "Record two reviews of the same draft with different prompt versions and an unrelated command. Remove the source files and logs.",
+  "Export the selected reviews with their inputs, versions, criteria, reports, results and feedback. Exclude the command and do not invent missing measurements.",
+]
+
+[workflows.code]
+uses = "develop"
+files = [{ path = "docs/instrumentation.md" }]
+write_paths = { implement = ["lib/agent_talk/evaluation.ex", "test/evaluation_test.exs"] }

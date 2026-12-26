@@ -1,0 +1,14 @@
+[plan]
+id = "web-ui"
+goal = "Inspect a run by phase and workflow and act on its tasks in the browser."
+requirements = ["VIS-01", "VIS-02", "RUN-02", "RUN-03", "RUN-04", "REV-02", "REV-03"]
+depends_on = ["local-api"]
+acceptance = [
+  "Render enabled projects, task states, attempt evidence and blocked reasons in EEx. Serve HTML alongside the existing JSON routes.",
+  "Submit one selected start, a blocked action and an approved retry through HTML independently. Check the stored results and retrieve the accepted Markdown.",
+]
+
+[workflows.code]
+uses = "develop"
+files = [{ path = "docs/plans.md" }]
+write_paths = { implement = ["lib/agent_talk/ui.ex", "lib/agent_talk/ui/", "lib/agent_talk/server.ex", "test/ui_test.exs", "test/ui_actions_test.exs", "test/server_test.exs"] }
