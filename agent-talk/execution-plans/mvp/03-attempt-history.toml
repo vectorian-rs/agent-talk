@@ -12,4 +12,4 @@ acceptance = [
 
 [workflows.develop]
 files = [{ path = "docs/instrumentation.md" }]
-write_paths = { implement = ["lib/agent_talk/history.ex", "lib/agent_talk/content.ex", "test/history_test.exs", "test/content_test.exs"] }
+write_paths = { implement = ["mix.exs", "mix.lock", "lib/agent_talk/history.ex", "lib/agent_talk/content.ex", "test/history_test.exs", "test/content_test.exs"] }

@@ -18,6 +18,7 @@ For example, a project can use Plan, Build and Deploy to take an idea through de
 
 ### Success criteria
 
+- Before running anything, a developer can inspect the current project’s configured phases, workflows and tasks in the terminal or on one web page.
 - A developer can list enabled projects and inspect task status through the CLI, API and UI. The UI shows progress by phase and workflow.
 - Independent tasks run in parallel up to a fixed limit. A failed check can return work to a task in another workflow or phase.
 - After an idea fails review and then passes, the developer can retrieve the reviewed Markdown and inspect both attempts in SQLite, including the original findings and the revised input.

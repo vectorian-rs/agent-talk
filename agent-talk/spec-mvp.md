@@ -14,14 +14,15 @@ A **phase** groups workflows by purpose. A **workflow** groups tasks for one res
 
 ### Project and task visibility
 
-Run each scenario in this section through the CLI, API and UI independently.
+Check the current project before any run exists. Check discovery and live task state separately.
 
 | ID | Requirement | Given | When | Then |
 | --- | --- | --- | --- | --- |
+| VIS-03 | Inspect the [current project configuration](design/mvp/project-status.md) in the CLI and UI. | The project has a configuration and two pinned TOML files, but no execution plans or history. | The developer runs `mix agent_talk.status` or opens `/status`. | Both show the same settings, phases, workflows, tasks, failure routes and recovery tasks. No configured task runs. |
 | VIS-01 | List Agent Talk-enabled projects. | Projects A and B are enabled; C is not. | The developer lists projects. | The list contains A and B only. |
 | VIS-02 | Show the current state of every task in a project. | A review returned `ERR` and a dependent task has not started. | The developer inspects the project. | The review shows the failed result and the dependent task shows that it cannot start. |
 
-The UI groups tasks by phase and workflow so the developer can track progress.
+Run VIS-01 and VIS-02 through the CLI, API and UI independently. The UI groups tasks by phase and workflow.
 
 ### Planning and execution
 

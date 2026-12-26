@@ -21,7 +21,7 @@ Pass the approved spec, design and contracts to `plan-features` as files. Skip c
 
 For `output = "execution-plans"`, the executor supplies this contract with the input. Return `OK` and a summary, followed by one fenced `toml` block per feature. On `ERR`, report the affected feature and missing inputs. Never replace an approved revision with an unreviewed output.
 
-Each block represents one feature. Use `[plan]` for the first four rows and `[workflows.<id>]` for each instance. See [plan preview](../agent-talk/execution-plans/mvp/01-plan-preview.toml) for one workflow and [user login](../examples/user-login/execution-plan.toml) for several.
+Each block represents one feature. Use `[plan]` for the first four rows and `[workflows.<id>]` for each instance. See [project status](../agent-talk/execution-plans/mvp/01-project-status.toml) for one workflow and [user login](../examples/user-login/execution-plan.toml) for several.
 
 | Field | Rule |
 | --- | --- |
@@ -40,7 +40,7 @@ Each block represents one feature. Use `[plan]` for the first four rows and `[wo
 
 After validating the dependencies, the executor names each file `agent-talk/execution-plans/<name>/<level>-<id>.toml`. Start at `01` for plans without prerequisites. Otherwise add one to the highest prerequisite level. Recalculate levels when dependencies change.
 
-Numbers help readers find a starting point. They are not execution barriers. `04-pi-attempts` needs `02-agent-input` and `03-named-checks`, not `03-comparison-export`. Refer to plans by spec name and stable ID, never by number or file hash.
+Numbers help readers find a starting point. They are not execution barriers. `05-pi-attempts` needs `03-agent-input` and `04-named-checks`, not `04-comparison-export`. Refer to plans by spec name and stable ID, never by number or file hash.
 
 ## Resolve before execution
 

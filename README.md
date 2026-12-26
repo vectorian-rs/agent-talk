@@ -44,11 +44,14 @@ Each idea has its own spec and set of execution plans. Several sets can progress
 agent-talk/idea-mvp.md → agent-talk/spec-mvp.md → agent-talk/execution-plans/mvp/
 ```
 
-Start with [01-plan-preview.toml](agent-talk/execution-plans/mvp/01-plan-preview.toml). Each [MVP execution plan](agent-talk/execution-plans/mvp/) proposes one PR. The number shows dependency depth. Only `depends_on` sets the order, so an unrelated blocked plan does not delay a ready branch.
+Start with [01-project-status.toml](agent-talk/execution-plans/mvp/01-project-status.toml). The [first feature](agent-talk/design/mvp/project-status.md) shows the project configuration before any task runs. See the [manual run](agent-talk/runs/mvp/project-status/README.md).
+
+Each [MVP execution plan](agent-talk/execution-plans/mvp/) proposes one PR. The number shows dependency depth. Only `depends_on` sets the order, so an unrelated blocked plan does not delay a ready branch.
 
 ```mermaid
 flowchart TD
-  A[Plan preview] --> B[Attempt history] & C[Agent input]
+  S[Project status] --> A[Plan preview]
+  A --> B[Attempt history] & C[Agent input]
   B --> D[Named checks] & E[Comparison export]
   C & D --> F[Pi attempts]
   F --> G[Workflow runs]

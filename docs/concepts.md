@@ -11,7 +11,7 @@ A specification can describe several features. Each feature has one execution pl
 | [Tasks](../agent-talk/workflows/tasks-da3d37e25820.toml) | Reusable agent and command definitions. |
 | [Project stack](../agent-talk/stack.md) | Shared tools, versions, component directories and checks. A feature design describes only new decisions and contracts. |
 | [Prompts](../prompts/) | Standalone instructions. A prompt does not load configuration or call another prompt. |
-| [Execution plan](../agent-talk/execution-plans/mvp/01-plan-preview.toml) | A goal, requirements, checks and specific uses of workflows. |
+| [Execution plan](../agent-talk/execution-plans/mvp/01-project-status.toml) | A goal, requirements, checks and specific uses of workflows. |
 
 Onboarding starts with bundled definitions. The project pins both files in `[definitions]`. Workflow, task and prompt filenames end in the first 12 lowercase hexadecimal characters of SHA-256 over the exact bytes. To change a definition, save the new version and update its pin.
 

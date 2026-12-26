@@ -1,0 +1,25 @@
+[plan]
+id = "project-status"
+goal = "Inspect the current project's configured phases, workflows and tasks in the terminal or on one web page before running anything."
+requirements = ["VIS-03"]
+acceptance = [
+  "Bootstrap Mix and ExUnit. Read agent-talk.toml and its two pinned definition files. Verify their SHA-256 prefixes and apply project overrides.",
+  "Run mix agent_talk.status for text. Run mix agent_talk.status --web for GET /status on 127.0.0.1:4000. Show the same project settings and complete hierarchy in both views.",
+  "Show ordered task steps, executor type, failure targets and recovery-only tasks. In this repository count 3 phases, 7 workflows and 15 distinct task definitions. Show verify under both develop and integrate.",
+  "Test with only the three TOML files. Rename a phase and repin its definition file. Show the change in both views on the next load. Never read an execution plan, open a database or execute a configured task.",
+  "Report missing files, bad hashes, invalid TOML and unknown phase or task references with the offending path or name. Render configuration values as text, not markup.",
+]
+
+[workflows.develop]
+files = [
+  { path = "agent-talk/design/mvp/project-status.md" },
+  { path = "agent-talk.toml" },
+  { path = "docs/concepts.md", start = 16, end = 33 },
+]
+write_paths = { implement = [
+  "mix.exs", "mix.lock", ".gitignore",
+  "lib/agent_talk/project.ex", "lib/agent_talk/status.ex",
+  "lib/agent_talk/status.html.eex", "lib/agent_talk/server.ex",
+  "lib/mix/tasks/agent_talk.status.ex",
+  "test/test_helper.exs", "test/project_test.exs", "test/status_test.exs",
+] }
