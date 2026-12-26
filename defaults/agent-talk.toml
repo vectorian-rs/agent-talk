@@ -1,0 +1,118 @@
+# Bundled definitions. Projects override fields in their own agent-talk.toml.
+approved_commands = ["mise"]
+
+[plan]
+phases = ["plan", "build", "deploy"]
+max_concurrent_tasks = 3
+
+[defaults]
+harness = "pi"
+model = "gpt-6.3-astra"
+effort = "medium"
+timeout_seconds = 900
+max_attempts = 3
+
+# Workflows reference tasks. The list is shorthand for a chain of prerequisites.
+[workflows.onboarding]
+phase = "plan"
+tasks = ["onboard-project"]
+
+[workflows.specify]
+phase = "plan"
+tasks = ["review-idea", "write-spec", "define-design"]
+
+[workflows.plan-features]
+phase = "plan"
+tasks = ["generate-plans", "review-plans"]
+on_failure = { review-plans = "generate-plans" }
+
+[workflows.develop]
+phase = "build"
+tasks = ["implement", "verify", "review-code"]
+on_failure = { verify = "implement", review-code = "implement" }
+
+[workflows.integrate]
+phase = "build"
+tasks = ["verify"]
+
+[workflows.investigate-env]
+phase = "deploy"
+tasks = ["inspect-env"]
+
+# Use once per environment. Rollback is never a success step.
+[workflows.deploy]
+phase = "deploy"
+tasks = ["prepare", "deploy", "smoke", "review-release"]
+recovery = ["rollback"]
+on_failure = { deploy = "rollback", smoke = "rollback" }
+
+# Plan
+[tasks.onboard-project]
+executor = "agent"
+prompt = { file = "prompts/plan/onboard-project-1dc4d2441847.md" }
+
+[tasks.review-idea]
+executor = "agent"
+prompt = { file = "prompts/plan/review-idea-d8b1ae8f8517.md" }
+additional_prompts = []
+
+[tasks.write-spec]
+executor = "agent"
+prompt = { file = "prompts/plan/create-specification-from-idea-4e7a59441591.md" }
+context = ["evidence"]
+
+[tasks.define-design]
+executor = "agent"
+prompt = "Define the feature decisions and shared contracts. Report missing decisions. Do not write code."
+context = ["evidence"]
+
+[tasks.generate-plans]
+executor = "agent"
+prompt = { file = "prompts/plan/translate-spec-to-execution-plans-e95eef238452.md" }
+context = ["workflows", "tasks"]
+output = "execution-plans"
+
+[tasks.review-plans]
+executor = "agent"
+prompt = { file = "prompts/plan/review-plan-b118a705cd83.md" }
+context = ["workflows", "tasks", "evidence"]
+
+# Build
+[tasks.implement]
+executor = "agent"
+prompt = { file = "prompts/dev/implement-code-ponytail-00a8a29b5d69.md" }
+
+[tasks.verify]
+executor = "command"
+command = ["mise", "run", "verify"]
+
+[tasks.review-code]
+executor = "agent"
+prompt = { file = "prompts/dev/review-code-simplicity-613a781421a9.md" }
+context = ["evidence"]
+
+# Deploy. The project must provide these named tasks before use.
+[tasks.inspect-env]
+executor = "command"
+command = ["mise", "run", "release:inspect"]
+
+[tasks.prepare]
+executor = "command"
+command = ["mise", "run", "release:prepare"]
+
+[tasks.deploy]
+executor = "command"
+command = ["mise", "run", "release:deploy"]
+
+[tasks.smoke]
+executor = "command"
+command = ["mise", "run", "release:smoke"]
+
+[tasks.review-release]
+executor = "agent"
+prompt = { file = "prompts/deploy/review-deployment-evidence-998957504908.md" }
+context = ["evidence"]
+
+[tasks.rollback]
+executor = "command"
+command = ["mise", "run", "release:rollback"]

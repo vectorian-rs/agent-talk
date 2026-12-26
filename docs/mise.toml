@@ -1,0 +1,2 @@
+[tasks.verify]
+run = ["git diff --check -- .", "xmllint --noout *.svg"]

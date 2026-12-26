@@ -12,7 +12,13 @@ A simple workflow with instrumentation makes it obvious where the work goes wron
 
 We divide the work into small tasks. Each task has one result and should take at most a few minutes. The agent uses only as much reasoning as the task needs.
 
-We group tasks into workflows such as `implement-backend-feature`. We group workflows into phases such as planning and building. A small amount of code coordinates the work.
+We group tasks into workflows such as `develop`. Phases such as Plan and Build group related workflows.
+
+## Project setup
+
+Run the `onboarding` workflow in the Plan phase when you set up a project or change its stack. It records the [project stack](../agent-talk/stack.md) and defines mise tasks for each component.
+
+The planner selects [workflows](concepts.md#workflow) for each feature. The executor resolves the tasks and assembles their inputs. Each feature has one plan and one pull request.
 
 ## Core concepts
 
@@ -20,7 +26,7 @@ Agent Talk uses the following concepts:
 
 ### Prompt
 
-A prompt tells an agent what to do, how to do it and which acceptance criteria to apply. We use [precise context](../prompts/dev/precise-context-aeef2ace1272.md) to improve our workflow.
+A prompt tells an agent what to do, how to do it and which acceptance criteria to apply. We use [precise context](../prompts/dev/precise-context-ecd7395515b3.md) to improve our workflow.
 
 ### Task
 
@@ -28,7 +34,7 @@ A task is the smallest unit of work that Agent Talk can run and check separately
 
 ### Execution Plan
 
-An execution plan lists tasks, their dependencies, execution settings and failure transitions. Dependencies determine which tasks can start. Failure transitions determine which tasks to repeat after a failed check.
+An [execution plan](plans.md) selects workflows for one feature. The executor resolves the tasks and their settings. Dependencies determine which tasks can start. Failure transitions determine where to send findings.
 
 ## Spec
 
@@ -39,7 +45,7 @@ A specification (spec) describes what the system must do and how to check it. Fu
 
 ## Workflow
 
-A workflow is a reusable **container** that groups tasks needed to achieve one result. For example, `implement-backend-feature` groups the tasks needed to build and check a backend feature.
+A workflow is a reusable **container** that groups tasks needed to achieve one result. For example, the frontend and backend can each use `develop` to implement, verify and review a change.
 
 A workflow can contain execution loops. Each loop uses feedback from failed checks to repeat the relevant tasks until they pass or reach a limit.
 

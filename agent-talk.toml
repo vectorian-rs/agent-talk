@@ -1,0 +1,20 @@
+# Only the inputs and instructions specific to this project.
+[tasks.onboard-project]
+write_paths = ["agent-talk/stack.md", "agent-talk.toml", "mise.toml", "docs/mise.toml"]
+
+[tasks.review-idea]
+files = [{ path = "agent-talk/idea-mvp.md" }]
+
+[tasks.write-spec]
+additional_prompts = [{ file = "prompts/docs/write-documentation-ste-9ea55ac35402.md" }]
+write_paths = ["agent-talk/spec-mvp.md"]
+
+[tasks.define-design]
+files = [{ path = "agent-talk/stack.md" }]
+
+# Both the planner and the reviewer need the same sources.
+[workflows.plan-features]
+files = [{ path = "agent-talk/stack.md" }, { path = "agent-talk/spec-mvp.md" }]
+
+[workflows.develop]
+files = [{ path = "AGENTS.md" }, { path = "agent-talk/stack.md" }, { path = "agent-talk/spec-mvp.md" }]
