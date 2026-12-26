@@ -1,16 +1,20 @@
 # Instrumentation
 
-For any system where the operating parameters are important to keep within reasonable boundaries a sufficient measurement of running paramters must be collected. Agent Talk Executor records each task execution so developers can compare inputs, costs and outcomes.
+Agent Talk records each attempt so developers can compare inputs, costs and outcomes.
 
 For an agent, start a fresh session. Assemble **one Markdown input** in this order:
 
-1. **Instructions** — join the optional `additional_prompts` in order, then append the required `prompt`. Separate instructions with a blank line. Use strings verbatim and resolve `{ path }` to a complete, verified Markdown file. Reject blank instructions.
-2. **Write scope** — list `write_paths` or state that the task is read-only.
-3. **Context** — label each selection with its path and range, then fence its exact text as data. Use a fence longer than any matching run in the text.
-4. **Feedback** — include relevant retry findings, not the previous conversation.
-5. **Result** — request `OK` or `ERR` and a one-sentence summary first. Leave the remaining report to the prompt.
+1. **Instructions** — join the optional `additional_prompts` in order, then append the required `prompt`. Separate instructions with a blank line. Use strings verbatim and resolve `{ file }` to a complete, verified Markdown file. Reject blank instructions.
+2. **Assignment** — include the goal, applicable acceptance criteria and `write_paths`. State when the task is read-only.
+3. **Context** — label each selection with its path and range, then fence its exact text as data. Use a fence longer than any matching run in the text. Append only the requested `context` sections, in order, as data.
+4. **Feedback** — on a retry, include the findings from the check that triggered it. Omit the previous conversation.
+5. **Result** — request `OK` or `ERR` and a one-sentence summary first. Include the selected [output contract](plans.md#candidate-format) when specified. Otherwise leave the remaining report to the prompt.
 
-Store the exact input sent to the harness and a manifest of its ordered components with byte offsets and content hashes. This lets GEPA distinguish reusable instructions from task wording, file content and retry feedback even though the harness receives a single string. A changed draft is a changed input, not evidence that a different prompt worked better.
+Store large values once in SQLite, keyed by the SHA-256 hash of their exact bytes. Keep the plan revision, prompts, assembled input, feedback, output, tool traces and diff as separate values. Reference them by hash from each attempt.
+
+Snapshot the project configuration, pinned definition files, idea, spec and stack used by the run. Hash each resolved workflow and task definition separately so an unrelated edit does not change its identity. Identify a plan by project, spec name and stable plan ID. Store revisions by content hash, not filename.
+
+Keep an ordered manifest of input components with byte offsets and hashes. Record the ordered prompt hashes separately from the assembled input hash. Changing files or feedback does not change prompt identity.
 
 ## Measurements
 
@@ -25,7 +29,9 @@ Record every execution in SQLite, including failures. Link it to the project, ru
 | `context_files, context_lines, context_bytes` | Input      | Distinct injected paths and total selected text. Keep path, range, source hash and size per selection.      |
 | `input_bytes, input_lines`                    | Input      | Complete assembled harness input, including formatting and retry feedback.                                  |
 | `input_tokens`                                | Input      | Input tokens reported across all model calls in this execution.                                             |
-| `attempt_number`                              | Execution  | Sequence within this run and task, starting at one.                                                         |
+| `loop_count` | Execution | Attempt number for this task in this plan run, starting at 1. |
+| `trigger_execution_id` | Execution | ID of the attempt that triggered the retry, or `null` for the first attempt. |
+| `worktree` | Execution | Git worktree used for this attempt. |
 | `elapsed_ms, approval_wait_ms`                | Execution  | Execution time and time awaiting approval, measured separately.                                             |
 | `tool_calls, additional_files_read`           | Execution  | Call count and trace; count distinct observed file paths read outside the supplied set.                     |
 | `cost, currency`                              | Execution  | Reported cost and currency for the execution.                                                               |

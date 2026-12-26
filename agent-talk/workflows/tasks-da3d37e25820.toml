@@ -1,0 +1,70 @@
+# Plan
+[tasks.onboard-project]
+executor = "agent"
+prompt = { file = "prompts/plan/onboard-project-1dc4d2441847.md" }
+
+[tasks.review-idea]
+executor = "agent"
+prompt = { file = "prompts/plan/review-idea-d8b1ae8f8517.md" }
+additional_prompts = []
+
+[tasks.write-spec]
+executor = "agent"
+prompt = { file = "prompts/plan/create-specification-from-idea-4e7a59441591.md" }
+context = ["evidence"]
+
+[tasks.define-design]
+executor = "agent"
+prompt = "Define the feature decisions and shared contracts. Report missing decisions. Do not write code."
+context = ["evidence"]
+
+[tasks.generate-plans]
+executor = "agent"
+prompt = { file = "prompts/plan/translate-spec-to-execution-plans-e95eef238452.md" }
+context = ["workflows", "tasks"]
+output = "execution-plans"
+
+[tasks.review-plans]
+executor = "agent"
+prompt = { file = "prompts/plan/review-plan-b118a705cd83.md" }
+context = ["workflows", "tasks", "evidence"]
+
+# Build
+[tasks.implement]
+executor = "agent"
+prompt = { file = "prompts/build/implement-code-ponytail-00a8a29b5d69.md" }
+
+[tasks.verify]
+executor = "command"
+command = ["mise", "run", "verify"]
+
+[tasks.review-code]
+executor = "agent"
+prompt = { file = "prompts/build/review-code-simplicity-613a781421a9.md" }
+context = ["evidence"]
+
+# Deploy. The project must provide these named tasks before use.
+[tasks.inspect-env]
+executor = "command"
+command = ["mise", "run", "release:inspect"]
+
+[tasks.prepare]
+executor = "command"
+command = ["mise", "run", "release:prepare"]
+
+[tasks.deploy]
+executor = "command"
+command = ["mise", "run", "release:deploy"]
+
+[tasks.smoke]
+executor = "command"
+command = ["mise", "run", "release:smoke"]
+
+[tasks.review-release]
+executor = "agent"
+prompt = { file = "prompts/deploy/review-deployment-evidence-998957504908.md" }
+context = ["evidence"]
+
+[tasks.rollback]
+executor = "command"
+command = ["mise", "run", "release:rollback"]

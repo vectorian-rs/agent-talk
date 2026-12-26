@@ -1,0 +1,14 @@
+[plan]
+id = "agent-input"
+goal = "Preview the exact instructions and data for one agent attempt."
+requirements = ["RUN-13", "HIST-02", "HIST-05"]
+depends_on = ["plan-preview"]
+acceptance = [
+  "Resolve a single file with omitted or empty additional_prompts identically. Reject blank instructions and mismatched SHA-256 prefixes.",
+  "Combine two extra prompts in order before the primary prompt. Keep the assignment, selected file ranges, named data and output contract separate. Check the manifest offsets against the assembled bytes.",
+  "Change only retry findings. The assembled input changes, the prompt hashes do not, and no previous conversation is included.",
+]
+
+[workflows.develop]
+files = [{ path = "docs/instrumentation.md" }, { path = "docs/concepts.md" }]
+write_paths = { implement = ["lib/agent_talk/input.ex", "test/input_test.exs"] }

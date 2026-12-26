@@ -1,0 +1,15 @@
+[plan]
+id = "attempt-history"
+goal = "Retrieve an attempt and its exact evidence after restarting the application."
+requirements = ["HIST-01", "HIST-02", "HIST-03", "HIST-05"]
+depends_on = ["plan-preview"]
+acceptance = [
+  "Use Exqlite and a temporary SQLite database. Reopen a plan run and recover its revision, workflow, task, worktree, attempt count and triggering failure.",
+  "Store exact bytes once by SHA-256. Two attempts with the same prompt and different feedback share prompt content but have distinct assembled inputs.",
+  "Keep the project settings and pinned files. Change one task definition. Only its definition hash changes among the tasks.",
+  "Change source files after recording. Recover the original inputs, outputs, tool traces, diff, timing and verdict from the database alone. Keep unavailable usage null.",
+]
+
+[workflows.develop]
+files = [{ path = "docs/instrumentation.md" }]
+write_paths = { implement = ["lib/agent_talk/history.ex", "lib/agent_talk/content.ex", "test/history_test.exs", "test/content_test.exs"] }

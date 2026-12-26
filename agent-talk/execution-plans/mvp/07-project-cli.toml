@@ -1,0 +1,15 @@
+[plan]
+id = "project-cli"
+goal = "Inspect projects and operate a feature run from the CLI."
+requirements = ["VIS-01", "VIS-02", "RUN-01", "RUN-02", "RUN-03", "RUN-04", "REV-01", "REV-02", "REV-03"]
+depends_on = ["feature-planning", "review-artifacts"]
+blocked_by = ["Define project enablement and discovery."]
+acceptance = [
+  "List enabled projects A and B but not C. Inspect a failed review and its blocked successor. Expose project discovery and run actions through shared application functions.",
+  "With test Pi events, generate a plan, start only one of two ready tasks, reject a blocked start, approve a retry and retrieve the approved Markdown.",
+  "Exclude live tests by default. A separate live trial requires explicit authorization, authenticated Pi access and a disposable project.",
+]
+
+[workflows.develop]
+files = [{ path = "docs/plans.md" }]
+write_paths = { implement = ["lib/agent_talk/projects.ex", "lib/agent_talk/cli.ex", "test/projects_test.exs", "test/cli_test.exs", "test/cli_review_test.exs", "test/live_review_test.exs"] }

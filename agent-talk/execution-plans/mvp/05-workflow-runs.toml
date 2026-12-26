@@ -1,0 +1,15 @@
+[plan]
+id = "workflow-runs"
+goal = "Run approved independent branches and correct failed checks without losing work."
+requirements = ["RUN-02", "RUN-03", "RUN-04", "RUN-07", "RUN-08", "RUN-09", "RUN-10", "VIS-02", "HIST-01", "HIST-05"]
+depends_on = ["pi-attempts"]
+blocked_by = ["Decide whether start includes approval and how retries are approved."]
+acceptance = [
+  "In a temporary Git repository approve three branches with two slots. Start only selected ready tasks. Isolate concurrent writers and retain their worktrees.",
+  "Fail a check in a later phase. After approval, route findings to the responsible task in its original worktree. Use a fresh session and repeat only affected checks in dependency order.",
+  "Persist the active revision, trigger and counts starting at one. Reject a fourth attempt at a limit of three. Other branches remain usable. Reopen the run and inspect blocked tasks.",
+]
+
+[workflows.develop]
+files = [{ path = "docs/plans.md" }]
+write_paths = { implement = ["lib/agent_talk/runs.ex", "lib/agent_talk/executor.ex", "lib/agent_talk/worktrees.ex", "test/runs_test.exs", "test/executor_test.exs", "test/loop_test.exs"] }
