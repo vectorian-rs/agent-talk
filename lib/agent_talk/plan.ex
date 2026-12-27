@@ -75,6 +75,7 @@ defmodule AgentTalk.Plan do
     {phase, settings, steps, recovery} =
       definitions[uses] || raise(ArgumentError, "unknown workflow #{uses}")
 
+    keys!(settings, ["files"])
     if steps == [], do: raise(ArgumentError, "empty workflow #{uses}")
     names = Enum.map(steps ++ recovery, &elem(&1, 0))
     routes = Map.get(options, "on_failure", %{})
@@ -125,6 +126,13 @@ defmodule AgentTalk.Plan do
 
   defp resolve!("agent", details, root, inputs) do
     keys!(details, @common ++ ~w(prompt additional_prompts files context output))
+    context = Map.get(details, "context", [])
+    strings!(context, "context")
+
+    for source <- context,
+        source not in ~w(workflows tasks evidence),
+        do: raise(ArgumentError, "unknown context #{source}")
+
     prompts = Map.get(details, "additional_prompts", [])
     unless is_list(prompts), do: raise(ArgumentError, "invalid additional_prompts")
 
@@ -173,14 +181,28 @@ defmodule AgentTalk.Plan do
 
     path = Path.join(dir, "mise.toml")
 
-    unless toml!(root, path)["tasks"][name],
-      do: raise(ArgumentError, "#{path}: missing task #{name}")
+    case toml!(root, path)["tasks"] do
+      %{^name => task} ->
+        unless local_task?(task), do: raise(ArgumentError, "#{path}: invalid task #{name}")
+
+      _ ->
+        raise ArgumentError, "#{path}: missing task #{name}"
+    end
 
     prefix = if dir == "", do: ["mise"], else: ["mise", "-C", dir]
     prefix ++ ["run", name] ++ if(args == [], do: [], else: ["--" | args])
   end
 
   defp command!(_, _, _, _), do: raise(ArgumentError, "expected one approved mise run command")
+
+  defp local_task?(%{"run" => run}), do: commands?(run)
+  defp local_task?(%{"depends" => [_ | _] = deps}), do: Enum.all?(deps, &is_binary/1)
+  defp local_task?(shorthand), do: commands?(shorthand)
+
+  defp commands?(run) do
+    lines = List.wrap(run)
+    lines != [] and Enum.all?(lines, &(is_binary(&1) and String.trim(&1) != ""))
+  end
 
   defp prompt!(_root, text) when is_binary(text), do: %{"text" => text, "sha256" => hash(text)}
 

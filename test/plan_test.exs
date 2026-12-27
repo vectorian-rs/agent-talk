@@ -237,6 +237,40 @@ defmodule AgentTalk.PlanTest do
     end
   end
 
+  test "workflow overrides cannot add commands", %{root: root} do
+    override(root, ~s(command = ["mise", "exec", "verify"]))
+    assert_raise ArgumentError, ~r/command/, fn -> preview(root, "[workflows.develop]") end
+  end
+
+  test "rejects unknown context sources", %{root: root} do
+    override(root, ~s([tasks.implement]\ncontext = ["missing"]))
+
+    assert_raise ArgumentError, ~r/unknown context.*missing/, fn ->
+      preview(root, "[workflows.develop]")
+    end
+  end
+
+  test "local tasks require a task table and a task definition", %{root: root} do
+    path = Path.join(root, "mise.toml")
+
+    for config <- [
+          "tasks = 1",
+          "[tasks]\nverify = 42",
+          "[tasks.verify]\nrun = false",
+          "[tasks.verify]\nrun = {run = 'false'}"
+        ] do
+      File.write!(path, config)
+      assert_raise ArgumentError, ~r/mise.toml/, fn -> preview(root, "[workflows.integrate]") end
+    end
+
+    for run <- ["'false'", "['false']", "{ run = ['false'] }"] do
+      File.write!(path, "[tasks]\nverify = #{run}")
+
+      assert preview(root, "[workflows.integrate]").tasks["integrate.verify"]["command"] ==
+               ~w(mise run verify)
+    end
+  end
+
   test "project cannot widen the executable policy", %{root: root} do
     path = Path.join(root, "agent-talk.toml")
     File.write!(path, String.replace(File.read!(path), ~s(["mise"]), ~s(["mise", "mix"])))
