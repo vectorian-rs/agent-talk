@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project status</title>
+<style>
+  body { max-width: 70rem; margin: auto; padding: 1rem; font: 1rem/1.6 system-ui; overflow-wrap: anywhere }
+  summary { cursor: pointer }
+  pre { white-space: pre-wrap; margin: 0 1rem 1rem }
+</style>
+<main>
+<h1>Project status</h1>
+<%= for {depth, title, settings} <- rows do %>
+  <div style="margin-left: <%= depth * 2 %>rem">
+    <%= if depth >= 2 and settings != [] do %>
+      <details><summary><%= html_escape(title) %></summary>
+        <pre><%= html_escape(Enum.join(settings, "\n")) %></pre>
+      </details>
+    <% else %>
+      <strong><%= html_escape(title) %></strong>
+      <pre><%= html_escape(Enum.join(settings, "\n")) %></pre>
+    <% end %>
+  </div>
+<% end %>
+</main>
+</html>
