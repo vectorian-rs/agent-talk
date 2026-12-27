@@ -2,9 +2,29 @@ defmodule AgentTalk.Status do
   require EEx
   import Plug.HTML, only: [html_escape: 1]
 
-  EEx.function_from_file(:defp, :page, Path.join(__DIR__, "status.html.eex"), [:project])
+  EEx.function_from_file(:defp, :page, Path.join(__DIR__, "status.html.eex"), [:project, :view])
 
-  def html(project), do: page(project)
+  EEx.function_from_file(:defp, :plan_view, Path.join(__DIR__, "plans.html.eex"), [
+    :view,
+    :render_fields
+  ])
+
+  def html(project), do: page(project, nil)
+  def plans(root, view), do: page(%{root: root}, view)
+
+  defp plan_link(spec, id), do: html_escape("/plans?" <> URI.encode_query(spec: spec, plan: id))
+
+  defp plan_fields(task) do
+    fields = Map.drop(task, ~w(phase workflow executor recovery depends_on on_failure))
+    fields = if task["uses"] == task["workflow"], do: Map.delete(fields, "uses"), else: fields
+
+    fields =
+      if task["executor"] == "command",
+        do: Map.drop(fields, ~w(harness model effort)),
+        else: fields
+
+    Map.reject(fields, fn {_, value} -> is_nil(value) end)
+  end
 
   def text(project) do
     header = [
@@ -34,6 +54,12 @@ defmodule AgentTalk.Status do
 
   defp setting("additional_prompts", prompts) when is_list(prompts),
     do: Enum.map_join(prompts, "\n\n", &setting("prompt", &1))
+
+  defp setting("prompts", %{"file" => path, "sha256" => hash}),
+    do: "Type: file\nPath: #{path}\nSHA-256: #{hash}"
+
+  defp setting("prompts", %{"text" => text, "sha256" => hash}),
+    do: "Type: inline\nText: #{text}\nSHA-256: #{hash}"
 
   defp setting("prompt", %{"file" => path}), do: "Type: file\nPath: #{path}"
   defp setting("prompt", text) when is_binary(text), do: "Type: inline\nText: #{text}"

@@ -2,7 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Talk: Project Status</title>
+<% title = if view, do: "Agent Talk: Execution Plans", else: "Agent Talk: Project Status" %>
+<title><%= title %></title>
 <style>
   :root {
     color-scheme: light dark;
@@ -32,6 +33,7 @@
   svg { flex: none }
   nav a, .project, .theme { padding: .5rem .85rem; border: 1px solid transparent; border-radius: .4rem; color: inherit; text-decoration: none }
   nav a:hover, .project, .theme { border-color: var(--line); background: var(--surface) }
+  nav a[aria-current],
   :root:not(:has(#phases:target)) a[href="#settings"],
   :root:has(#phases:target) a[href="#phases"] {
     background: var(--selected); color: #16181d; border-color: #f2e6ab;
@@ -74,11 +76,28 @@
   .contents dd { font-size: .8125rem; white-space: pre-wrap }
   .task dl { padding-left: 1rem }
   h4 { margin: .6rem 0; font-size: .9rem }
+  .plan-list { margin: 0; padding: 0; list-style: none }
+  .plan-list a { display: grid; grid-template-columns: minmax(11rem, 1fr) 3fr auto; gap: .75rem; align-items: center; padding: .8rem .5rem; border-top: 1px solid var(--line); color: inherit; text-decoration: none; font-size: .92rem }
+  .plan-list a:hover, .plan-list a:focus-visible { background: light-dark(#fffef6, #22221f) }
+  .plan-list a::after { content: "›"; color: var(--muted); font-size: 1.15rem }
+  .plan-list span { color: var(--muted) }
+  .plan-list small, .blocked { background: light-dark(#fff2d6, #392e1b); color: light-dark(#784a02, #ffdb9c); padding: .12rem .45rem; border-radius: .25rem }
+  .plan-list small { display: inline-block; margin-left: .5rem; font-weight: normal }
+  .preview a, .back { color: inherit; text-underline-offset: .2em }
+  .preview .heading { margin-top: .8rem }
+  .preview .goal { color: inherit; font-size: 1rem; margin-bottom: 1rem }
+  .preview .blocked { margin-top: 1rem; padding: .65rem .85rem }
+  .checks { margin-top: 1rem; font-size: .92rem }
+  .checks li + li { margin-top: .5rem }
+  .steps .task summary { padding: .9rem .25rem }
+  .steps .task small { font-size: .875rem }
+  .steps dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .85rem 1.5rem }
+  .steps dd { overflow-wrap: anywhere }
   @media (min-width: 62rem) {
     .phases:not(:has(article:nth-child(4))) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
     .phases:not(:has(article:nth-child(4))) article + article::before { width: 2rem; height: 1px; inset: 2rem 100% auto auto }
   }
-  @media (max-width: 54rem) {
+  @media (max-width: 65rem) {
     h1 { width: 100% }
     nav { gap: .5rem }
     .controls { margin-left: auto }
@@ -86,7 +105,11 @@
   @media (max-width: 40rem) {
     .settings { grid-template-columns: 1fr; gap: .25rem }
     dl { margin-bottom: .5rem }
-    nav a { flex: 1 0 5rem; text-align: center }
+    nav a { flex: 1 0 auto; padding: .45rem .4rem; text-align: center }
+    .plan-list a { grid-template-columns: 1fr auto; gap: .2rem .5rem }
+    .plan-list span { grid-row: 2 }
+    .plan-list a::after { grid-area: 1 / 2 / 3 / 3 }
+    .steps .contents { padding: 0 }
   }
   @media (max-width: 30rem) {
     .controls { width: 100% }
@@ -97,10 +120,11 @@
     <h1>
       <svg width="28" height="28" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
         <path d="M1 3h19v12H9l-5 5v-5H1zM22 9h5v12h-3v5l-5-5h-8v-4h11z"/>
-      </svg>Agent Talk: Project Status
+      </svg><%= title %>
     </h1>
-    <a href="#settings">Settings</a>
-    <a href="#phases">Phases</a>
+    <a href="<%= if view, do: "/status" %>#settings">Settings</a>
+    <a href="<%= if view, do: "/status" %>#phases">Phases</a>
+    <a href="/plans"<%= if view, do: ~s( aria-current="page") %>>Execution plans</a>
     <div class="controls">
       <span class="project">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -125,6 +149,9 @@
     <% end %>
   </dl>
 <% end %>
+<%= if view do %>
+  <%= plan_view(view, render_fields) %>
+<% else %>
 <section id="settings">
   <div class="heading">
     <h2>Project settings</h2>
@@ -180,5 +207,6 @@
     <% end %>
   </div>
 </section>
+<% end %>
 </main>
 </html>

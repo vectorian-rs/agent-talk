@@ -35,36 +35,63 @@ defmodule AgentTalk.Plan do
         expand!(root, spec, definitions, instance, options, tasks)
       end)
 
-    validate!(tasks)
-    %{spec: spec, plan: plan, settings: project.settings, tasks: tasks}
+    order = validate!(tasks)
+    %{spec: spec, plan: plan, settings: project.settings, tasks: tasks, order: order}
   rescue
     error in [ArgumentError, File.Error] ->
       raise ArgumentError, "#{spec}/#{id}: #{Exception.message(error)}"
   end
 
+  @directory "agent-talk/execution-plans"
+
+  @doc "List plan metadata in filename order without resolving workflow inputs or commands."
+  def catalog!(root) do
+    dir = Path.join(root, safe!(root, @directory))
+
+    if File.dir?(dir) do
+      for spec <- Enum.sort(File.ls!(dir)),
+          File.dir?(Path.join(root, safe!(root, Path.join(@directory, spec)))),
+          plans = plans!(root, spec),
+          plans != [] do
+        {spec, Enum.map(plans, & &1["plan"])}
+      end
+    else
+      []
+    end
+  end
+
   defp feature!(root, spec, id) do
-    path = "agent-talk/execution-plans/#{spec}"
+    plans = Map.new(plans!(root, spec), &{&1["plan"]["id"], &1})
+    edges = Map.new(plans, fn {name, data} -> {name, Map.get(data["plan"], "depends_on", [])} end)
+    ancestors!(id, edges, %{}, [])
+    plans[id]
+  end
+
+  defp plans!(root, spec) do
+    path = "#{@directory}/#{spec}"
 
     unless Path.split(spec) == [spec] and safe!(root, path) == path,
       do: raise(ArgumentError, "invalid spec name")
 
     dir = Path.join(root, path)
 
-    plans =
-      for file <- File.ls!(dir), Path.extname(file) == ".toml", reduce: %{} do
-        plans ->
-          data = toml!(dir, file)
-          name = if is_map(data["plan"]), do: data["plan"]["id"]
+    {plans, _} =
+      dir
+      |> File.ls!()
+      |> Enum.filter(&(Path.extname(&1) == ".toml"))
+      |> Enum.sort()
+      |> Enum.map_reduce(MapSet.new(), fn file, seen ->
+        data = toml!(dir, file)
+        name = if is_map(data["plan"]), do: data["plan"]["id"]
 
-          if not is_binary(name) or name == "" or Map.has_key?(plans, name),
-            do: raise(ArgumentError, "invalid or duplicate plan ID #{inspect(name)}")
+        if not is_binary(name) or name == "" or name in seen,
+          do:
+            raise(ArgumentError, "#{spec}/#{file}: invalid or duplicate plan ID #{inspect(name)}")
 
-          Map.put(plans, name, data)
-      end
+        {data, MapSet.put(seen, name)}
+      end)
 
-    edges = Map.new(plans, fn {name, data} -> {name, Map.get(data["plan"], "depends_on", [])} end)
-    ancestors!(id, edges, %{}, [])
-    plans[id]
+    plans
   end
 
   defp expand!(root, spec, definitions, instance, options, tasks) do
@@ -289,6 +316,10 @@ defmodule AgentTalk.Plan do
         x == y or String.starts_with?(x, y <> "/") or String.starts_with?(y, x <> "/") do
       raise ArgumentError, "conflicting writes: #{a} (#{x}) and #{b} (#{y})"
     end
+
+    Enum.sort_by(Map.keys(tasks), fn id ->
+      {tasks[id]["recovery"], MapSet.size(ancestors[id]), id}
+    end)
   end
 
   defp ancestors!(id, edges, known, stack) do
