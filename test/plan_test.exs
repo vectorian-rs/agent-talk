@@ -19,7 +19,13 @@ defmodule AgentTalk.PlanTest do
   defp preview(root, body) do
     File.write!(
       Path.join(root, "agent-talk/execution-plans/demo/99-feature.toml"),
-      "[plan]\nid = \"feature\"\n" <> body
+      """
+      [plan]
+      id = "feature"
+      goal = "Preview a feature."
+      requirements = ["RUN-01"]
+      acceptance = ["Resolve selected tasks."]
+      """ <> body
     )
 
     Plan.preview!(root, "demo", "feature")
@@ -116,6 +122,39 @@ defmodule AgentTalk.PlanTest do
     assert tasks["deploy.rollback"]["recovery"]
     assert tasks["deploy.rollback"]["depends_on"] == []
     assert tasks["deploy.review-release"]["depends_on"] == ["deploy.smoke"]
+
+    assert_raise ArgumentError, ~r/recovery.*deploy.rollback/, fn ->
+      preview(root, """
+      [workflows.deploy]
+      [workflows.integrate]
+      depends_on = ["deploy.rollback"]
+      """)
+    end
+  end
+
+  test "agent tasks cannot carry commands", %{root: root} do
+    override(root, ~s([tasks.implement]\ncommand = ["mix", "test"]))
+    assert_raise ArgumentError, ~r/command/, fn -> preview(root, "[workflows.develop]") end
+  end
+
+  test "command tasks cannot carry unchecked agent inputs", %{root: root} do
+    override(root, ~s([tasks.verify]\nfiles = [{path = "../outside.md"}]))
+    assert_raise ArgumentError, ~r/files/, fn -> preview(root, "[workflows.integrate]") end
+  end
+
+  test "reports malformed plan fields against the selected feature", %{root: root} do
+    for body <- [
+          "[workflows.develop]\nwrite_paths = ['src/']",
+          "[workflows.develop]\nfiles = [{path = 'AGENTS.md', start = 2, end = 1}]",
+          "blocked_by = 'no'\n[workflows.develop]"
+        ] do
+      assert_raise ArgumentError, ~r{demo/feature:}, fn -> preview(root, body) end
+    end
+  end
+
+  test "rejects invalid effective limits", %{root: root} do
+    override(root, "[tasks.verify]\nmax_attempts = 0")
+    assert_raise ArgumentError, ~r/max_attempts/, fn -> preview(root, "[workflows.integrate]") end
   end
 
   test "prerequisites are transitive, spec-local and do not resolve other plans' commands", %{

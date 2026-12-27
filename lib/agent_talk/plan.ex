@@ -8,10 +8,16 @@ defmodule AgentTalk.Plan do
     unless project.settings["execution"]["approved_commands"] == ["mise"],
       do: raise(ArgumentError, "only mise is approved")
 
+    limit!(project.settings["execution"], "max_concurrent_tasks")
     data = feature!(root, spec, id)
     keys!(data, ~w(plan workflows))
     keys!(data["plan"], ~w(id goal requirements acceptance depends_on blocked_by))
     plan = Map.merge(%{"depends_on" => [], "blocked_by" => []}, data["plan"])
+
+    unless is_binary(plan["goal"]) and String.trim(plan["goal"]) != "",
+      do: raise(ArgumentError, "missing goal")
+
+    for key <- ~w(requirements acceptance blocked_by), do: strings!(plan[key], key)
 
     definitions =
       for {phase, workflows} <- project.phases,
@@ -48,7 +54,7 @@ defmodule AgentTalk.Plan do
       for file <- File.ls!(dir), Path.extname(file) == ".toml", reduce: %{} do
         plans ->
           data = toml!(dir, file)
-          name = data["plan"]["id"]
+          name = if is_map(data["plan"]), do: data["plan"]["id"]
 
           if not is_binary(name) or name == "" or Map.has_key?(plans, name),
             do: raise(ArgumentError, "invalid or duplicate plan ID #{inspect(name)}")
@@ -64,17 +70,24 @@ defmodule AgentTalk.Plan do
   defp expand!(root, spec, definitions, instance, options, tasks) do
     keys!(options, ~w(uses goal files write_paths depends_on on_failure directory args))
     uses = Map.get(options, "uses", instance)
+    unless is_binary(uses), do: raise(ArgumentError, "invalid workflow for #{instance}")
 
     {phase, settings, steps, recovery} =
       definitions[uses] || raise(ArgumentError, "unknown workflow #{uses}")
 
+    if steps == [], do: raise(ArgumentError, "empty workflow #{uses}")
     names = Enum.map(steps ++ recovery, &elem(&1, 0))
     routes = Map.get(options, "on_failure", %{})
     scopes = Map.get(options, "write_paths", %{})
     keys!(routes, names)
     keys!(scopes, names)
     directory = safe!(root, Map.get(options, "directory", "."))
-    files = files!(root, spec, (settings["files"] || []) ++ (options["files"] || []))
+
+    files =
+      files!(root, spec, settings["files"] || []) ++
+        files!(root, spec, Map.get(options, "files", []))
+
+    inputs = %{spec: spec, files: files, directory: directory, args: Map.get(options, "args", [])}
     deps = Map.get(options, "depends_on", [])
 
     {tasks, _} =
@@ -86,8 +99,11 @@ defmodule AgentTalk.Plan do
         route = Map.get(routes, name, target && "#{instance}.#{target}")
         paths = Map.get(scopes, name, details["write_paths"] || [])
 
+        for key <- ~w(timeout_seconds max_attempts), do: limit!(details, key)
+        strings!(paths, "write_paths")
+
         task =
-          Map.merge(details, %{
+          Map.merge(resolve!(executor, details, root, inputs), %{
             "phase" => phase,
             "workflow" => instance,
             "uses" => uses,
@@ -99,35 +115,45 @@ defmodule AgentTalk.Plan do
             "write_paths" => Enum.map(paths, &scope!(root, spec, &1))
           })
 
-        task =
-          case executor do
-            "agent" ->
-              prompts = (details["additional_prompts"] || []) ++ [details["prompt"]]
-
-              task
-              |> Map.drop(~w(prompt additional_prompts))
-              |> Map.put("files", files ++ files!(root, spec, details["files"] || []))
-              |> Map.put("prompts", Enum.map(prompts, &prompt!(root, &1)))
-
-            "command" ->
-              Map.put(
-                task,
-                "command",
-                command!(root, directory, details["command"], Map.get(options, "args", []))
-              )
-
-            _ ->
-              raise ArgumentError, "#{id}: unknown executor"
-          end
-
         {Map.put(tasks, id, task), [id]}
       end)
 
     tasks
   end
 
+  @common ~w(harness model effort timeout_seconds max_attempts write_paths)
+
+  defp resolve!("agent", details, root, inputs) do
+    keys!(details, @common ++ ~w(prompt additional_prompts files context output))
+    prompts = Map.get(details, "additional_prompts", [])
+    unless is_list(prompts), do: raise(ArgumentError, "invalid additional_prompts")
+
+    details
+    |> Map.drop(~w(prompt additional_prompts))
+    |> Map.put("files", inputs.files ++ files!(root, inputs.spec, Map.get(details, "files", [])))
+    |> Map.put("prompts", Enum.map(prompts ++ [details["prompt"]], &prompt!(root, &1)))
+  end
+
+  defp resolve!("command", details, root, inputs) do
+    keys!(details, @common ++ ["command"])
+    Map.put(details, "command", command!(root, inputs.directory, details["command"], inputs.args))
+  end
+
+  defp resolve!(executor, _, _, _),
+    do: raise(ArgumentError, "unknown executor #{inspect(executor)}")
+
   defp files!(root, spec, files) do
+    unless is_list(files), do: raise(ArgumentError, "invalid files")
+
     Enum.map(files, fn file ->
+      keys!(file, ~w(path start end))
+      first = Map.get(file, "start", 1)
+      last = Map.get(file, "end", first)
+
+      unless is_integer(first) and first > 0 and is_integer(last) and last >= first,
+        do: raise(ArgumentError, "invalid file range")
+
+      unless is_binary(file["path"]), do: raise(ArgumentError, "invalid file path")
       path = safe!(root, String.replace(file["path"], "{name}", spec))
 
       unless File.regular?(Path.join(root, path)),
@@ -158,7 +184,7 @@ defmodule AgentTalk.Plan do
 
   defp prompt!(_root, text) when is_binary(text), do: %{"text" => text, "sha256" => hash(text)}
 
-  defp prompt!(root, %{"file" => file}) do
+  defp prompt!(root, %{"file" => file} = prompt) when map_size(prompt) == 1 do
     path = safe!(root, file)
     digest = Path.join(root, path) |> File.read!() |> hash()
 
@@ -194,7 +220,18 @@ defmodule AgentTalk.Plan do
     end
   end
 
+  defp limit!(settings, key) do
+    unless is_integer(settings[key]) and settings[key] > 0,
+      do: raise(ArgumentError, "invalid #{key}")
+  end
+
+  defp strings!(list, field) do
+    unless is_list(list) and Enum.all?(list, &is_binary/1),
+      do: raise(ArgumentError, "invalid #{field}")
+  end
+
   defp keys!(map, allowed) do
+    unless is_map(map), do: raise(ArgumentError, "expected a table, got #{inspect(map)}")
     for key <- Map.keys(map) -- allowed, do: raise(ArgumentError, "unknown key #{key}")
   end
 
@@ -204,7 +241,13 @@ defmodule AgentTalk.Plan do
         route = task["on_failure"]
 
         if not is_nil(route) and not Map.has_key?(tasks, route),
-          do: raise(ArgumentError, "#{id}: unknown failure target #{route}")
+          do: raise(ArgumentError, "#{id}: unknown failure target #{inspect(route)}")
+
+        strings!(task["depends_on"], "#{id} prerequisites")
+
+        for dep <- task["depends_on"],
+            tasks[dep]["recovery"],
+            do: raise(ArgumentError, "#{id}: recovery-only prerequisite #{dep}")
 
         {id, task["depends_on"]}
       end)
@@ -240,8 +283,7 @@ defmodule AgentTalk.Plan do
       true ->
         deps = edges[id]
 
-        unless is_list(deps) and Enum.all?(deps, &is_binary/1),
-          do: raise(ArgumentError, "#{id}: invalid prerequisites")
+        strings!(deps, "#{id} prerequisites")
 
         known = Enum.reduce(deps, known, &ancestors!(&1, edges, &2, [id | stack]))
         Map.put(known, id, Enum.reduce(deps, MapSet.new(deps), &MapSet.union(known[&1], &2)))
