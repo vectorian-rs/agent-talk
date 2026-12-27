@@ -1,0 +1,182 @@
+defmodule AgentTalk.TaskRunTest do
+  use ExUnit.Case
+  import Plug.Conn
+  alias AgentTalk.{Command, History, Plan, Server}
+
+  @moduletag :tmp_dir
+  @origin "http://127.0.0.1:4000"
+
+  setup %{tmp_dir: root} do
+    Fixture.copy(root)
+    File.write!(Path.join(root, "mise.toml"), "[tasks.verify]\nrun = 'false'")
+    path = System.fetch_env!("PATH")
+    System.put_env("PATH", root <> ":" <> path)
+    on_exit(fn -> System.put_env("PATH", path) end)
+    :ok
+  end
+
+  defp mise(root, script) do
+    path = Path.join(root, "mise")
+    File.write!(path, "#!/usr/bin/env elixir\n" <> script)
+    File.chmod!(path, 0o700)
+  end
+
+  defp post(params \\ [workflow: "integrate", task: "verify"], origin \\ @origin) do
+    Plug.Test.conn(:post, origin <> "/run", URI.encode_query(params))
+    |> put_req_header("content-type", "application/x-www-form-urlencoded")
+    |> put_req_header("origin", origin)
+  end
+
+  defp get(path), do: Plug.Test.conn(:get, @origin <> path) |> Server.call([])
+
+  test "only a local same-origin form can select the first command", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      assert get("/status").resp_body =~ ~r/integrate.*name="task" value="verify".*Run task/s
+      assert get("/run").status == 404
+
+      for conn <- [
+            delete_req_header(post(), "origin"),
+            put_req_header(post(), "origin", "null"),
+            put_req_header(post(), "origin", "http://127.0.0.1:5000"),
+            post([workflow: "integrate", task: "verify"], "http://attacker.example"),
+            %{post() | req_headers: [{"host", "attacker.example"} | post().req_headers]},
+            %{post() | remote_ip: {10, 0, 0, 1}}
+          ] do
+        assert Server.call(conn, []).status == 403
+      end
+
+      assert Server.call(post(workflow: "integrate", task: "verify", args: "extra"), []).status ==
+               400
+
+      for {workflow, task} <- [
+            develop: "verify",
+            develop: "implement",
+            deploy: "rollback",
+            unknown: "verify",
+            integrate: "unknown"
+          ] do
+        assert Server.call(post(workflow: workflow, task: task), []).status == 422
+      end
+
+      refute File.exists?(".agent-talk.sqlite3")
+    end)
+  end
+
+  test "component invocation, binary evidence, changes and repeatable GET", %{tmp_dir: root} do
+    mise(root, ~S"""
+    ["-C", "backend", "run", "verify"] = System.argv()
+    File.cd!("backend")
+    File.write!("runs", "x", [:append])
+    unless File.exists?("required") do
+      :io.setopts(:standard_error, encoding: :latin1)
+      IO.binwrite(:stderr, "<missing>&" <> <<0,255>>)
+      System.halt(7)
+    end
+    """)
+
+    File.cd!(root, fn ->
+      File.mkdir!("backend")
+      File.write!("backend/mise.toml", "[tasks.verify]\nrun = 'test -f required'")
+      File.write!("agent-talk.toml", "\n[workflows.integrate]\ndirectory = 'backend'", [:append])
+      File.touch!("unrelated")
+      assert %{status: 303} = response = Server.call(post(), [])
+      [location] = get_resp_header(response, "location")
+      html = get(location).resp_body
+      assert html =~ "integrate.verify · ERR"
+      assert html =~ "mise -C backend run verify"
+      assert html =~ "&lt;missing&gt;&amp;"
+      refute html =~ "<missing>"
+      assert get(location).resp_body == html
+      assert File.read!("backend/runs") == "x"
+      result = History.get(root, 1)
+      assert result.code == 7 and result.count == 1 and result.ms > 0
+      assert result.output == "<missing>&" <> <<0, 255>>
+      assert result.changes == "created backend/runs"
+      File.touch!("backend/required")
+      assert Server.call(post(), []).status == 303
+      assert get("/attempts/2").resp_body =~ "integrate.verify · OK"
+      assert History.get(root, 2).changes == "modified backend/runs"
+      File.rm!("agent-talk.toml")
+      assert get(location).resp_body == html
+    end)
+  end
+
+  test "starts are visible to another connection before launch and failed launches finish", %{
+    tmp_dir: root
+  } do
+    {definition, task} = Plan.command!(root, "integrate", "verify")
+
+    History.record!(root, "integrate", "verify", definition, task, fn ->
+      assert %{
+               workflow: "integrate",
+               task: "verify",
+               count: 1,
+               verdict: nil,
+               start: start,
+               time: time
+             } = History.get(root, 1)
+
+      assert start <= time
+      {"completed", 0, nil, "", 1, ""}
+    end)
+
+    System.put_env("PATH", root)
+    assert Command.run!(root, "integrate", "verify") == 2
+    assert %{verdict: "ERR", code: nil, reason: "mise not found" <> _} = History.get(root, 2)
+
+    {:ok, db} = Exqlite.Sqlite3.open(Path.join(root, ".agent-talk.sqlite3"), mode: :readonly)
+    on_exit(fn -> Exqlite.Sqlite3.close(db) end)
+
+    {:ok, statement} =
+      Exqlite.Sqlite3.prepare(db, """
+      SELECT hash, size_bytes, count(*) FROM content JOIN executions ON hash=output_hash GROUP BY hash
+      """)
+
+    hash = :crypto.hash(:sha256, "") |> Base.encode16(case: :lower)
+    assert {:ok, [[^hash, 0, 2]]} = Exqlite.Sqlite3.fetch_all(db, statement)
+    Exqlite.Sqlite3.release(db, statement)
+  end
+
+  test "timeout stops child commands and keeps partial output", %{tmp_dir: root} do
+    mise(root, ~S"""
+    port = Port.open({:spawn_executable, "/bin/sleep"}, [args: ["20"]])
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    IO.write(pid)
+    Process.sleep(:infinity)
+    """)
+
+    File.write!(Path.join(root, "agent-talk.toml"), "\n[tasks.verify]\ntimeout_seconds = 2", [
+      :append
+    ])
+
+    id = Command.run!(root, "integrate", "verify")
+
+    assert %{verdict: "ERR", reason: "Task timed out", code: nil, ms: ms, output: pid} =
+             History.get(root, id)
+
+    assert ms in 1900..5000
+    assert pid =~ ~r/^\d+$/
+    assert {_, 1} = System.cmd("/bin/kill", ["-0", pid], stderr_to_stdout: true)
+  end
+
+  test "no command bypasses preview validation", %{tmp_dir: root} do
+    config = Path.join(root, "agent-talk.toml")
+    original = File.read!(config)
+
+    for suffix <- [
+          "[tasks.verify]\ncommand = ['mix','test']",
+          "[tasks.verify]\ncommand = ['mise','exec','verify']",
+          "[workflows.integrate]\ndirectory = '..'"
+        ] do
+      File.write!(config, original <> "\n" <> suffix)
+      assert_raise ArgumentError, fn -> Plan.command!(root, "integrate", "verify") end
+    end
+
+    File.write!(config, original)
+    File.write!(Path.join(root, "mise.toml"), "[tasks.other]\nrun = 'false'")
+
+    assert_raise ArgumentError, ~r/missing task/, fn ->
+      Plan.command!(root, "integrate", "verify")
+    end
+  end
+end

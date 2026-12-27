@@ -1,13 +1,17 @@
 defmodule AgentTalk.Server do
   @behaviour Plug
   import Plug.Conn
-  alias AgentTalk.{Plan, Project, Status}
+  alias AgentTalk.{Command, History, Plan, Project, Status}
 
   def init(opts), do: opts
 
   def call(%{method: "GET", request_path: "/status"} = conn, _) do
     body = Project.load!() |> Status.html()
-    conn |> put_resp_content_type("text/html") |> send_resp(200, body)
+
+    conn
+    |> put_resp_header("x-frame-options", "DENY")
+    |> put_resp_content_type("text/html")
+    |> send_resp(200, body)
   rescue
     error in ArgumentError ->
       conn |> put_resp_content_type("text/plain") |> send_resp(500, Exception.message(error))
@@ -31,7 +35,47 @@ defmodule AgentTalk.Server do
       plans(conn, File.cwd!(), 422, {:error, Exception.message(error)})
   end
 
+  def call(%{method: "POST", request_path: "/run"} = conn, _) do
+    with true <- local?(conn) and get_req_header(conn, "origin") == ["http://" <> authority(conn)],
+         "" <- conn.query_string,
+         ["application/x-www-form-urlencoded"] <- get_req_header(conn, "content-type"),
+         {:ok, body, conn} <- read_body(conn, length: 4096),
+         [{"task", task}, {"workflow", workflow}] <- Enum.sort(URI.query_decoder(body)) do
+      id = Command.run!(File.cwd!(), workflow, task)
+      conn |> put_resp_header("location", "/attempts/#{id}") |> send_resp(303, "")
+    else
+      false -> send_resp(conn, 403, "Forbidden")
+      _ -> send_resp(conn, 400, "Expected a workflow and task")
+    end
+  rescue
+    error in [ArgumentError, File.Error] ->
+      conn |> put_resp_content_type("text/plain") |> send_resp(422, Exception.message(error))
+  end
+
+  def call(%{method: "GET", request_path: "/attempts/" <> id} = conn, _) do
+    root = File.cwd!()
+
+    with true <- local?(conn),
+         true <- Regex.match?(~r/\A[1-9][0-9]*\z/, id),
+         attempt when not is_nil(attempt) <- History.get(root, id) do
+      conn
+      |> put_resp_header("cache-control", "no-store")
+      |> put_resp_content_type("text/html")
+      |> send_resp(200, Status.attempt(root, attempt))
+    else
+      _ -> send_resp(conn, 404, "Not found")
+    end
+  end
+
   def call(conn, _), do: send_resp(conn, 404, "Not found")
+
+  defp authority(conn), do: if(conn.port == 80, do: conn.host, else: "#{conn.host}:#{conn.port}")
+
+  defp local?(conn) do
+    conn.scheme == :http and conn.remote_ip == {127, 0, 0, 1} and
+      conn.host in ["127.0.0.1", "localhost"] and
+      get_req_header(conn, "host") in [[], [authority(conn)]]
+  end
 
   defp plans(conn, root, status, view) do
     conn |> put_resp_content_type("text/html") |> send_resp(status, Status.plans(root, view))
