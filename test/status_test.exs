@@ -1,0 +1,92 @@
+defmodule AgentTalk.StatusTest do
+  use ExUnit.Case
+  import ExUnit.CaptureIO
+  alias AgentTalk.Server
+
+  defp get_status do
+    Plug.Test.conn(:get, "/status") |> Server.call([])
+  end
+
+  defp text, do: capture_io(fn -> Mix.Tasks.AgentTalk.Status.run([]) end)
+
+  @tag :tmp_dir
+  test "both views reload just the three TOMLs and escape configuration in HTML", %{tmp_dir: root} do
+    pins = Fixture.copy(root)
+
+    File.cd!(root, fn ->
+      assert %{status: 200, resp_body: html} = get_status()
+      assert html =~ ~r/<h1>.*Agent Talk: Project Status.*<\/h1>/s
+      assert html =~ ~s(<input type="checkbox" aria-label="Override system theme">)
+      assert html =~ ~s(<span class="light">Light</span><span class="dark">Dark</span>)
+      assert length(Regex.scan(~r/<article>/, html)) == 3
+      assert length(Regex.scan(~r/<details class="workflow">/, html)) == 7
+      [visible, _] = String.split(html, "<details", parts: 2)
+      assert visible =~ "<h2>Project settings</h2>"
+      assert visible =~ "<dd>gpt-6.3-astra</dd>"
+      assert visible =~ ~r/<dt>Max concurrent tasks<\/dt>\s*<dd>3<\/dd>/
+      assert visible =~ pins["workflows"]
+      assert visible =~ pins["tasks"]
+
+      cli = text()
+      assert cli =~ "max_concurrent_tasks = 3"
+
+      assert cli =~
+               ~r/plan.*build.*develop.*implement +agent.*verify +command +ERR → implement.*review-code +agent +ERR → implement.*integrate.*verify +command.*deploy.*smoke +command +ERR → rollback.*Recovery only.*rollback +command/s
+
+      [_, plan, build, deploy] = String.split(html, "<article>")
+      assert plan =~ "Phase: plan"
+      assert plan =~ "3 workflows"
+
+      assert Regex.scan(~r/Workflow: <strong>([^<]+)<\/strong>/, plan, capture: :all_but_first) ==
+               [["onboarding"], ["plan-features"], ["specify"]]
+
+      assert plan =~
+               ~r/Workflow: <strong>onboarding.*1 task.*Task: <strong>onboard-project.*Executor: agent/s
+
+      assert plan =~ ~r|Type: file\nPath: prompts/plan/onboard-project-[a-f0-9]{12}\.md|
+      assert plan =~ "Type: inline\nText: Define the feature decisions"
+
+      assert build =~
+               ~r/Phase: build.*Workflow: <strong>develop.*Input files.*AGENTS.md.*agent-talk\/spec-{name}.md/s
+
+      assert build =~
+               ~r/implement.*verify.*Executor: command.*On failure: implement.*mise run verify.*review-code.*On failure: implement.*integrate.*verify/s
+
+      assert deploy =~
+               ~r/Phase: deploy.*smoke.*On failure: rollback.*Recovery only.*Task: <strong>rollback/s
+
+      refute html =~ "%{"
+      refute html =~ "=&gt;"
+
+      for view <- [cli, html] do
+        assert view =~ "3 phases, 7 workflows, 15 task definitions"
+        assert view =~ "gpt-6.3-astra"
+        assert view =~ "prompts/build/implement-code-"
+        assert view =~ "release:rollback"
+      end
+
+      pin =
+        Fixture.repin(root, pins["workflows"], &String.replace(&1, ~s("build"), ~s("<script>")))
+
+      assert text() =~ "\n<script>\n"
+      assert %{status: 200, resp_body: updated} = get_status()
+      assert updated =~ pin
+      assert updated =~ "&lt;script&gt;"
+      refute updated =~ "<script>"
+
+      assert Enum.sort(Path.wildcard("**/*") |> Enum.filter(&File.regular?/1)) ==
+               Enum.sort(["agent-talk.toml", pin, pins["tasks"]])
+    end)
+  end
+
+  @tag :tmp_dir
+  test "configuration errors reach both interfaces as text", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      assert_raise Mix.Error, ~r/agent-talk.toml/, fn -> text() end
+      response = get_status()
+      assert response.status == 500
+      assert response.resp_body =~ "agent-talk.toml"
+      assert ["text/plain" <> _] = Plug.Conn.get_resp_header(response, "content-type")
+    end)
+  end
+end
