@@ -1,0 +1,84 @@
+<%= case view do %>
+  <% {:catalog, []} -> %>
+    <section><h2>No execution plans found</h2></section>
+  <% {:catalog, groups} -> %>
+    <%= for {spec, plans} <- groups do %>
+      <section>
+        <div class="heading">
+          <h2>Spec: <%= html_escape(spec) %></h2>
+          <p><%= length(plans) %> <%= if length(plans) == 1, do: "plan", else: "plans" %> · Select a plan to preview it. No tasks will run.</p>
+        </div>
+        <ul class="plan-list">
+          <%= for plan <- plans do %>
+            <li>
+              <a href="<%= plan_link(spec, plan["id"]) %>">
+                <strong><%= html_escape(plan["id"]) %><%= if plan["blocked_by"] not in [nil, []] do %><small>Blocked</small><% end %></strong>
+                <span><%= if is_binary(plan["goal"]), do: html_escape(plan["goal"]) %></span>
+              </a>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  <% {:preview, preview} -> %>
+    <% plan = preview.plan %>
+    <section class="preview">
+      <a class="back" href="/plans">← All execution plans</a>
+      <div class="heading">
+        <h2>Plan: <%= html_escape(plan["id"]) %></h2>
+        <p>Spec: <%= html_escape(preview.spec) %> · Read-only preview</p>
+      </div>
+      <p class="goal"><%= html_escape(plan["goal"]) %></p>
+      <dl>
+        <div><dt>Requirements</dt><dd><%= html_escape(Enum.join(plan["requirements"], ", ")) %></dd></div>
+        <div><dt>Required plans</dt>
+          <dd>
+            <%= if plan["depends_on"] == [], do: "None" %>
+            <%= for id <- plan["depends_on"] do %>
+              <a href="<%= plan_link(preview.spec, id) %>"><%= html_escape(id) %></a>
+            <% end %>
+          </dd>
+        </div>
+      </dl>
+      <%= for reason <- plan["blocked_by"] do %>
+        <p class="blocked"><strong>Blocked:</strong> <%= html_escape(reason) %></p>
+      <% end %>
+      <details class="checks">
+        <summary>Acceptance checks (<%= length(plan["acceptance"]) %>)</summary>
+        <ol><%= for check <- plan["acceptance"] do %><li><%= html_escape(check) %></li><% end %></ol>
+      </details>
+    </section>
+    <section class="steps">
+      <div class="heading">
+        <h2>Tasks</h2>
+        <p>Max concurrent tasks: <%= preview.settings["execution"]["max_concurrent_tasks"] %></p>
+      </div>
+      <div class="contents">
+        <%= for id <- preview.order do %>
+          <% task = preview.tasks[id] %>
+          <details class="task">
+            <summary>
+              <span>Task: <strong><%= html_escape(id) %></strong><%= if task["recovery"], do: " · Recovery only" %>
+                <small>
+                  <span>Phase: <%= html_escape(task["phase"]) %></span>
+                  <span>Workflow: <%= html_escape(task["workflow"]) %></span>
+                  <span>Executor: <%= html_escape(task["executor"]) %></span>
+                </small>
+                <small>
+                  <span>Depends on: <%= html_escape(setting("depends_on", task["depends_on"])) %></span>
+                  <span>On failure: <%= html_escape(task["on_failure"] || "None") %></span>
+                </small>
+              </span>
+            </summary>
+            <%= render_fields.(plan_fields(task)) %>
+          </details>
+        <% end %>
+      </div>
+    </section>
+  <% {:error, message} -> %>
+    <section class="preview">
+      <a href="/plans">← All execution plans</a>
+      <div class="heading"><h2>Cannot preview plan</h2></div>
+      <p class="blocked"><%= html_escape(message) %></p>
+    </section>
+<% end %>

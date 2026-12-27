@@ -1,0 +1,69 @@
+defmodule AgentTalk.PlansPageTest do
+  use ExUnit.Case
+  alias AgentTalk.Server
+
+  defp get(path, status \\ 200) do
+    conn = Plug.Test.conn(:get, path) |> Server.call([])
+    assert conn.status == status
+    conn.resp_body
+  end
+
+  test "from project status to the plan, its prerequisite and a blocker" do
+    assert get("/status") =~ ~s(href="/plans">Execution plans)
+    catalog = get("/plans")
+    assert catalog =~ "Spec: mvp"
+    assert catalog =~ ~s(href="/plans?spec=mvp&amp;plan=plan-preview")
+    assert catalog =~ "workflow-runs<small>Blocked</small>"
+
+    page = get("/plans?spec=mvp&plan=plan-preview")
+    assert page =~ "Plan: plan-preview"
+    assert page =~ ~s(href="/plans?spec=mvp&amp;plan=project-status")
+    assert page =~ "Acceptance checks"
+
+    assert page =~
+             ~r/Task: .*develop.implement.*Task: .*develop.verify.*Task: .*develop.review-code/s
+
+    assert page =~ "Depends on: develop.verify"
+    assert page =~ "On failure: develop.implement"
+    assert page =~ "mise run verify"
+    assert page =~ ~r/SHA-256: [a-f0-9]{64}/
+    assert page =~ ~s(href="/plans">← All execution plans)
+    assert get("/plans?spec=mvp&plan=workflow-runs") =~ "Decide whether start includes approval"
+    assert Server.call(Plug.Test.conn(:post, "/plans"), []).status == 404
+  end
+
+  @tag :tmp_dir
+  test "missing plans, escaped metadata and resolution errors do not break status", %{
+    tmp_dir: root
+  } do
+    Fixture.copy(root)
+
+    File.cd!(root, fn ->
+      assert get("/plans") =~ "No execution plans found"
+      File.mkdir_p!("agent-talk/execution-plans/demo")
+
+      File.write!("agent-talk/execution-plans/demo/01-first.toml", """
+      [plan]
+      id = "a&b"
+      goal = "<script>"
+      requirements = ["A"]
+      acceptance = ["B"]
+      [workflows.bad]
+      uses = "<missing>"
+      """)
+
+      catalog = get("/plans")
+      assert catalog =~ "a&amp;b"
+      assert catalog =~ "plan=a%26b"
+      assert catalog =~ "&lt;script&gt;"
+      error = get("/plans?spec=demo&plan=a%26b", 422)
+      assert error =~ "unknown workflow &lt;missing&gt;"
+      assert error =~ "All execution plans"
+      assert get("/plans?spec=..&plan=bad", 422) =~ "Cannot preview plan"
+      assert get("/plans?plan=bad", 400) =~ "Choose a spec and a plan"
+      File.write!("agent-talk/execution-plans/demo/01-first.toml", "[invalid")
+      assert get("/plans", 422) =~ "Cannot preview plan"
+      assert get("/status") =~ "Project settings"
+    end)
+  end
+end
