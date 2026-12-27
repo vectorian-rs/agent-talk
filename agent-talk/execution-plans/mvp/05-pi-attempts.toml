@@ -2,7 +2,7 @@
 id = "pi-attempts"
 goal = "Run one instrumented agent attempt in a fresh Pi session."
 requirements = ["RUN-05", "RUN-09", "RUN-13", "REV-01", "HIST-02", "HIST-03"]
-depends_on = ["agent-input", "named-checks"]
+depends_on = ["agent-input", "attempt-history"]
 acceptance = [
   "Use a test Pi executable with the JSON event stream. Check the working directory, fresh session, model, thinking level and assembled input. No network calls.",
   "A zero process exit with a leading ERR retains the question and rubric findings. Reject malformed output, timeouts and out-of-scope writes.",

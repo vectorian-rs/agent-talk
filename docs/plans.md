@@ -40,7 +40,7 @@ Each block represents one feature. Use `[plan]` for the first four rows and `[wo
 
 After validating the dependencies, the executor names each file `agent-talk/execution-plans/<name>/<level>-<id>.toml`. Start at `01` for plans without prerequisites. Otherwise add one to the highest prerequisite level. Recalculate levels when dependencies change.
 
-Numbers help readers find a starting point. They are not execution barriers. `05-pi-attempts` needs `03-agent-input` and `04-named-checks`, not `04-comparison-export`. Refer to plans by spec name and stable ID, never by number or file hash.
+Numbers help readers find a starting point. They are not execution barriers. `05-pi-attempts` needs `03-agent-input` and `04-attempt-history`, not `05-comparison-export`. Refer to plans by spec name and stable ID, never by number or file hash.
 
 ## Resolve before execution
 
