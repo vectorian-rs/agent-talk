@@ -2,25 +2,183 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Project status</title>
+<title>Agent Talk: Project Status</title>
 <style>
-  body { max-width: 70rem; margin: auto; padding: 1rem; font: 1rem/1.6 system-ui; overflow-wrap: anywhere }
-  summary { cursor: pointer }
-  pre { white-space: pre-wrap; margin: 0 1rem 1rem }
+  :root {
+    color-scheme: light dark;
+    --line: light-dark(#e3e4e8, #393b42);
+    --edge: light-dark(#2c2f39, #9aa1ae);
+    --surface: light-dark(white, #191b20);
+    --muted: light-dark(#5b606f, #aeb4c0);
+    --selected: #fefcea;
+    background: light-dark(#fbfbfa, #111317);
+    color: light-dark(#16181d, #e9ebef);
+    font: 1rem/1.5 system-ui;
+  }
+  :root:has(.theme :checked) { color-scheme: dark }
+  .theme input:checked ~ .light, .theme input:not(:checked) ~ .dark { display: none }
+  @media (prefers-color-scheme: dark) {
+    :root:has(.theme :checked) { color-scheme: light }
+    .theme input:checked ~ .light, .theme input:not(:checked) ~ .dark { display: inline }
+    .theme input:checked ~ .dark, .theme input:not(:checked) ~ .light { display: none }
+  }
+  body { margin: 0; overflow-wrap: anywhere }
+  header { border-bottom: 1px solid var(--line) }
+  nav, main { width: min(94%, 78rem); margin: auto }
+  nav, h1, .controls, .project, .heading, .phase-title { display: flex; align-items: center; gap: .75rem }
+  nav { padding: 1rem 0; flex-wrap: wrap; font-size: .9rem }
+  h1, h2, h3 { margin: 0; font: 400 1.65rem/1.15 Georgia, serif; letter-spacing: -.025em }
+  h1 { margin-right: auto; font-size: clamp(1.3rem, 3vw, 1.8rem) }
+  svg { flex: none }
+  nav a, .project, .theme { padding: .5rem .85rem; border: 1px solid transparent; border-radius: .4rem; color: inherit; text-decoration: none }
+  nav a:hover, .project, .theme { border-color: var(--line); background: var(--surface) }
+  :root:not(:has(#phases:target)) a[href="#settings"],
+  :root:has(#phases:target) a[href="#phases"] {
+    background: var(--selected); color: #16181d; border-color: #f2e6ab;
+  }
+  .controls { min-width: 0; justify-content: space-between }
+  .theme { position: relative; min-width: 2.5rem; text-align: center; cursor: pointer }
+  .theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+  :focus-visible, .theme:focus-within { outline: 2px solid currentColor; outline-offset: 3px }
+  main { padding-bottom: 3rem }
+  section { margin-top: 1.5rem; border: 1px solid var(--line); background: var(--surface); padding: clamp(1rem, 2vw, 1.5rem); scroll-margin-top: 1rem }
+  .heading, .phase-title { flex-wrap: wrap; justify-content: space-between }
+  .heading { margin-bottom: 1rem }
+  p { color: var(--muted); font-size: .875rem; margin: 0 }
+  .settings { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem 1rem; align-items: baseline }
+  .settings h3 { font: 600 .95rem system-ui; letter-spacing: normal }
+  dl { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 0; min-width: 0 }
+  dt { color: var(--muted); font-size: .8125rem }
+  dd { margin: .125rem 0 0; font: .875rem/1.5 ui-monospace, monospace }
+  .phases { display: grid; gap: 2rem; align-items: start }
+  article { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
+  article + article::before { content: ""; position: absolute; height: 2rem; width: 1px; background: var(--edge); bottom: 100%; left: 2rem }
+  .phase-title, .workflow > summary { padding: .9rem 1rem }
+  .phase-title h3 { font-size: 1.45rem }
+  small { font-size: .8125rem; color: var(--muted) }
+  .workflow, .task { border-top: 1px solid var(--line) }
+  summary { display: flex; align-items: baseline; gap: .5rem; cursor: pointer }
+  summary::-webkit-details-marker { display: none }
+  summary::before {
+    content: ""; flex: none; width: .32rem; height: .32rem; margin-right: .15rem;
+    border: solid var(--muted); border-width: 0 1px 1px 0; transform: translateY(-.1em) rotate(-45deg);
+  }
+  details[open] > summary::before { transform: translateY(-.2em) rotate(45deg) }
+  details[open] > summary { background: light-dark(#fffef6, #22221f) }
+  summary:hover, .theme:hover { background: light-dark(#f1f2f4, #232730) }
+  .workflow > summary small { margin-left: auto; flex: none; text-align: right }
+  .contents { padding: 0 1rem .5rem }
+  .task summary { padding: .65rem .25rem; font-size: .92rem }
+  .task small { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin-top: .2rem }
+  .contents dl { display: grid; gap: .55rem; margin: .75rem 0 }
+  .contents dd { font-size: .8125rem; white-space: pre-wrap }
+  .task dl { padding-left: 1rem }
+  h4 { margin: .6rem 0; font-size: .9rem }
+  @media (min-width: 62rem) {
+    .phases:not(:has(article:nth-child(4))) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
+    .phases:not(:has(article:nth-child(4))) article + article::before { width: 2rem; height: 1px; inset: 2rem 100% auto auto }
+  }
+  @media (max-width: 54rem) {
+    h1 { width: 100% }
+    nav { gap: .5rem }
+    .controls { margin-left: auto }
+  }
+  @media (max-width: 40rem) {
+    .settings { grid-template-columns: 1fr; gap: .25rem }
+    dl { margin-bottom: .5rem }
+    nav a { flex: 1 0 5rem; text-align: center }
+  }
+  @media (max-width: 30rem) {
+    .controls { width: 100% }
+  }
 </style>
+<header>
+  <nav aria-label="Project status">
+    <h1>
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        <path d="M1 3h19v12H9l-5 5v-5H1zM22 9h5v12h-3v5l-5-5h-8v-4h11z"/>
+      </svg>Agent Talk: Project Status
+    </h1>
+    <a href="#settings">Settings</a>
+    <a href="#phases">Phases</a>
+    <div class="controls">
+      <span class="project">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M2 5h8l2 3h10v12H2z"/>
+        </svg><%= html_escape(Path.basename(project.root)) %>
+      </span>
+      <label class="theme" title="Switch theme">
+        <input type="checkbox" aria-label="Override system theme">
+        <span class="light">Light</span><span class="dark">Dark</span>
+      </label>
+    </div>
+  </nav>
+</header>
 <main>
-<h1>Project status</h1>
-<%= for {depth, title, settings} <- rows do %>
-  <div style="margin-left: <%= depth * 2 %>rem">
-    <%= if depth >= 2 and settings != [] do %>
-      <details><summary><%= html_escape(title) %></summary>
-        <pre><%= html_escape(Enum.join(settings, "\n")) %></pre>
-      </details>
-    <% else %>
-      <strong><%= html_escape(title) %></strong>
-      <pre><%= html_escape(Enum.join(settings, "\n")) %></pre>
+<% render_fields = fn values -> %>
+  <dl>
+    <%= for {key, value} <- Enum.sort(values) do %>
+      <div>
+        <dt><%= html_escape(label(key)) %></dt>
+        <dd><%= html_escape(setting(key, value)) %></dd>
+      </div>
+    <% end %>
+  </dl>
+<% end %>
+<section id="settings">
+  <div class="heading">
+    <h2>Project settings</h2>
+    <p><%= html_escape(project.root) %></p>
+  </div>
+  <div class="settings">
+    <%= for group <- ~w(defaults execution definitions), values = project.settings[group] do %>
+      <h3><%= String.capitalize(group) %></h3>
+      <%= render_fields.(values) %>
     <% end %>
   </div>
-<% end %>
+</section>
+<section id="phases">
+  <div class="heading">
+    <h2>Phases</h2>
+    <p><%= html_escape(project.counts) %></p>
+  </div>
+  <div class="phases">
+    <%= for {phase, workflows} <- project.phases do %>
+      <article>
+        <div class="phase-title">
+          <h3>Phase: <%= html_escape(phase) %></h3>
+          <small><%= length(workflows) %> <%= if length(workflows) == 1, do: "workflow", else: "workflows" %></small>
+        </div>
+        <%= for {name, settings, steps, recovery} <- workflows do %>
+          <details class="workflow">
+            <summary>
+              <span>Workflow: <strong><%= html_escape(name) %></strong></span>
+              <small><%= length(steps) %> <%= if length(steps) == 1, do: "task", else: "tasks" %><%= if recovery != [], do: " + #{length(recovery)} recovery" %></small>
+            </summary>
+            <div class="contents">
+              <%= if map_size(settings) > 0, do: render_fields.(settings) %>
+              <%= for {heading, tasks} <- [{nil, steps}, {"Recovery only", recovery}], tasks != [] do %>
+                <%= if heading do %><h4><%= heading %></h4><% end %>
+                <%= for {task, executor, target, values} <- tasks do %>
+                  <details class="task">
+                    <summary>
+                      <span>Task: <strong><%= html_escape(task) %></strong>
+                        <small>
+                          <span>Executor: <%= html_escape(executor) %></span>
+                          <span>On failure: <%= html_escape(target || "None") %></span>
+                        </small>
+                      </span>
+                    </summary>
+                    <%= render_fields.(values) %>
+                  </details>
+                <% end %>
+              <% end %>
+            </div>
+          </details>
+        <% end %>
+      </article>
+    <% end %>
+  </div>
+</section>
 </main>
 </html>
