@@ -95,6 +95,16 @@ defmodule AgentTalk.PiTest do
            } = replay(root, "empty-call")
   end
 
+  test "tool declarations accept string sections and retain them through agent_end", %{
+    tmp_dir: root
+  } do
+    assert %{verdict: "OK", code: 0, tool_calls: 1} = replay(root, "sections")
+
+    for mode <- ~w(sections-list sections-value sections-extra sections-terminal) do
+      assert_invalid(root, mode)
+    end
+  end
+
   test "declaration cannot replace input, carry instructions or disappear at agent_end", %{
     tmp_dir: root
   } do

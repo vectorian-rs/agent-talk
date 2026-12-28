@@ -43,6 +43,15 @@ for i in ([2] if text_only else [1, 2]):
         if mode not in ('plain', 'empty-call', 'orphan', 'plain-tool'):
             tool = dict(name='read', description='Read', parameters=dict(type='object', properties={}))
             system = dict(role='system', content='', timestamp=1, toolsAdded=[tool])
+            if mode.startswith('sections'):
+                system['sections'] = dict(preamble='Intro', tools='Read', rules='Rules',
+                                          docs='Guide', model='Test', cwd='Demo')
+                if mode == 'sections-list':
+                    system['sections'] = []
+                if mode == 'sections-value':
+                    system['sections']['tools'] = 1
+                if mode == 'sections-extra':
+                    system['unknown'] = 'unexpected'
             if mode == 'instructions':
                 system['content'] = 'Other instructions'
             if mode == 'bad-declaration':
@@ -138,6 +147,8 @@ elif 'write' in args[args.index('--tools')+1]:
     Path('drafts').mkdir(exist_ok=True)
     with open('drafts/report', 'a') as f:
         f.write('updated\n')
+if mode == 'sections-terminal':
+    messages[0]['sections']['tools'] = 'Changed'
 if mode == 'omit-declaration':
     messages.pop(0)
 emit('agent_end', messages=[] if mode == 'wrong-end' else messages, willRetry=False)

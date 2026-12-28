@@ -315,6 +315,11 @@ defmodule AgentTalk.Pi do
   defp user_input?(_, _), do: false
 
   # A fresh loop may announce available tools before delivering the literal input.
+  defp declaration?(%{"sections" => sections} = m) when is_map(sections) do
+    Enum.all?(sections, fn {_name, text} -> is_binary(text) end) and
+      declaration?(Map.delete(m, "sections"))
+  end
+
   defp declaration?(%{"content" => "", "timestamp" => ts, "toolsAdded" => [_ | _] = tools} = m)
        when is_integer(ts) and map_size(m) == 4, do: Enum.all?(tools, &tool_definition?/1)
 
