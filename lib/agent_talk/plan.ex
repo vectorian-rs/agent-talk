@@ -77,7 +77,7 @@ defmodule AgentTalk.Plan do
       settings: project.settings,
       tasks: tasks,
       order: order,
-      definitions: definitions
+      definitions: %{workflows: definitions, tasks: project.task_catalog}
     }
 
     inputs =

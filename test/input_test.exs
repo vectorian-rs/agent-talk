@@ -71,6 +71,31 @@ defmodule AgentTalk.InputTest do
     assert input == Input.assemble!(explicit, @id)
   end
 
+  test "task context retains merged definitions no workflow references", %{root: root, path: path} do
+    File.write!(
+      Path.join(root, "agent-talk.toml"),
+      """
+
+      [workflows.investigate-env]
+      tasks = ["verify"]
+      [tasks.inspect-env]
+      timeout_seconds = 42
+      """,
+      [:append]
+    )
+
+    input = resolve(root, path, "context = ['tasks']") |> Input.assemble!(@id)
+    entry = Enum.find(input.manifest, &(&1.source == "tasks"))
+    tasks = binary_part(input.markdown, entry.offset, entry.length) |> JSON.decode!()
+
+    assert %{
+             "executor" => "command",
+             "command" => ["mise", "run", "release:inspect"],
+             "timeout_seconds" => 42,
+             "max_attempts" => 3
+           } = tasks["inspect-env"]
+  end
+
   test "manifest slices preserve prompt, range, named context and retry bytes", %{
     root: root,
     path: path

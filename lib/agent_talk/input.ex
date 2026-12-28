@@ -115,21 +115,19 @@ defmodule AgentTalk.Input do
     opts[:evidence]
   end
 
-  defp context!("tasks", definitions, _) do
-    for {_, {_, _, steps, recovery}} <- definitions,
-        {name, executor, _, settings} <- steps ++ recovery,
-        into: %{} do
+  defp context!("tasks", %{tasks: tasks}, _) do
+    for {name, settings} <- tasks, into: %{} do
       # An explicitly empty prompt list is the same definition as an omitted one.
       settings =
         if settings["additional_prompts"] == [],
           do: Map.delete(settings, "additional_prompts"),
           else: settings
 
-      {name, Map.put(settings, "executor", executor)}
+      {name, settings}
     end
   end
 
-  defp context!("workflows", definitions, _) do
+  defp context!("workflows", %{workflows: definitions}, _) do
     for {name, {phase, settings, steps, recovery}} <- definitions, into: %{} do
       routes =
         for {task, _, target, _} <- steps ++ recovery, target, into: %{}, do: {task, target}

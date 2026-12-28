@@ -6,8 +6,12 @@ defmodule AgentTalk.Project do
     definitions = read!(root, pins["tasks"])
     phases = groups["phases"]
     workflows = override(groups, config, "workflows")
-    tasks = override(definitions, config, "tasks")
     defaults = config["defaults"] || %{}
+
+    tasks =
+      definitions
+      |> override(config, "tasks")
+      |> Map.new(fn {name, settings} -> {name, merge(defaults, settings)} end)
 
     grouped =
       Enum.group_by(Enum.sort(workflows), fn {name, workflow} ->
@@ -34,8 +38,7 @@ defmodule AgentTalk.Project do
             end
 
             resolve = fn task ->
-              settings = merge(defaults, tasks[task])
-              {executor, details} = Map.pop(settings, "executor")
+              {executor, details} = Map.pop(tasks[task], "executor")
               {task, executor, routes[task], details}
             end
 
@@ -51,6 +54,7 @@ defmodule AgentTalk.Project do
       settings: Map.take(config, ~w(definitions defaults execution)),
       counts:
         "#{length(phases)} phases, #{map_size(workflows)} workflows, #{map_size(tasks)} task definitions",
+      task_catalog: tasks,
       phases: tree
     }
   end
