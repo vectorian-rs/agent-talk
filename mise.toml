@@ -1,2 +1,6 @@
 [tasks.verify]
 run = "mix test"
+
+[tasks.complexity]
+description = "Compare committed Elixir complexity, LOC and tests with the merge base (default: origin/main)"
+run = "bun scripts/complexity.ts"

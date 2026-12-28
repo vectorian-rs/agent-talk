@@ -2,6 +2,11 @@
 
 These licenses apply only to the components listed below.
 
+## Complexity report
+
+- Source: project contributor’s `rtipp` Bun/Clippy example supplied for this project.
+- Changes: `scripts/complexity.ts` uses Elixir source analysis and ExUnit instead of Rust Clippy and Cargo.
+
 ## Ponytail
 
 - Source: [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)
