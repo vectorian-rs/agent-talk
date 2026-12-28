@@ -58,6 +58,19 @@ defmodule AgentTalk.InputTest do
     refute input.markdown =~ "toml"
   end
 
+  test "task context gives omitted and empty additional prompts the same identity", %{
+    root: root,
+    path: path
+  } do
+    config = Path.join(root, "agent-talk.toml")
+    original = File.read!(config)
+    context = "context = ['tasks']"
+    input = resolve(root, path, context) |> Input.assemble!(@id)
+    File.write!(config, original)
+    explicit = resolve(root, path, context <> "\nadditional_prompts = []")
+    assert input == Input.assemble!(explicit, @id)
+  end
+
   test "manifest slices preserve prompt, range, named context and retry bytes", %{
     root: root,
     path: path
@@ -153,9 +166,11 @@ defmodule AgentTalk.InputTest do
     config = Path.join(root, "agent-talk.toml")
     original = File.read!(config)
     File.write!(Path.join(root, "bad.md"), "bad")
+    File.write!(Path.join(root, "bad-000000000000.md"), "bad")
 
     for {name, options} <- [
           {"bad.md", ""},
+          {"bad-000000000000.md", ""},
           {"../outside", ""},
           {"/absolute", ""},
           {pin(root, " \r\n"), ""},
