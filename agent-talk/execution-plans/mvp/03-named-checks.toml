@@ -1,0 +1,25 @@
+[plan]
+id = "named-checks"
+goal = "Click Run task on one ready command task and inspect its recorded result in the browser."
+requirements = ["RUN-02", "RUN-04", "RUN-05", "RUN-06", "RUN-12", "HIST-01", "HIST-03", "HIST-05"]
+depends_on = ["plan-preview"]
+acceptance = [
+  "From Project Status, open Build → integrate → verify and click Run task. Run only integrate.verify in the current worktree. No feature plan is required. Do not start a successor, retry or agent.",
+  "Resolve the selected workflow and task from the pinned project definitions. Accept only a deliberate same-origin POST, never a command from the browser. Reject develop.verify while implement is unmet, recovery-only tasks and unknown selections before launch.",
+  "Before launching the process, commit the workflow run ID, workflow, start time, worktree and resolved definitions to SQLite. Link attempt 1 to that run with its own start time and task ID. A failed launch must still have a recorded result.",
+  "Run mise with an argument array through an Elixir port. In a temporary project select the component verify task rather than the root task.",
+  "Record ERR and diagnostics for a missing file, then OK after adding it. Reject direct executables, mise exec and missing or out-of-tree tasks before launch.",
+  "Stop a long check at its deadline. Record elapsed time and only changes made during this attempt. Exclude pre-existing edits.",
+  "Show the workflow start, selected task, attempt number, command, OK or ERR, exit code if available, elapsed time and escaped output. Store exact output by SHA-256. Reopen the result after restart. Refreshing it must not run the task again.",
+]
+
+[workflows.develop]
+files = [{ path = "agent-talk.toml" }, { path = "mise.toml" }, { path = "docs/instrumentation.md" }]
+write_paths = { implement = [
+  "mix.exs", "mix.lock", ".gitignore",
+  "lib/agent_talk/plan.ex", "lib/agent_talk/command.ex", "lib/agent_talk/process.ex",
+  "lib/agent_talk/history.ex", "lib/agent_talk/content.ex", "lib/agent_talk/measurements.ex",
+  "lib/agent_talk/server.ex", "lib/agent_talk/status.ex", "lib/agent_talk/status.html.eex",
+  "lib/agent_talk/attempt.html.eex", "test/command_test.exs", "test/process_test.exs",
+  "test/history_test.exs", "test/measurements_test.exs", "test/task_run_test.exs",
+] }

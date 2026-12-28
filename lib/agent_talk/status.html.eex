@@ -2,7 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<% title = if view, do: "Agent Talk: Execution Plans", else: "Agent Talk: Project Status" %>
+<% title = case view do
+  nil -> "Agent Talk: Project Status"
+  {:attempt, _} -> "Agent Talk: Task Result"
+  _ -> "Agent Talk: Execution Plans"
+end %>
 <title><%= title %></title>
 <style>
   :root {
@@ -124,7 +128,7 @@
     </h1>
     <a href="<%= if view, do: "/status" %>#settings">Settings</a>
     <a href="<%= if view, do: "/status" %>#phases">Phases</a>
-    <a href="/plans"<%= if view, do: ~s( aria-current="page") %>>Execution plans</a>
+    <a href="/plans"<%= if view && not match?({:attempt, _}, view), do: ~s( aria-current="page") %>>Execution plans</a>
     <div class="controls">
       <span class="project">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -149,9 +153,10 @@
     <% end %>
   </dl>
 <% end %>
-<%= if view do %>
-  <%= plan_view(view, render_fields) %>
-<% else %>
+<%= case view do %>
+<% {:attempt, attempt} -> %>
+  <%= attempt_view(attempt, render_fields) %>
+<% nil -> %>
 <section id="settings">
   <div class="heading">
     <h2>Project settings</h2>
@@ -197,6 +202,13 @@
                       </span>
                     </summary>
                     <%= render_fields.(values) %>
+                    <%= if is_nil(heading) and AgentTalk.Plan.ready?(steps, task) do %>
+                      <form method="post" action="/run">
+                        <input type="hidden" name="workflow" value="<%= html_escape(name) %>">
+                        <input type="hidden" name="task" value="<%= html_escape(task) %>">
+                        <button type="submit">Run task</button>
+                      </form>
+                    <% end %>
                   </details>
                 <% end %>
               <% end %>
@@ -207,6 +219,8 @@
     <% end %>
   </div>
 </section>
+<% _ -> %>
+  <%= plan_view(view, render_fields) %>
 <% end %>
 </main>
 </html>

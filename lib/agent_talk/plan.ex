@@ -1,13 +1,50 @@
 defmodule AgentTalk.Plan do
   alias AgentTalk.Project
 
-  @doc "Resolves one feature by spec name and stable plan ID without running its tasks."
-  def preview!(root \\ File.cwd!(), spec, id) do
+  defp project!(root) do
     project = Project.load!(root)
 
     unless project.settings["execution"]["approved_commands"] == ["mise"],
       do: raise(ArgumentError, "only mise is approved")
 
+    project
+  end
+
+  defp definitions(project) do
+    for {phase, workflows} <- project.phases,
+        {name, settings, steps, recovery} <- workflows,
+        into: %{},
+        do: {name, {phase, settings, steps, recovery}}
+  end
+
+  def ready?([{name, "command", _, _} | _], name), do: true
+  def ready?(_, _), do: false
+
+  def command!(root, workflow, name) do
+    {phase, settings, steps, recovery} =
+      definitions(project!(root))[workflow] ||
+        raise(ArgumentError, "Unknown workflow")
+
+    unless ready?(steps, name), do: raise(ArgumentError, "Not a ready command task")
+    keys!(settings, ~w(files directory))
+    directory = safe!(root, Map.get(settings, "directory", "."))
+    [{_, _, _, details} | _] = steps
+    limits!(details)
+    task = resolve!("command", details, root, %{directory: directory, args: []})
+
+    definition = %{
+      phase: phase,
+      settings: settings,
+      tasks: Enum.map(steps, &Tuple.to_list/1),
+      recovery: Enum.map(recovery, &Tuple.to_list/1)
+    }
+
+    {definition, Map.drop(task, ~w(harness model effort))}
+  end
+
+  @doc "Resolves one feature by spec name and stable plan ID without running its tasks."
+  def preview!(root \\ File.cwd!(), spec, id) do
+    project = project!(root)
     limit!(project.settings["execution"], "max_concurrent_tasks")
     data = feature!(root, spec, id)
     keys!(data, ~w(plan workflows))
@@ -19,11 +56,7 @@ defmodule AgentTalk.Plan do
 
     for key <- ~w(requirements acceptance blocked_by), do: strings!(plan[key], key)
 
-    definitions =
-      for {phase, workflows} <- project.phases,
-          {name, settings, steps, recovery} <- workflows,
-          into: %{},
-          do: {name, {phase, settings, steps, recovery}}
+    definitions = definitions(project)
 
     instances = data["workflows"]
 
@@ -102,14 +135,14 @@ defmodule AgentTalk.Plan do
     {phase, settings, steps, recovery} =
       definitions[uses] || raise(ArgumentError, "unknown workflow #{uses}")
 
-    keys!(settings, ["files"])
+    keys!(settings, ~w(files directory))
     if steps == [], do: raise(ArgumentError, "empty workflow #{uses}")
     names = Enum.map(steps ++ recovery, &elem(&1, 0))
     routes = Map.get(options, "on_failure", %{})
     scopes = Map.get(options, "write_paths", %{})
     keys!(routes, names)
     keys!(scopes, names)
-    directory = safe!(root, Map.get(options, "directory", "."))
+    directory = safe!(root, Map.get(options, "directory", Map.get(settings, "directory", ".")))
 
     files =
       files!(root, spec, settings["files"] || []) ++
@@ -127,7 +160,7 @@ defmodule AgentTalk.Plan do
         route = Map.get(routes, name, target && "#{instance}.#{target}")
         paths = Map.get(scopes, name, details["write_paths"] || [])
 
-        for key <- ~w(timeout_seconds max_attempts), do: limit!(details, key)
+        limits!(details)
         strings!(paths, "write_paths")
 
         task =
@@ -208,8 +241,13 @@ defmodule AgentTalk.Plan do
 
     path = Path.join(dir, "mise.toml")
 
-    case toml!(root, path)["tasks"] do
+    config = toml!(root, path)
+
+    check_directory!(config["task_config"], path, "task_config")
+
+    case config["tasks"] do
       %{^name => task} ->
+        check_directory!(task, path, name)
         unless local_task?(task), do: raise(ArgumentError, "#{path}: invalid task #{name}")
 
       _ ->
@@ -221,6 +259,11 @@ defmodule AgentTalk.Plan do
   end
 
   defp command!(_, _, _, _), do: raise(ArgumentError, "expected one approved mise run command")
+
+  defp check_directory!(%{"dir" => _}, path, name),
+    do: raise(ArgumentError, "#{path}: #{name}.dir overrides the workflow directory")
+
+  defp check_directory!(_, _, _), do: :ok
 
   defp local_task?(%{"run" => run}), do: commands?(run)
   defp local_task?(%{"depends" => [_ | _] = deps}), do: Enum.all?(deps, &is_binary/1)
@@ -267,6 +310,10 @@ defmodule AgentTalk.Plan do
       {:ok, data} -> data
       {:error, error} -> raise ArgumentError, "#{path}: #{Exception.message(error)}"
     end
+  end
+
+  defp limits!(details) do
+    for key <- ~w(timeout_seconds max_attempts), do: limit!(details, key)
   end
 
   defp limit!(settings, key) do

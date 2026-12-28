@@ -5,6 +5,7 @@ requirements = ["RUN-02", "RUN-03", "RUN-04", "RUN-07", "RUN-08", "RUN-09", "RUN
 depends_on = ["pi-attempts"]
 blocked_by = ["Decide whether start includes approval and how retries are approved."]
 acceptance = [
+  "Record one workflow start before its first task runs. Link later tasks and retries to that same workflow run without changing its start time. A new run gets a new ID and start time.",
   "In a temporary Git repository approve three branches with two slots. Start only selected ready tasks. Isolate concurrent writers and retain their worktrees.",
   "Fail a check in a later phase. After approval, route findings to the responsible task in its original worktree. Use a fresh session and repeat only affected checks in dependency order.",
   "Persist the active revision, trigger and counts starting at one. Reject a fourth attempt at a limit of three. Other branches remain usable. Reopen the run and inspect blocked tasks.",

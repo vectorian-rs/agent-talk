@@ -9,6 +9,12 @@ defmodule AgentTalk.Status do
     :render_fields
   ])
 
+  EEx.function_from_file(:defp, :attempt_view, Path.join(__DIR__, "attempt.html.eex"), [
+    :attempt,
+    :render_fields
+  ])
+
+  def attempt(root, attempt), do: page(%{root: root}, {:attempt, attempt})
   def html(project), do: page(project, nil)
   def plans(root, view), do: page(%{root: root}, view)
 
