@@ -40,10 +40,11 @@ defmodule AgentTalk.Server do
          "" <- conn.query_string,
          ["application/x-www-form-urlencoded"] <- get_req_header(conn, "content-type"),
          {:ok, body, conn} <- read_body(conn, length: 4096),
-         [{"task", task}, {"workflow", workflow}] <- Enum.sort(URI.query_decoder(body)) do
-      id = Command.run!(File.cwd!(), workflow, task)
+         [{"task", task}, {"workflow", workflow}] <- Enum.sort(URI.query_decoder(body)),
+         id when is_integer(id) <- Command.run!(File.cwd!(), workflow, task) do
       conn |> put_resp_header("location", "/attempts/#{id}") |> send_resp(303, "")
     else
+      :busy -> send_resp(conn, 409, "A task is already running in this worktree.")
       false -> send_resp(conn, 403, "Forbidden")
       _ -> send_resp(conn, 400, "Expected a workflow and task")
     end

@@ -3,15 +3,18 @@ defmodule AgentTalk.Command do
 
   def run!(root, workflow, name) do
     {definition, task} = Plan.command!(root, workflow, name)
-    before = Measurements.snapshot(root)
 
-    History.record!(root, workflow, name, definition, task, fn ->
-      start = System.monotonic_time(:millisecond)
-      deadline = start + task["timeout_seconds"] * 1000
-      {status, code, reason, output} = launch(root, task["command"], deadline)
-      elapsed = System.monotonic_time(:millisecond) - start
-      changes = Measurements.changes(before, Measurements.snapshot(root))
-      {status, code, reason, output, elapsed, changes}
+    History.exclusive(root, fn ->
+      before = Measurements.snapshot(root)
+
+      History.record!(root, workflow, name, definition, task, fn ->
+        start = System.monotonic_time(:millisecond)
+        deadline = start + task["timeout_seconds"] * 1000
+        {status, code, reason, output} = launch(root, task["command"], deadline)
+        elapsed = System.monotonic_time(:millisecond) - start
+        changes = Measurements.changes(before, Measurements.snapshot(root))
+        {status, code, reason, output, elapsed, changes}
+      end)
     end)
   end
 
@@ -24,6 +27,8 @@ defmodule AgentTalk.Command do
         :exit_status,
         :stderr_to_stdout,
         cd: root,
+        # Do not let mise.local.toml or environment-specific files replace the checked task.
+        env: [{~c"MISE_OVERRIDE_CONFIG_FILENAMES", ~c"mise.toml"}],
         args: args
       ])
 

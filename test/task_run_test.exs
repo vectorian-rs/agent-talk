@@ -159,6 +159,57 @@ defmodule AgentTalk.TaskRunTest do
     assert {_, 1} = System.cmd("/bin/kill", ["-0", pid], stderr_to_stdout: true)
   end
 
+  test "mise cannot override the selected component directory", %{tmp_dir: root} do
+    mise(root, ~s|File.touch!("launched")|)
+
+    File.cd!(root, fn ->
+      File.mkdir!("backend")
+      File.write!("agent-talk.toml", "\n[workflows.integrate]\ndirectory = 'backend'", [:append])
+
+      for override <- [
+            "[tasks.verify]\ndir = '/tmp'\nrun = 'pwd'",
+            "[task_config]\ndir = '..'\n[tasks.verify]\nrun = 'pwd'"
+          ] do
+        File.write!("backend/mise.toml", override)
+        assert Server.call(post(), []).status == 422
+        refute File.exists?("launched")
+        refute File.exists?(".agent-talk.sqlite3")
+      end
+    end)
+  end
+
+  test "overlapping requests cannot share a worktree or its changes", %{tmp_dir: root} do
+    mise(root, ~S"""
+    if File.exists?("started") do
+      File.touch!("second")
+    else
+      File.touch!("started")
+      Enum.find(1..500, fn _ -> Process.sleep(20); File.exists?("release") end)
+    end
+    """)
+
+    File.cd!(root, fn ->
+      first = Task.async(fn -> Server.call(post(), []) end)
+
+      try do
+        assert Enum.find(1..250, fn _ ->
+                 Process.sleep(20)
+                 File.exists?("started")
+               end)
+
+        assert Server.call(post(), []).status == 409
+      after
+        File.touch!("release")
+        assert Task.await(first).status == 303
+      end
+
+      refute File.exists?("second")
+      refute History.get(root, 2)
+      assert Server.call(post(), []).status == 303
+      assert History.get(root, 2).changes == "created second"
+    end)
+  end
+
   test "no command bypasses preview validation", %{tmp_dir: root} do
     config = Path.join(root, "agent-talk.toml")
     original = File.read!(config)

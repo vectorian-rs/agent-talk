@@ -241,8 +241,13 @@ defmodule AgentTalk.Plan do
 
     path = Path.join(dir, "mise.toml")
 
-    case toml!(root, path)["tasks"] do
+    config = toml!(root, path)
+
+    check_directory!(config["task_config"], path, "task_config")
+
+    case config["tasks"] do
       %{^name => task} ->
+        check_directory!(task, path, name)
         unless local_task?(task), do: raise(ArgumentError, "#{path}: invalid task #{name}")
 
       _ ->
@@ -254,6 +259,11 @@ defmodule AgentTalk.Plan do
   end
 
   defp command!(_, _, _, _), do: raise(ArgumentError, "expected one approved mise run command")
+
+  defp check_directory!(%{"dir" => _}, path, name),
+    do: raise(ArgumentError, "#{path}: #{name}.dir overrides the workflow directory")
+
+  defp check_directory!(_, _, _), do: :ok
 
   defp local_task?(%{"run" => run}), do: commands?(run)
   defp local_task?(%{"depends" => [_ | _] = deps}), do: Enum.all?(deps, &is_binary/1)

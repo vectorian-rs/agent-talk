@@ -20,6 +20,17 @@ defmodule AgentTalk.History do
   );
   """
 
+  # A separate SQLite lock keeps committed history readable during the command.
+  # Closing the connection releases it, including on server exit.
+  def exclusive(root, fun) do
+    database(root, @filename <> ".lock", 0, fn db ->
+      case DB.execute(db, "BEGIN IMMEDIATE") do
+        :ok -> fun.()
+        {:error, "database is locked"} -> :busy
+      end
+    end)
+  end
+
   def record!(root, workflow, name, definition, task, execute) do
     database(root, fn db ->
       :ok = DB.execute(db, @schema)
@@ -96,15 +107,15 @@ defmodule AgentTalk.History do
     hash
   end
 
-  defp database(root, fun) do
-    path = Path.join(root, @filename)
+  defp database(root, filename \\ @filename, timeout \\ 5000, fun) do
+    path = Path.join(root, filename)
     if match?({:ok, _}, File.read_link(path)), do: raise(ArgumentError, "Invalid history path")
     new = not File.exists?(path)
     {:ok, db} = DB.open(path)
 
     try do
       if new, do: File.chmod!(path, 0o600)
-      :ok = DB.set_busy_timeout(db, 5000)
+      :ok = DB.set_busy_timeout(db, timeout)
       fun.(db)
     after
       DB.close(db)
