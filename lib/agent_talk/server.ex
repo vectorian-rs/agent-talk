@@ -53,22 +53,35 @@ defmodule AgentTalk.Server do
       conn |> put_resp_content_type("text/plain") |> send_resp(422, Exception.message(error))
   end
 
+  def call(%{method: "GET", request_path: "/attempts"} = conn, _) do
+    if local?(conn) do
+      root = File.cwd!()
+      evidence(conn, Status.history(root, History.list(root)))
+    else
+      send_resp(conn, 404, "Not found")
+    end
+  end
+
   def call(%{method: "GET", request_path: "/attempts/" <> id} = conn, _) do
     root = File.cwd!()
 
     with true <- local?(conn),
-         true <- Regex.match?(~r/\A[1-9][0-9]*\z/, id),
          attempt when not is_nil(attempt) <- History.get(root, id) do
-      conn
-      |> put_resp_header("cache-control", "no-store")
-      |> put_resp_content_type("text/html")
-      |> send_resp(200, Status.attempt(root, attempt))
+      evidence(conn, Status.attempt(root, attempt))
     else
       _ -> send_resp(conn, 404, "Not found")
     end
   end
 
   def call(conn, _), do: send_resp(conn, 404, "Not found")
+
+  defp evidence(conn, html) do
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("x-frame-options", "DENY")
+    |> put_resp_content_type("text/html")
+    |> send_resp(200, html)
+  end
 
   defp authority(conn), do: if(conn.port == 80, do: conn.host, else: "#{conn.host}:#{conn.port}")
 
