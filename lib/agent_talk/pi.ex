@@ -232,7 +232,12 @@ defmodule AgentTalk.Pi do
          %{messages: [message | _], phase: phase} = s
        )
        when phase in [:answer, :intermediate] and is_list(results) do
-    complete = s.tools == %{} and Enum.reverse(s.results) == results
+    # Executions can finish in any order, but result messages follow the assistant's calls.
+    call_ids = for %{"type" => "toolCall", "id" => id} <- message["content"], do: id
+
+    complete =
+      s.tools == %{} and Enum.reverse(s.results) == results and
+        Enum.map(results, & &1["toolCallId"]) == call_ids
 
     %{
       s
@@ -361,7 +366,7 @@ defmodule AgentTalk.Pi do
          %{"type" => "tool_execution_start", "toolName" => name, "args" => args},
          {name, :expected, args}
        ),
-       do: {name, :started}
+       do: {name, :started, args}
 
   defp execution(
          %{
@@ -370,7 +375,7 @@ defmodule AgentTalk.Pi do
            "args" => args,
            "partialResult" => partial
          },
-         {name, :started} = state
+         {name, :started, args} = state
        )
        when is_map(args) and is_map(partial), do: state
 
@@ -381,7 +386,7 @@ defmodule AgentTalk.Pi do
            "result" => %{"content" => content},
            "isError" => error
          },
-         {name, :started}
+         {name, :started, _args}
        )
        when is_list(content) and is_boolean(error), do: {name, :ended, content, error}
 

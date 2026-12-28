@@ -33,6 +33,9 @@ if mode == 'timeout':
 messages = []
 text_only = mode in ('text', 'plain', 'empty-call', 'orphan')
 call = dict(type='toolCall', id='c', name='read', arguments=dict(path='idea'))
+calls = [call]
+if mode.startswith('parallel-'):
+    calls.append(dict(call, id='b', arguments=dict(path='notes')))
 for i in ([2] if text_only else [1, 2]):
     if mode != 'no-start':
         emit('turn_start')
@@ -63,7 +66,7 @@ for i in ([2] if text_only else [1, 2]):
     if text_only:
         message['content'] = [dict(type='text', text=reply)]
     if i == 1:
-        message['content'].append(call)
+        message['content'].extend(calls)
         if mode == 'missing-stop':
             del message['stopReason']
         if mode == 'invalid-stop':
@@ -100,13 +103,21 @@ for i in ([2] if text_only else [1, 2]):
         sys.exit(7)
     results = []
     if i == 1 and mode != 'missing-tools':
-        emit('tool_execution_start', toolCallId='c', toolName='read', args={} if mode == 'execution-args' else call['arguments'])
-        if mode == 'bad-end':
-            emit('tool_execution_end', toolCallId='c', toolName='read')
-        elif mode != 'missing-end':
-            emit('tool_execution_end', toolCallId='c', toolName='read', result=dict(content=[]), isError=False)
-        result = dict(role='toolResult', toolCallId='c', toolName='read', content=[], isError=mode == 'execution-error')
-        if mode != 'missing-result':
+        for item in calls:
+            emit('tool_execution_start', toolCallId=item['id'], toolName='read',
+                 args={} if mode == 'execution-args' else item['arguments'])
+        if mode in ('update-valid', 'update-mismatch'):
+            emit('tool_execution_update', toolCallId='c', toolName='read', partialResult=dict(content=[]),
+                 args=dict(path='other') if mode == 'update-mismatch' else call['arguments'])
+        for item in reversed(calls):
+            if mode == 'bad-end':
+                emit('tool_execution_end', toolCallId=item['id'], toolName='read')
+            elif mode != 'missing-end':
+                emit('tool_execution_end', toolCallId=item['id'], toolName='read', result=dict(content=[]), isError=False)
+        for item in (reversed(calls) if mode == 'parallel-reordered' else calls):
+            if mode == 'missing-result':
+                continue
+            result = dict(role='toolResult', toolCallId=item['id'], toolName='read', content=[], isError=mode == 'execution-error')
             emit('message_start', message=result)
             emit('message_end', message=result)
             messages.append(result)

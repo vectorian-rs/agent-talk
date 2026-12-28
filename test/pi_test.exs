@@ -118,6 +118,22 @@ defmodule AgentTalk.PiTest do
     end
   end
 
+  test "execution updates retain the original arguments", %{tmp_dir: root} do
+    assert %{verdict: "OK", tool_calls: 1} = replay(root, "update-valid")
+  end
+
+  test "execution updates cannot contradict the original arguments", %{tmp_dir: root} do
+    assert_invalid(root, "update-mismatch")
+  end
+
+  test "parallel tools may finish in reverse order", %{tmp_dir: root} do
+    assert %{verdict: "OK", tool_calls: 2} = replay(root, "parallel-valid")
+  end
+
+  test "parallel result messages must follow assistant call order", %{tmp_dir: root} do
+    assert_invalid(root, "parallel-reordered")
+  end
+
   defp assert_invalid(root, mode) do
     result = replay(root, mode)
 
