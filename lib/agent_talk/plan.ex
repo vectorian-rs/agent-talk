@@ -69,7 +69,24 @@ defmodule AgentTalk.Plan do
       end)
 
     order = validate!(tasks)
-    %{spec: spec, plan: plan, settings: project.settings, tasks: tasks, order: order}
+
+    preview = %{
+      root: Path.expand(root),
+      spec: spec,
+      plan: plan,
+      settings: project.settings,
+      tasks: tasks,
+      order: order,
+      definitions: %{workflows: definitions, tasks: project.task_catalog}
+    }
+
+    inputs =
+      for id <- order,
+          tasks[id]["executor"] == "agent",
+          into: %{},
+          do: {id, AgentTalk.Input.preview(preview, id)}
+
+    Map.put(preview, :inputs, inputs)
   rescue
     error in [ArgumentError, File.Error] ->
       raise ArgumentError, "#{spec}/#{id}: #{Exception.message(error)}"
@@ -277,8 +294,7 @@ defmodule AgentTalk.Plan do
   defp prompt!(_root, text) when is_binary(text), do: %{"text" => text, "sha256" => hash(text)}
 
   defp prompt!(root, %{"file" => file} = prompt) when map_size(prompt) == 1 do
-    path = safe!(root, file)
-    digest = Path.join(root, path) |> File.read!() |> hash()
+    digest = input_file!(root, file) |> hash()
 
     unless String.ends_with?(file, "-#{binary_part(digest, 0, 12)}.md"),
       do: raise(ArgumentError, "#{file}: bad SHA-256 pin")
@@ -288,6 +304,13 @@ defmodule AgentTalk.Plan do
 
   defp prompt!(_, _), do: raise(ArgumentError, "invalid prompt")
   defp hash(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+
+  @doc "Check containment again at read time, including symlinks changed since resolution."
+  def input_file!(root, path) do
+    file = Path.join(root, safe!(root, path))
+    unless File.regular?(file), do: raise(ArgumentError, "missing input #{path}")
+    File.read!(file)
+  end
 
   defp scope!(root, spec, path) do
     relative = safe!(root, String.replace(path, "{name}", spec))

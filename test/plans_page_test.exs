@@ -33,6 +33,47 @@ defmodule AgentTalk.PlansPageTest do
   end
 
   @tag :tmp_dir
+  test "only agents offer escaped input; no execution or history on refresh", %{tmp_dir: root} do
+    Fixture.copy(root)
+    File.cp_r!("prompts", Path.join(root, "prompts"))
+
+    File.cd!(root, fn ->
+      File.write!("mise.toml", "[tasks.verify]\nrun = 'touch executed'")
+
+      File.write!(
+        "agent-talk.toml",
+        "\n[tasks.implement]\nprompt = '</pre><script>alert(1)</script>'",
+        [:append]
+      )
+
+      for file <- ~w(AGENTS.md agent-talk/spec-demo.md agent-talk/stack.md), do: File.touch!(file)
+      File.mkdir_p!("agent-talk/execution-plans/demo")
+
+      File.write!("agent-talk/execution-plans/demo/01-test.toml", """
+      [plan]
+      id = "test"
+      goal = "Example"
+      requirements = ["A"]
+      acceptance = ["B"]
+      [workflows.develop]
+      """)
+
+      url = "/plans?spec=demo&plan=test"
+      page = get(url)
+      assert page == get(url)
+      [_, agent, command, review] = String.split(page, "Task: <strong>")
+      assert agent =~ "Preview input"
+      assert agent =~ "Input manifest"
+      assert agent =~ ~r/<pre.*&lt;script&gt;.*## Assignment.*## Result.*<\/pre>/s
+      refute page =~ "<script>"
+      refute command =~ "Preview input"
+      assert review =~ "evidence is unavailable"
+      refute File.exists?("executed")
+      refute File.exists?(".agent-talk.sqlite3")
+    end)
+  end
+
+  @tag :tmp_dir
   test "missing plans, escaped metadata and resolution errors do not break status", %{
     tmp_dir: root
   } do
