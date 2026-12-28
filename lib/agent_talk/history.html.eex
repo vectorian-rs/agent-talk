@@ -1,0 +1,19 @@
+<section>
+  <div class="heading">
+    <h2>Attempt history</h2>
+    <a class="back" href="/status#phases">Project status</a>
+  </div>
+  <%= if attempts == [] do %>
+    <p>No attempts recorded yet. Run a task from Project status to see its result here.</p>
+  <% else %>
+    <ol class="plan-list">
+      <%= for a <- attempts do %>
+        <li><a href="/attempts/<%= escaped(a.id) %>">
+          <strong>#<%= escaped(a.id) %> · <%= escaped(a.workflow <> "." <> a.task) %></strong>
+          <span><%= escaped(a.verdict || "Running") %> · <%= escaped(a.status) %> · <%= escaped(duration(a.ms)) %><br>
+            Workflow run #<%= escaped(a.run) %> · Attempt <%= escaped(a.count) %> · <%= escaped(a.time) %></span>
+        </a></li>
+      <% end %>
+    </ol>
+  <% end %>
+</section>

@@ -1,13 +1,20 @@
-<section class="contents">
+<section class="steps">
   <div class="heading">
-    <h2><%= html_escape(attempt.workflow <> "." <> attempt.task) %> · <%= html_escape(attempt.verdict || "Running") %></h2>
+    <h2>#<%= escaped(attempt.id) %> · <%= escaped(attempt.workflow <> "." <> attempt.task) %> · <%= escaped(attempt.verdict || "Running") %></h2>
+    <a class="back" href="/attempts">Attempt history</a>
     <a class="back" href="/status#phases">Project status</a>
   </div>
-  <%= render_fields.([
-    {"workflow_start", attempt.start}, {"attempt", attempt.count}, {"attempt_start", attempt.time},
-    {"command", attempt.command}, {"exit_code", attempt.code || "Unavailable"},
-    {"elapsed", if(attempt.ms, do: "#{attempt.ms} ms", else: "Unavailable")},
-    {"reason", attempt.reason || "None"}, {"files_changed", attempt.changes || "Unavailable"},
-    {"output", String.replace_invalid(attempt.output || "")}
-  ]) %>
+  <%= if attempt.trigger do %>
+    <a class="back" href="/attempts/<%= escaped(attempt.trigger) %>">Triggered by failure #<%= escaped(attempt.trigger) %></a>
+  <% end %>
+  <div class="contents"><%= render_fields.(result_fields(attempt)) %></div>
+  <h3>Evidence</h3>
+  <%= for {name, bytes, hash} <- evidence(attempt) do %>
+    <details class="task">
+      <summary><%= escaped(name) %> · <%= if bytes, do: "#{byte_size(bytes)} bytes", else: "Unavailable" %></summary>
+      <%= if hash do %><small>SHA-256: <%= escaped(hash) %></small><% end %>
+      <%= if bytes && printable(bytes) != bytes do %><p>Binary data · invalid text replaced for display only.</p><% end %>
+      <div class="evidence"><%= escaped(bytes || "Unavailable") %></div>
+    </details>
+  <% end %>
 </section>

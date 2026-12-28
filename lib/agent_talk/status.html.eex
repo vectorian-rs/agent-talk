@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <% title = case view do
   nil -> "Agent Talk: Project Status"
+  {:history, _} -> "Agent Talk: Attempt History"
   {:attempt, _} -> "Agent Talk: Task Result"
   _ -> "Agent Talk: Execution Plans"
 end %>
@@ -77,6 +78,7 @@ end %>
   .task summary { padding: .65rem .25rem; font-size: .92rem }
   .task small { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin-top: .2rem }
   .contents dl { display: grid; gap: .55rem; margin: .75rem 0 }
+  .evidence { white-space: pre-wrap; font: .85rem/1.5 ui-monospace, monospace; margin: .75rem 0 }
   .contents dd { font-size: .8125rem; white-space: pre-wrap }
   .task dl { padding-left: 1rem }
   h4 { margin: .6rem 0; font-size: .9rem }
@@ -128,7 +130,8 @@ end %>
     </h1>
     <a href="<%= if view, do: "/status" %>#settings">Settings</a>
     <a href="<%= if view, do: "/status" %>#phases">Phases</a>
-    <a href="/plans"<%= if view && not match?({:attempt, _}, view), do: ~s( aria-current="page") %>>Execution plans</a>
+    <a href="/plans"<%= if match?({kind, _} when kind in [:catalog, :preview, :error], view), do: ~s( aria-current="page") %>>Execution plans</a>
+    <a href="/attempts"<%= if match?({:history, _}, view), do: ~s( aria-current="page") %>>Attempt history</a>
     <div class="controls">
       <span class="project">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -154,6 +157,8 @@ end %>
   </dl>
 <% end %>
 <%= case view do %>
+<% {:history, attempts} -> %>
+  <%= history_view(attempts) %>
 <% {:attempt, attempt} -> %>
   <%= attempt_view(attempt, render_fields) %>
 <% nil -> %>

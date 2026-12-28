@@ -14,9 +14,83 @@ defmodule AgentTalk.Status do
     :render_fields
   ])
 
+  EEx.function_from_file(:defp, :history_view, Path.join(__DIR__, "history.html.eex"), [:attempts])
+
+  def history(root, attempts), do: page(%{root: root}, {:history, attempts})
   def attempt(root, attempt), do: page(%{root: root}, {:attempt, attempt})
   def html(project), do: page(project, nil)
   def plans(root, view), do: page(%{root: root}, view)
+
+  defp duration(nil), do: "Unavailable"
+  defp duration(ms), do: "#{ms} ms"
+
+  defp printable(bytes), do: bytes |> String.replace_invalid() |> String.replace(<<0>>, "�")
+  defp escaped(value), do: value |> to_string() |> printable() |> html_escape()
+
+  defp result_fields(a) do
+    fields = [
+      workflow_run: a.run,
+      workflow_start: a.start,
+      worktree: a.worktree,
+      attempt: a.count,
+      attempt_start: a.time,
+      status: a.status,
+      command: a.command,
+      exit_code: a.code,
+      elapsed: duration(a.ms),
+      reason: a.reason,
+      input_tokens: a.input_tokens,
+      output_tokens: a.output_tokens,
+      tool_calls: a.tool_calls,
+      cost: a.cost,
+      currency: a.currency,
+      approval_wait_ms: a.approval_wait_ms
+    ]
+
+    plan_fields =
+      if p = a.plan do
+        [project: p.project, spec: p.spec, plan: p.id, plan_run: p.run, plan_start: p.start]
+      else
+        []
+      end
+
+    for {key, v} <- fields ++ plan_fields do
+      name = Atom.to_string(key)
+      {name, printable(setting(name, v || "Unavailable"))}
+    end
+  end
+
+  defp evidence(a) do
+    prompts =
+      for {{data, hash}, i} <-
+            Enum.with_index(Enum.zip(a.prompts || [], a.prompt_hashes || []), 1),
+          do: {"Prompt #{i}", data, hash}
+
+    files =
+      if p = a.plan do
+        [
+          {"Plan revision", p.revision, p.revision_hash}
+          | for({name, bytes} <- Enum.sort(p.files), do: {name, bytes, p.file_hashes[name]})
+        ]
+      else
+        []
+      end
+
+    [
+      {"Output", a.output, a.output_hash},
+      {"Files changed", a.changes, nil},
+      {"Diff", a.diff, a.diff_hash},
+      {"Tool trace", a.trace, a.trace_hash},
+      {"Assembled input", a.assembled, a.assembled_hash},
+      {"Input manifest", a.manifest, a.manifest_hash},
+      {"Feedback", a.feedback, a.feedback_hash}
+    ] ++
+      prompts ++
+      [
+        {"Workflow definition", a.workflow_definition, a.workflow_hash},
+        {"Task definition", a.task_definition, a.task_hash}
+      ] ++ files
+  end
 
   defp plan_link(spec, id), do: html_escape("/plans?" <> URI.encode_query(spec: spec, plan: id))
 
