@@ -54,6 +54,19 @@ defmodule AgentTalk.Status do
         []
       end
 
+    fields =
+      if a.assembled && a.output do
+        summary =
+          a.output
+          |> String.replace(~r/\A(OK|ERR)\r?\n/, "\\1 ")
+          |> String.split("\n", parts: 2)
+          |> hd()
+
+        Keyword.put(fields, :summary, summary)
+      else
+        fields
+      end
+
     for {key, v} <- fields ++ plan_fields do
       name = Atom.to_string(key)
       {name, printable(setting(name, v || "Unavailable"))}

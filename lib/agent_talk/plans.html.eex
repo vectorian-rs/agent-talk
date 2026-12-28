@@ -26,7 +26,7 @@
       <a class="back" href="/plans">← All execution plans</a>
       <div class="heading">
         <h2>Plan: <%= html_escape(plan["id"]) %></h2>
-        <p>Spec: <%= html_escape(preview.spec) %> · Read-only preview</p>
+        <p>Spec: <%= html_escape(preview.spec) %> · Preview</p>
       </div>
       <p class="goal"><%= html_escape(plan["goal"]) %></p>
       <dl>
@@ -95,6 +95,18 @@
                       </ol>
                     </details>
                     <pre style="white-space: pre-wrap"><%= html_escape(input.markdown) |> String.replace("\r", "&#13;") %></pre>
+                    <%= if reason = AgentTalk.Attempt.blocked(preview,id) do %>
+                      <p class="blocked"><%= html_escape(reason) %></p>
+                    <% else %>
+                      <p>Worktree: <%= html_escape(preview.root) %></p>
+                      <form method="post" action="/run">
+                        <input type="hidden" name="spec" value="<%= html_escape(preview.spec) %>">
+                        <input type="hidden" name="plan" value="<%= html_escape(plan["id"]) %>">
+                        <input type="hidden" name="task" value="<%= html_escape(id) %>">
+                        <input type="hidden" name="preview" value="<%= AgentTalk.Attempt.digest(preview,id,input) %>">
+                        <button type="submit">Run task</button>
+                      </form>
+                    <% end %>
                 <% end %>
               </details>
             <% end %>
