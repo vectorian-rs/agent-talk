@@ -75,7 +75,7 @@ defmodule AgentTalk.Plan do
       spec: spec,
       plan: plan,
       revision: revision,
-      files: snapshots(root, project.settings, spec),
+      files: snapshots(root, project.settings, spec, tasks),
       workflows: resolved_workflows(instances, tasks, order),
       settings: project.settings,
       tasks: tasks,
@@ -113,8 +113,16 @@ defmodule AgentTalk.Plan do
     end
   end
 
-  defp snapshots(root, settings, spec) do
-    required = ["agent-talk.toml" | Map.values(settings["definitions"])]
+  defp snapshots(root, settings, spec, tasks) do
+    mise =
+      for {_, %{"executor" => "command", "command" => args}} <- tasks, uniq: true do
+        case args do
+          ["mise", "-C", dir | _] -> Path.join(dir, "mise.toml")
+          _ -> "mise.toml"
+        end
+      end
+
+    required = ["agent-talk.toml" | Map.values(settings["definitions"]) ++ mise]
     docs = ["agent-talk/stack.md", "agent-talk/idea-#{spec}.md", "agent-talk/spec-#{spec}.md"]
 
     for path <- required ++ docs,

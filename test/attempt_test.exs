@@ -183,6 +183,26 @@ defmodule AgentTalk.AttemptTest do
     end)
   end
 
+  test "preview freezes referenced mise definitions", %{tmp_dir: tree} do
+    File.cd!(tree, fn ->
+      args = params(@id)
+      File.write!("mise.toml", "[tasks.verify]\nrun='true'")
+      assert post(args).status == 422
+      assert post(params(@id)).status == 303
+      assert History.get(tree, 1).plan.files["mise.toml"] == File.read!("mise.toml")
+    end)
+  end
+
+  test "linked worktree metadata and ordinary database names are measured", %{tmp_dir: tree} do
+    before = Measurements.working_files!(tree)
+
+    for name <- ~w(.git .agent-talk.sqlite3 .agent-talk.sqlite3-journal),
+        do: File.write!(Path.join(tree, name), "changed")
+
+    {_, _, violations} = Measurements.report(before, Measurements.working_files!(tree), [])
+    assert violations == ~w(.agent-talk.sqlite3 .agent-talk.sqlite3-journal .git)
+  end
+
   test "untrusted fields, stale approvals and unresolved prerequisites fail before launch", %{
     tmp_dir: root
   } do
@@ -208,8 +228,10 @@ defmodule AgentTalk.AttemptTest do
       end
 
       File.write!(@plan, plan)
+      review = params("check.review-idea")
       File.write!(hd(Path.wildcard("prompts/plan/*.md")), "wrong pin")
-      assert post(fresh).status == 422
+      result = post(review)
+      assert result.status == 422 and result.resp_body =~ "bad SHA-256 pin"
       assert History.list(root) == []
       refute File.exists?("drafts")
     end)

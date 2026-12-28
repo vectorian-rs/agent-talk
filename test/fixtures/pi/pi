@@ -7,7 +7,7 @@ prompt = args[-1]
 mode = Path('scenario').read_text() if Path('scenario').exists() else 'normal'
 if os.getenv('PI_TEST_LOG'):
     with open(os.environ['PI_TEST_LOG'], 'a') as log:
-        print(json.dumps([os.getcwd(), args]), file=log)
+        print(json.dumps([os.getcwd(), args, os.getpid()]), file=log)
 
 def emit(kind, **fields):
     print(json.dumps(dict(type=kind, **fields)), flush=True)
@@ -20,6 +20,7 @@ if mode == 'timeout':
         emit('message_update')
         time.sleep(.001)
 
+messages = []
 for i in [1, 2]:
     if mode != 'no-start':
         emit('turn_start')
@@ -31,6 +32,12 @@ for i in [1, 2]:
     message = dict(role='assistant', content=[dict(type='thinking', thinking='private'),
                    dict(type='text', text=reply if i == 2 else 'ERR intermediate')],
                    stopReason='stop' if i == 2 else 'toolUse')
+    if i == 1:
+        message['content'].append(dict(type='toolCall', id='c', name='read', arguments=dict(path='idea')))
+        if mode == 'missing-stop':
+            del message['stopReason']
+        if mode == 'invalid-stop':
+            message['stopReason'] = 'unknown'
     if mode != 'missing' or i == 1:
         message['usage'] = dict(input=i, output=i+1, cost=dict(total=.25))
     if mode == 'overflow':
@@ -39,24 +46,29 @@ for i in [1, 2]:
         message['content'].append(dict(type='text'))
     if mode == 'bad-usage':
         message['usage']['input'] = .5
+    messages.append(message)
     line = json.dumps(dict(type='message_end', message=message))
     print(line[:9], end='', flush=True)
     time.sleep(.01)
     print(line[9:])
-    if i == 1:
+    results = []
+    if i == 1 and mode != 'missing-tools':
         emit('tool_execution_start', toolCallId='c', toolName='read', args=dict(path='idea'))
         if mode != 'missing-end':
             emit('tool_execution_end', toolCallId='c', toolName='read', result=dict(content=[]), isError=False)
-        emit('message_end', message=dict(role='toolResult', content=[]))
+        result = dict(role='toolResult', toolCallId='c', toolName='read', content=[], isError=False)
+        emit('message_end', message=result)
+        messages.append(result)
+        results.append(result)
     if mode != 'no-turn-end':
-        emit('turn_end', message=message, toolResults=[])
+        emit('turn_end', message=dict(message, content=[]) if mode == 'wrong-turn' else message, toolResults=results)
 if mode in ('sibling', 'readonly'):
     Path('drafts-other').write_text('unexpected')
 elif 'write' in args[args.index('--tools')+1]:
     Path('drafts').mkdir(exist_ok=True)
     with open('drafts/report', 'a') as f:
         f.write('updated\n')
-emit('agent_end', messages=[message], willRetry=False)
+emit('agent_end', messages=[] if mode == 'wrong-end' else messages, willRetry=False)
 if mode != 'short':
     emit('agent_settled', aborted=False)
 if mode == 'invalid':

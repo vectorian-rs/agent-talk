@@ -56,7 +56,12 @@ defmodule AgentTalk.Status do
 
     fields =
       if a.assembled && a.output do
-        summary = a.output |> String.split("\n", parts: 2) |> hd()
+        summary =
+          a.output
+          |> String.replace(~r/\A(OK|ERR)\r?\n/, "\\1 ")
+          |> String.split("\n", parts: 2)
+          |> hd()
+
         Keyword.put(fields, :summary, summary)
       else
         fields

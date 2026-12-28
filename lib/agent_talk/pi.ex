@@ -48,8 +48,10 @@ defmodule AgentTalk.Pi do
       invalid: false,
       output: nil,
       usage: [],
+      assistants: [],
       trace: [],
       pending: %{},
+      expected: %{},
       calls: 0
     })
   rescue
@@ -102,18 +104,19 @@ defmodule AgentTalk.Pi do
        when is_list(parts) do
     text = for %{"type" => "text", "text" => t} when is_binary(t) <- parts, into: "", do: t
 
-    phase =
-      if m["stopReason"] == "stop" and
-           Enum.all?(parts, &answer_block?/1),
-         do: :answer,
-         else: :intermediate
+    phase = turn(m["stopReason"], parts)
+
+    expected =
+      for %{"type" => "toolCall", "id" => id, "name" => name} <- parts, into: %{}, do: {id, name}
 
     %{
       s
       | phase: phase,
         output: text,
+        assistants: [m | s.assistants],
+        expected: expected,
         usage: [m["usage"] | s.usage],
-        invalid: s.invalid or not usage?(m["usage"])
+        invalid: s.invalid or phase == :invalid or not usage?(m["usage"])
     }
   end
 
@@ -124,7 +127,7 @@ defmodule AgentTalk.Pi do
        when type in ~w(tool_execution_start tool_execution_update tool_execution_end) and
               is_binary(name) and is_binary(id) do
     start = type == "tool_execution_start"
-    valid = if start, do: not Map.has_key?(s.pending, id), else: s.pending[id] == name
+    valid = if start, do: s.expected[id] == name, else: s.pending[id] == name
 
     pending =
       if type == "tool_execution_end",
@@ -135,6 +138,7 @@ defmodule AgentTalk.Pi do
       s
       | invalid: s.invalid or not valid,
         pending: pending,
+        expected: Map.delete(s.expected, id),
         trace: [[line, "\n"] | s.trace],
         calls: s.calls + if(start, do: 1, else: 0)
     }
@@ -142,14 +146,19 @@ defmodule AgentTalk.Pi do
 
   defp event(
          "turn_end",
-         %{"message" => %{"role" => "assistant"}},
+         %{"message" => message, "toolResults" => results},
          _,
-         %{phase: :intermediate} = s
-       ),
-       do: %{s | phase: :active}
+         %{assistants: [message | _], phase: phase} = s
+       )
+       when phase in [:answer, :intermediate] and is_list(results) do
+    complete = s.pending == %{} and s.expected == %{}
 
-  defp event("turn_end", %{"message" => %{"role" => "assistant"}}, _, %{phase: :answer} = s),
-    do: %{s | phase: :final}
+    %{
+      s
+      | phase: if(phase == :answer, do: :final, else: :active),
+        invalid: s.invalid or not complete
+    }
+  end
 
   defp event(
          "agent_end",
@@ -157,7 +166,17 @@ defmodule AgentTalk.Pi do
          _,
          %{phase: :final} = s
        )
-       when is_list(messages), do: %{s | phase: :ended}
+       when is_list(messages) do
+    assistants = Enum.filter(messages, &match?(%{"role" => "assistant"}, &1))
+
+    %{
+      s
+      | phase: :ended,
+        invalid:
+          s.invalid or Enum.reverse(assistants) != s.assistants or
+            List.last(messages) != hd(s.assistants)
+    }
+  end
 
   defp event("agent_settled", %{"aborted" => false}, _, %{phase: :ended} = s),
     do: %{s | phase: :done}
@@ -167,6 +186,25 @@ defmodule AgentTalk.Pi do
        do: s
 
   defp event(_, _, _, s), do: %{s | invalid: true}
+
+  defp turn("stop", parts),
+    do: if(Enum.all?(parts, &answer_block?/1), do: :answer, else: :invalid)
+
+  defp turn("toolUse", parts) do
+    {tools, other} =
+      Enum.split_with(
+        parts,
+        &match?(
+          %{"type" => "toolCall", "id" => id, "name" => name, "arguments" => args}
+          when is_binary(id) and is_binary(name) and is_map(args),
+          &1
+        )
+      )
+
+    if tools != [] and Enum.all?(other, &answer_block?/1), do: :intermediate, else: :invalid
+  end
+
+  defp turn(_, _), do: :invalid
 
   defp answer_block?(%{"type" => "text", "text" => text}), do: is_binary(text)
   defp answer_block?(%{"type" => "thinking"}), do: true

@@ -40,27 +40,30 @@ defmodule AgentTalk.PiTest do
     end
 
     launches = File.stream!(Path.join(root, "log")) |> Enum.map(&JSON.decode!/1)
-    assert [[^root, a], [^root, b]] = launches
+    assert [[^root, a, first], [^root, b, second]] = launches
+    refute first == second
     assert List.last(a) == "## 🐣\n" and List.last(b) == "## é"
 
-    for flag <-
-          ~w(-p --no-extensions --no-context-files --no-skills --no-mcp --no-prompt-templates --no-session),
-        do: assert(flag in a)
+    for a <- [a, b] do
+      for flag <-
+            ~w(-p --no-extensions --no-context-files --no-skills --no-mcp --no-prompt-templates --no-session),
+          do: assert(flag in a)
 
-    for pair <- [
-          ~w(--model model-test),
-          ~w(--thinking high),
-          ~w(--mode json),
-          ~w(--tools read,grep,find,ls)
-        ],
-        do: assert(pair in Enum.chunk_every(a, 2, 1))
+      for pair <- [
+            ~w(--model model-test),
+            ~w(--thinking high),
+            ~w(--mode json),
+            ~w(--tools read,grep,find,ls)
+          ],
+          do: assert(pair in Enum.chunk_every(a, 2, 1))
 
-    refute Enum.any?(a, &(&1 in ~w(--resume --continue --session)))
+      refute Enum.any?(a, &(&1 in ~w(--resume --continue --session)))
+    end
   end
 
   test "invalid streams, verdict and status cannot pass", %{tmp_dir: root} do
     for mode <-
-          ~w(invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
+          ~w(missing-tools missing-stop invalid-stop wrong-turn wrong-end invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
       File.write!(Path.join(root, "scenario"), mode)
       r = Pi.run(root, Map.put(@task, "timeout_seconds", 1), "## hi")
 

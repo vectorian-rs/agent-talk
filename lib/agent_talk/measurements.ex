@@ -39,11 +39,15 @@ defmodule AgentTalk.Measurements do
   end
 
   # Agent scope includes ignored files. Never follow links or skip a failed read.
-  @internal for db <- [".agent-talk.sqlite3", ".agent-talk.sqlite3.lock"],
-                suffix <- ["", "-journal", "-wal", "-shm"],
-                do: db <> suffix
+  # The committed store is idle during execution. Include ordinary database
+  # names and linked-worktree .git files; skip only the Git object directory.
   def working_files!(root) do
-    for path <- files(root, "", [".git" | @internal]), into: %{} do
+    skip =
+      if match?({:ok, %{type: :directory}}, File.lstat(Path.join(root, ".git"))),
+        do: [".git"],
+        else: []
+
+    for path <- files(root, "", skip), into: %{} do
       file = Path.join(root, path)
       stat = File.lstat!(file)
 
