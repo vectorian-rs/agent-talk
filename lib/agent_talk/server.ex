@@ -40,8 +40,7 @@ defmodule AgentTalk.Server do
          "" <- conn.query_string,
          ["application/x-www-form-urlencoded"] <- get_req_header(conn, "content-type"),
          {:ok, body, conn} <- read_body(conn, length: 4096),
-         [{"task", task}, {"workflow", workflow}] <- Enum.sort(URI.query_decoder(body)),
-         id when is_integer(id) <- Command.run!(File.cwd!(), workflow, task) do
+         id when is_integer(id) <- run(Enum.sort(URI.query_decoder(body))) do
       conn |> put_resp_header("location", "/attempts/#{id}") |> send_resp(303, "")
     else
       :busy -> send_resp(conn, 409, "A task is already running in this worktree.")
@@ -75,6 +74,14 @@ defmodule AgentTalk.Server do
 
   def call(conn, _), do: send_resp(conn, 404, "Not found")
 
+  defp run([{"task", task}, {"workflow", workflow}]),
+    do: Command.run!(File.cwd!(), workflow, task)
+
+  defp run([{"plan", plan}, {"preview", digest}, {"spec", spec}, {"task", id}]),
+    do: AgentTalk.Attempt.run!(File.cwd!(), spec, plan, id, digest)
+
+  defp run(_), do: :invalid
+
   defp evidence(conn, html) do
     conn
     |> put_resp_header("cache-control", "no-store")
@@ -92,6 +99,10 @@ defmodule AgentTalk.Server do
   end
 
   defp plans(conn, root, status, view) do
-    conn |> put_resp_content_type("text/html") |> send_resp(status, Status.plans(root, view))
+    conn
+    |> put_resp_header("x-frame-options", "DENY")
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_content_type("text/html")
+    |> send_resp(status, Status.plans(root, view))
   end
 end

@@ -81,6 +81,24 @@ defmodule AgentTalk.History do
     end)
   end
 
+  def confirm_plan!(root, run, snapshot) do
+    read(root, nil, fn db ->
+      stored = plan(db, run)
+
+      unless stored.spec == snapshot.spec and stored.id == snapshot.id and
+               stored.project == snapshot.project and
+               fetch(db, stored.revision_hash) == snapshot.revision and
+               snapshots(db, stored.file_hashes) == snapshot.files and
+               snapshots(db, stored.tasks) == encoded(snapshot.tasks) and
+               snapshots(db, stored.workflows) == encoded(snapshot.workflows),
+             do: raise(ArgumentError, "Plan run has changed")
+
+      run
+    end) || raise ArgumentError, "Missing plan run"
+  end
+
+  defp encoded(items), do: Map.new(items, fn {name, item} -> {name, Content.definition(item)} end)
+
   defp hashes(db, items, encode) do
     Map.new(items, fn {name, value} -> {name, store(db, encode.(value))} end) |> JSON.encode!()
   end

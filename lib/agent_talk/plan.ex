@@ -46,7 +46,7 @@ defmodule AgentTalk.Plan do
   def preview!(root \\ File.cwd!(), spec, id) do
     project = project!(root)
     limit!(project.settings["execution"], "max_concurrent_tasks")
-    data = feature!(root, spec, id)
+    {data, revision} = feature!(root, spec, id)
     keys!(data, ~w(plan workflows))
     keys!(data["plan"], ~w(id goal requirements acceptance depends_on blocked_by))
     plan = Map.merge(%{"depends_on" => [], "blocked_by" => []}, data["plan"])
@@ -74,6 +74,9 @@ defmodule AgentTalk.Plan do
       root: Path.expand(root),
       spec: spec,
       plan: plan,
+      revision: revision,
+      files: snapshots(root, project.settings, spec),
+      workflows: resolved_workflows(instances, tasks, order),
       settings: project.settings,
       tasks: tasks,
       order: order,
@@ -103,16 +106,36 @@ defmodule AgentTalk.Plan do
           File.dir?(Path.join(root, safe!(root, Path.join(@directory, spec)))),
           plans = plans!(root, spec),
           plans != [] do
-        {spec, Enum.map(plans, & &1["plan"])}
+        {spec, Enum.map(plans, fn {data, _} -> data["plan"] end)}
       end
     else
       []
     end
   end
 
+  defp snapshots(root, settings, spec) do
+    required = ["agent-talk.toml" | Map.values(settings["definitions"])]
+    docs = ["agent-talk/stack.md", "agent-talk/idea-#{spec}.md", "agent-talk/spec-#{spec}.md"]
+
+    for path <- required ++ docs,
+        path in required or File.regular?(Path.join(root, path)),
+        into: %{},
+        do: {path, input_file!(root, path)}
+  end
+
+  defp resolved_workflows(instances, tasks, order) do
+    Map.new(instances, fn {name, options} ->
+      ids = Enum.filter(order, &(tasks[&1]["workflow"] == name))
+      {name, %{options: options, tasks: Map.take(tasks, ids), order: ids}}
+    end)
+  end
+
   defp feature!(root, spec, id) do
-    plans = Map.new(plans!(root, spec), &{&1["plan"]["id"], &1})
-    edges = Map.new(plans, fn {name, data} -> {name, Map.get(data["plan"], "depends_on", [])} end)
+    plans = Map.new(plans!(root, spec), fn {data, _} = pair -> {data["plan"]["id"], pair} end)
+
+    edges =
+      Map.new(plans, fn {name, {data, _}} -> {name, Map.get(data["plan"], "depends_on", [])} end)
+
     ancestors!(id, edges, %{}, [])
     plans[id]
   end
@@ -131,14 +154,15 @@ defmodule AgentTalk.Plan do
       |> Enum.filter(&(Path.extname(&1) == ".toml"))
       |> Enum.sort()
       |> Enum.map_reduce(MapSet.new(), fn file, seen ->
-        data = toml!(dir, file)
+        bytes = input_file!(dir, file)
+        data = decode!(bytes, file)
         name = if is_map(data["plan"]), do: data["plan"]["id"]
 
         if not is_binary(name) or name == "" or name in seen,
           do:
             raise(ArgumentError, "#{spec}/#{file}: invalid or duplicate plan ID #{inspect(name)}")
 
-        {data, MapSet.put(seen, name)}
+        {{data, bytes}, MapSet.put(seen, name)}
       end)
 
     plans
@@ -329,7 +353,11 @@ defmodule AgentTalk.Plan do
   end
 
   defp toml!(root, path) do
-    case Path.join(root, safe!(root, path)) |> File.read!() |> TomlElixir.decode() do
+    decode!(input_file!(root, path), path)
+  end
+
+  defp decode!(bytes, path) do
+    case TomlElixir.decode(bytes) do
       {:ok, data} -> data
       {:error, error} -> raise ArgumentError, "#{path}: #{Exception.message(error)}"
     end

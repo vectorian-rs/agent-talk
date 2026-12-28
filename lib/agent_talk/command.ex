@@ -63,7 +63,7 @@ defmodule AgentTalk.Command do
   end
 
   # shortcut: detached processes escape the tree, use OS containment if checks daemonize.
-  defp stop(port) do
+  def stop(port) do
     if info = Port.info(port, :os_pid) do
       {:os_pid, pid} = info
       {rows, _} = System.cmd("/bin/ps", ~w(-axo pid=,ppid=))

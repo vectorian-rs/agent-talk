@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+import json, os, sys, time
+from pathlib import Path
+
+args = sys.argv[1:]
+prompt = args[-1]
+mode = Path('scenario').read_text() if Path('scenario').exists() else 'normal'
+if os.getenv('PI_TEST_LOG'):
+    with open(os.environ['PI_TEST_LOG'], 'a') as log:
+        print(json.dumps([os.getcwd(), args]), file=log)
+
+def emit(kind, **fields):
+    print(json.dumps(dict(type=kind, **fields)), flush=True)
+
+emit('session', version=3, id=str(os.getpid()), cwd=os.getcwd())
+emit('agent_start')
+assert sys.stdin.read() == ''
+if mode == 'timeout':
+    while True:
+        emit('message_update')
+        time.sleep(.001)
+
+for i in [1, 2]:
+    if mode != 'no-start':
+        emit('turn_start')
+    reply = 'OK Fixed <draft>.'
+    if 'review-idea' in prompt:
+        reply = 'ERR Audience missing.\nWho does this product serve?\nRubric: <audience> missing.'
+    if mode == 'bad':
+        reply = 'OKAY no verdict'
+    message = dict(role='assistant', content=[dict(type='thinking', thinking='private'),
+                   dict(type='text', text=reply if i == 2 else 'ERR intermediate')],
+                   stopReason='stop' if i == 2 else 'toolUse')
+    if mode != 'missing' or i == 1:
+        message['usage'] = dict(input=i, output=i+1, cost=dict(total=.25))
+    if mode == 'overflow':
+        message['usage']['input'] = 2**62
+    if mode == 'bad-block':
+        message['content'].append(dict(type='text'))
+    if mode == 'bad-usage':
+        message['usage']['input'] = .5
+    line = json.dumps(dict(type='message_end', message=message))
+    print(line[:9], end='', flush=True)
+    time.sleep(.01)
+    print(line[9:])
+    if i == 1:
+        emit('tool_execution_start', toolCallId='c', toolName='read', args=dict(path='idea'))
+        if mode != 'missing-end':
+            emit('tool_execution_end', toolCallId='c', toolName='read', result=dict(content=[]), isError=False)
+        emit('message_end', message=dict(role='toolResult', content=[]))
+    if mode != 'no-turn-end':
+        emit('turn_end', message=message, toolResults=[])
+if mode in ('sibling', 'readonly'):
+    Path('drafts-other').write_text('unexpected')
+elif 'write' in args[args.index('--tools')+1]:
+    Path('drafts').mkdir(exist_ok=True)
+    with open('drafts/report', 'a') as f:
+        f.write('updated\n')
+emit('agent_end', messages=[message], willRetry=False)
+if mode != 'short':
+    emit('agent_settled', aborted=False)
+if mode == 'invalid':
+    print('broken')
+if mode == 'partial':
+    print('{', end='')
+sys.exit(9 if mode == 'exit' else 0)

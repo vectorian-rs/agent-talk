@@ -1,0 +1,78 @@
+defmodule AgentTalk.PiTest do
+  use ExUnit.Case
+  alias AgentTalk.Pi
+  @moduletag :tmp_dir
+  @task %{
+    "model" => "model-test",
+    "effort" => "high",
+    "timeout_seconds" => 3,
+    "write_paths" => []
+  }
+  setup %{tmp_dir: root} do
+    path = System.fetch_env!("PATH")
+    System.put_env("PATH", Path.expand("test/fixtures/pi") <> ":/usr/bin:/bin")
+    System.put_env("PI_TEST_LOG", Path.join(root, "log"))
+
+    on_exit(fn ->
+      System.put_env("PATH", path)
+      System.delete_env("PI_TEST_LOG")
+    end)
+  end
+
+  test "new processes deliver exact argv, isolate tools and aggregate authoritative messages", %{
+    tmp_dir: root
+  } do
+    for prompt <- ["## 🐣\n", "## é"] do
+      result = Pi.run(root, @task, prompt)
+
+      assert %{
+               status: "completed",
+               code: 0,
+               verdict: "OK",
+               output: "OK Fixed <draft>.",
+               input_tokens: 3,
+               output_tokens: 5,
+               cost: 0.5,
+               tool_calls: 1
+             } = result
+
+      assert result.trace =~ "tool_execution_end"
+    end
+
+    launches = File.stream!(Path.join(root, "log")) |> Enum.map(&JSON.decode!/1)
+    assert [[^root, a], [^root, b]] = launches
+    assert List.last(a) == "## 🐣\n" and List.last(b) == "## é"
+
+    for flag <-
+          ~w(-p --no-extensions --no-context-files --no-skills --no-mcp --no-prompt-templates --no-session),
+        do: assert(flag in a)
+
+    for pair <- [
+          ~w(--model model-test),
+          ~w(--thinking high),
+          ~w(--mode json),
+          ~w(--tools read,grep,find,ls)
+        ],
+        do: assert(pair in Enum.chunk_every(a, 2, 1))
+
+    refute Enum.any?(a, &(&1 in ~w(--resume --continue --session)))
+  end
+
+  test "invalid streams, verdict and status cannot pass", %{tmp_dir: root} do
+    for mode <-
+          ~w(invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
+      File.write!(Path.join(root, "scenario"), mode)
+      r = Pi.run(root, Map.put(@task, "timeout_seconds", 1), "## hi")
+
+      case mode do
+        "missing" -> assert r.verdict == "OK" and is_nil(r.input_tokens) and is_nil(r.cost)
+        "timeout" -> assert r.status == "timed out" and r.verdict == "ERR" and r.ms < 3000
+        "exit" -> assert r.code == 9 and r.verdict == "ERR"
+        _ -> assert r.verdict == "ERR", mode
+      end
+    end
+
+    System.put_env("PATH", root)
+    assert %{status: "failed to execute", verdict: "ERR"} = Pi.run(root, @task, "hi")
+  end
+end
