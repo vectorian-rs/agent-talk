@@ -72,6 +72,64 @@ defmodule AgentTalk.PiTest do
     end
   end
 
+  defp replay(root, mode) do
+    File.write!(Path.join(root, "scenario"), mode)
+    Pi.run(root, @task, "## hello 🐣\n")
+  end
+
+  test "text answer with and without a leading tool declaration", %{tmp_dir: root} do
+    for mode <- ~w(plain text) do
+      assert %{verdict: "OK", code: 0, output: "OK Fixed <draft>.", tool_calls: 0} =
+               replay(root, mode)
+    end
+  end
+
+  test "empty completed call cannot precede a text answer without a declaration", %{tmp_dir: root} do
+    assert %{verdict: "OK"} = replay(root, "plain")
+
+    assert %{
+             verdict: "ERR",
+             code: 0,
+             reason: "Invalid or incomplete Pi stream",
+             output: "OK Fixed <draft>."
+           } = replay(root, "empty-call")
+  end
+
+  test "declaration cannot replace input, carry instructions or disappear at agent_end", %{
+    tmp_dir: root
+  } do
+    for mode <-
+          ~w(no-user substitution instructions bad-declaration changed-system omit-declaration) do
+      assert_invalid(root, mode)
+    end
+  end
+
+  test "tool turns allow optional declarations and omitted stream updates", %{tmp_dir: root} do
+    for mode <- ~w(plain-tool normal no-deltas) do
+      assert %{verdict: "OK", tool_calls: 1, input_tokens: 3, output_tokens: 5} =
+               replay(root, mode)
+    end
+  end
+
+  test "completed calls agree with assistant blocks, execution and results", %{tmp_dir: root} do
+    for mode <-
+          ~w(orphan wrong-id wrong-args wrong-index bad-id bad-name bad-type bad-args execution-args execution-error) do
+      assert_invalid(root, mode)
+    end
+  end
+
+  defp assert_invalid(root, mode) do
+    result = replay(root, mode)
+
+    assert %{
+             status: "completed",
+             code: 0,
+             verdict: "ERR",
+             reason: "Invalid or incomplete Pi stream"
+           } = result,
+           mode
+  end
+
   test "a tool turn is not the final response on early exit", %{tmp_dir: root} do
     File.write!(Path.join(root, "scenario"), "early-exit")
     assert %{verdict: "ERR", code: 7, output: nil} = Pi.run(root, @task, "## hi")
@@ -94,7 +152,7 @@ defmodule AgentTalk.PiTest do
 
   test "invalid streams, verdict and status cannot pass", %{tmp_dir: root} do
     for mode <-
-          ~w(bad-end bad-update substitution missing-result wrong-result missing-tools missing-stop invalid-stop wrong-turn wrong-end invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
+          ~w(bad-end bad-update missing-result wrong-result missing-tools missing-stop invalid-stop wrong-turn wrong-end invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
       File.write!(Path.join(root, "scenario"), mode)
       r = Pi.run(root, Map.put(@task, "timeout_seconds", 1), "## hi")
 
