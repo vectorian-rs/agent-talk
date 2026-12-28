@@ -13,9 +13,15 @@ defmodule AgentTalk.Pi do
   defp launch(root, task, input, deadline) do
     exe = System.find_executable("pi") || raise "pi not found on PATH"
     # No project or global settings may re-enable retries or add context.
+    tmp = physical_path(System.tmp_dir!())
+    tree = physical_path(root)
+
+    if List.starts_with?(Path.split(tmp), Path.split(tree)),
+      do: raise("Temporary storage inside worktree")
+
     dir =
       Path.join(
-        System.tmp_dir!(),
+        tmp,
         "agent-talk-" <> Base.url_encode64(:crypto.strong_rand_bytes(18))
       )
 
@@ -44,6 +50,20 @@ defmodule AgentTalk.Pi do
     end
   rescue
     error -> %{status: "failed to execute", verdict: "ERR", reason: Exception.message(error)}
+  end
+
+  defp physical_path(path) do
+    {resolved, 0} =
+      System.cmd("/usr/bin/perl", [
+        "-MCwd=abs_path",
+        "-e",
+        "print abs_path(shift) or die",
+        "--",
+        path
+      ])
+
+    true = Path.type(resolved) == :absolute
+    resolved
   end
 
   defp invoke(exe, root, task, input, deadline, dir) do
@@ -76,6 +96,7 @@ defmodule AgentTalk.Pi do
         :binary,
         :exit_status,
         cd: root,
+        env: [{~c"TMPDIR", String.to_charlist(dir)}],
         args: ["-e", redirect, "--", exe | args]
       ])
 
@@ -175,12 +196,19 @@ defmodule AgentTalk.Pi do
   defp event(
          "message_end",
          %{
-           "message" => %{"role" => "toolResult", "toolCallId" => id, "toolName" => name} = result
+           "message" =>
+             %{
+               "role" => "toolResult",
+               "toolCallId" => id,
+               "toolName" => name,
+               "content" => content,
+               "isError" => error
+             } = result
          },
          _,
          s
        ) do
-    valid = s.tools[id] == {name, :ended}
+    valid = is_list(content) and is_boolean(error) and s.tools[id] == {name, :ended}
 
     %{
       s
@@ -190,7 +218,7 @@ defmodule AgentTalk.Pi do
     }
   end
 
-  defp event(type, %{"toolName" => name, "toolCallId" => id}, line, s)
+  defp event(type, %{"toolName" => name, "toolCallId" => id} = event, line, s)
        when type in ~w(tool_execution_start tool_execution_update tool_execution_end) and
               is_binary(name) and is_binary(id) do
     {before, next} =
@@ -202,7 +230,7 @@ defmodule AgentTalk.Pi do
 
     %{
       s
-      | invalid: s.invalid or s.tools[id] != {name, before},
+      | invalid: s.invalid or s.tools[id] != {name, before} or not tool_payload?(event),
         tools: Map.put(s.tools, id, {name, next}),
         trace: [[line, "\n"] | s.trace],
         calls: s.calls + if(before == :expected, do: 1, else: 0)
@@ -240,11 +268,54 @@ defmodule AgentTalk.Pi do
   defp event("agent_settled", %{"aborted" => false}, _, %{phase: :ended} = s),
     do: %{s | phase: :done}
 
-  defp event(type, _, _, s)
-       when type in ~w(message_start message_update queue_update thinking_level_changed),
-       do: s
+  defp event("message_start", %{"message" => %{"role" => role}}, _, s)
+       when role in ~w(user assistant toolResult), do: s
+
+  defp event("queue_update", %{"steering" => [], "followUp" => []}, _, s), do: s
+  defp event("thinking_level_changed", %{"level" => level}, _, s) when is_binary(level), do: s
+
+  defp event(
+         "message_update",
+         %{
+           "usage" => usage,
+           "assistantMessageEvent" => %{"type" => type, "contentIndex" => i} = update
+         },
+         _,
+         %{phase: :turn} = s
+       )
+       when is_integer(i) and i >= 0 and is_map(usage) do
+    valid =
+      case type do
+        t when t in ~w(text_start thinking_start) -> true
+        t when t in ~w(text_delta thinking_delta toolcall_delta) -> is_binary(update["delta"])
+        t when t in ~w(text_end thinking_end) -> is_binary(update["content"])
+        "toolcall_start" -> is_binary(update["id"]) and is_binary(update["toolName"])
+        "toolcall_end" -> is_map(update["toolCall"])
+        _ -> false
+      end
+
+    %{s | invalid: s.invalid or not valid or not usage?(usage)}
+  end
 
   defp event(_, _, _, s), do: %{s | invalid: true}
+
+  defp tool_payload?(%{"type" => "tool_execution_start", "args" => args}), do: is_map(args)
+
+  defp tool_payload?(%{
+         "type" => "tool_execution_update",
+         "args" => args,
+         "partialResult" => partial
+       }),
+       do: is_map(args) and is_map(partial)
+
+  defp tool_payload?(%{
+         "type" => "tool_execution_end",
+         "result" => %{"content" => content},
+         "isError" => error
+       }),
+       do: is_list(content) and is_boolean(error)
+
+  defp tool_payload?(_), do: false
 
   defp turn("stop", parts),
     do: if(Enum.all?(parts, &answer_block?/1), do: :answer, else: :invalid)

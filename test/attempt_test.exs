@@ -138,9 +138,22 @@ defmodule AgentTalk.AttemptTest do
         assert post(params(id)).status == 303
         a = History.get(root, n)
         assert a.reason =~ "scope" and a.verdict == "ERR"
-        if n == 2, do: assert(a.output =~ "OK")
+        assert a.output =~ "OK"
         File.rm!("drafts-other")
       end
+    end)
+  end
+
+  test "read-only scope includes empty directories and directory permissions", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      File.mkdir!("old")
+      File.mkdir!("permissions")
+      File.chmod!("permissions", 0o755)
+      File.write!("scenario", "directory")
+      assert post(params("check.review-idea")).status == 303
+      a = History.get(root, 1)
+      assert a.output =~ "OK" and a.verdict == "ERR" and a.reason =~ "scope"
+      for path <- ~w(empty/ old/ permissions/), do: assert(a.diff =~ path)
     end)
   end
 
@@ -196,7 +209,7 @@ defmodule AgentTalk.AttemptTest do
           "hidden"
         ])
 
-      assert violations == [".agent-talk.sqlite3-other", "file/child"]
+      assert violations == [".agent-talk.sqlite3-other", "file/", "file/child"]
       assert changes =~ "deleted old"
       assert diff =~ "-old" and diff =~ "+absent" and diff =~ "-removed"
       assert :binary.match(diff, <<0, 255>>) != :nomatch

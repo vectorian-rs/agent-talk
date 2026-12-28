@@ -33,7 +33,7 @@ defmodule AgentTalk.Measurements do
       path = Path.join(dir, name)
 
       if File.lstat!(Path.join(root, path)).type == :directory,
-        do: files(root, path),
+        do: [path <> "/" | files(root, path)],
         else: [path]
     end)
   end
@@ -42,13 +42,14 @@ defmodule AgentTalk.Measurements do
   # The committed store is idle during execution. Include ordinary database
   # names and Git metadata in both linked and standalone worktrees.
   def working_files!(root) do
-    for path <- files(root, ""), into: %{} do
+    for path <- ["./" | files(root, "")], into: %{} do
       file = Path.join(root, path)
       stat = File.lstat!(file)
 
       bytes =
         case stat.type do
           :symlink -> File.read_link!(file)
+          :directory -> ""
           :regular -> File.read!(file)
           _ -> raise ArgumentError, "Unsupported file: #{path}"
         end

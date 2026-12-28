@@ -77,9 +77,24 @@ defmodule AgentTalk.PiTest do
     assert %{verdict: "ERR", code: 7, output: nil} = Pi.run(root, @task, "## hi")
   end
 
+  test "refuses worktree-local temporary storage even through a symlink", %{tmp_dir: root} do
+    old = System.get_env("TMPDIR")
+
+    on_exit(fn ->
+      if old, do: System.put_env("TMPDIR", old), else: System.delete_env("TMPDIR")
+    end)
+
+    link = Path.join(root, "alias")
+    File.ln_s!(root, link)
+    System.put_env("TMPDIR", link)
+
+    assert %{status: "failed to execute", reason: "Temporary storage inside worktree"} =
+             Pi.run(root, @task, "hi")
+  end
+
   test "invalid streams, verdict and status cannot pass", %{tmp_dir: root} do
     for mode <-
-          ~w(substitution missing-result wrong-result missing-tools missing-stop invalid-stop wrong-turn wrong-end invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
+          ~w(bad-end bad-update substitution missing-result wrong-result missing-tools missing-stop invalid-stop wrong-turn wrong-end invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
       File.write!(Path.join(root, "scenario"), mode)
       r = Pi.run(root, Map.put(@task, "timeout_seconds", 1), "## hi")
 

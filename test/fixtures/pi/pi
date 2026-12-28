@@ -39,7 +39,7 @@ for i in [1, 2]:
         emit('message_end', message=user)
         messages.append(user)
     reply = 'OK Fixed <draft>.'
-    if 'review-idea' in prompt:
+    if 'review-idea' in prompt and mode not in ('readonly','directory'):
         reply = 'ERR Audience missing.\nWho does this product serve?\nRubric: <audience> missing.'
     if mode == 'bad':
         reply = 'OKAY no verdict'
@@ -60,6 +60,9 @@ for i in [1, 2]:
         message['content'].append(dict(type='text'))
     if mode == 'bad-usage':
         message['usage']['input'] = .5
+    emit('message_update', usage=dict(input=100, output=1), assistantMessageEvent=dict(type='text_delta', contentIndex=1, delta='OK'))
+    if mode == 'bad-update':
+        emit('message_update', garbage=True)
     messages.append(message)
     line = json.dumps(dict(type='message_end', message=message))
     print(line[:9], end='', flush=True)
@@ -70,7 +73,9 @@ for i in [1, 2]:
     results = []
     if i == 1 and mode != 'missing-tools':
         emit('tool_execution_start', toolCallId='c', toolName='read', args=dict(path='idea'))
-        if mode != 'missing-end':
+        if mode == 'bad-end':
+            emit('tool_execution_end', toolCallId='c', toolName='read')
+        elif mode != 'missing-end':
             emit('tool_execution_end', toolCallId='c', toolName='read', result=dict(content=[]), isError=False)
         result = dict(role='toolResult', toolCallId='c', toolName='read', content=[], isError=False)
         if mode != 'missing-result':
@@ -81,7 +86,11 @@ for i in [1, 2]:
             results[0] = dict(result, toolCallId='other')
     if mode != 'no-turn-end':
         emit('turn_end', message=dict(message, content=[]) if mode == 'wrong-turn' else message, toolResults=results)
-if mode == 'git':
+if mode == 'directory':
+    Path('empty').mkdir()
+    Path('old').rmdir()
+    Path('permissions').chmod(0o700)
+elif mode == 'git':
     Path('.git/config').write_text('unexpected')
 elif mode in ('sibling', 'readonly'):
     Path('drafts-other').write_text('unexpected')
