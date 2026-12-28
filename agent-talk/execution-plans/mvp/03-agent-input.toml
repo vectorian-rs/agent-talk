@@ -7,8 +7,9 @@ acceptance = [
   "Resolve a single file with omitted or empty additional_prompts identically. Reject blank instructions and mismatched SHA-256 prefixes.",
   "Combine two extra prompts in order before the primary prompt. Keep the assignment, selected file ranges, named data and output contract separate. Check the manifest offsets against the assembled bytes.",
   "Change only retry findings. The assembled input changes, the prompt hashes do not, and no previous conversation is included.",
+  "Project Status → Execution plans → agent-input → Task: develop.implement → Preview input. Inspect complete escaped, preformatted Markdown sections and expand a readable manifest showing prompt order, sources, paths or inline type, SHA-256 identities, file selections and input size. Preserve the catalog and task fields. No preview for develop.verify, no side effects on load, expand or refresh, and explain unavailable evidence instead of presenting incomplete input.",
 ]
 
 [workflows.develop]
 files = [{ path = "docs/instrumentation.md" }, { path = "docs/concepts.md" }]
-write_paths = { implement = ["lib/agent_talk/input.ex", "test/input_test.exs"] }
+write_paths = { implement = ["lib/agent_talk/input.ex", "lib/agent_talk/plan.ex", "lib/agent_talk/plans.html.eex", "test/input_test.exs", "test/plans_page_test.exs"] }
