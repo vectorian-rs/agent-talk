@@ -11,11 +11,18 @@ defmodule AgentTalk.PiTest do
   setup %{tmp_dir: root} do
     path = System.fetch_env!("PATH")
     System.put_env("PATH", Path.expand("test/fixtures/pi") <> ":/usr/bin:/bin")
+    for name <- ~w(models.json auth.json), do: File.write!(Path.join(root, name), "{}")
+    old = System.get_env("PI_CODING_AGENT_DIR")
+    System.put_env("PI_CODING_AGENT_DIR", root)
     System.put_env("PI_TEST_LOG", Path.join(root, "log"))
 
     on_exit(fn ->
       System.put_env("PATH", path)
       System.delete_env("PI_TEST_LOG")
+
+      if old,
+        do: System.put_env("PI_CODING_AGENT_DIR", old),
+        else: System.delete_env("PI_CODING_AGENT_DIR")
     end)
   end
 
@@ -42,11 +49,15 @@ defmodule AgentTalk.PiTest do
     launches = File.stream!(Path.join(root, "log")) |> Enum.map(&JSON.decode!/1)
     assert [[^root, a, first], [^root, b, second]] = launches
     refute first == second
+    dir = fn args -> Enum.at(args, Enum.find_index(args, &(&1 == "--agent-dir")) + 1) end
+    assert "--agent-dir" in a and "--agent-dir" in b
+    refute dir.(a) == dir.(b)
+    refute File.exists?(dir.(a)) or File.exists?(dir.(b))
     assert List.last(a) == "## 🐣\n" and List.last(b) == "## é"
 
     for a <- [a, b] do
       for flag <-
-            ~w(-p --no-extensions --no-context-files --no-skills --no-mcp --no-prompt-templates --no-session),
+            ~w(-p --no-approve --agent-dir --no-extensions --no-context-files --no-skills --no-mcp --no-prompt-templates --no-session),
           do: assert(flag in a)
 
       for pair <- [
@@ -61,9 +72,14 @@ defmodule AgentTalk.PiTest do
     end
   end
 
+  test "a tool turn is not the final response on early exit", %{tmp_dir: root} do
+    File.write!(Path.join(root, "scenario"), "early-exit")
+    assert %{verdict: "ERR", code: 7, output: nil} = Pi.run(root, @task, "## hi")
+  end
+
   test "invalid streams, verdict and status cannot pass", %{tmp_dir: root} do
     for mode <-
-          ~w(missing-tools missing-stop invalid-stop wrong-turn wrong-end invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
+          ~w(substitution missing-result wrong-result missing-tools missing-stop invalid-stop wrong-turn wrong-end invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
       File.write!(Path.join(root, "scenario"), mode)
       r = Pi.run(root, Map.put(@task, "timeout_seconds", 1), "## hi")
 

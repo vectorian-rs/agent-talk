@@ -1,6 +1,6 @@
 defmodule AgentTalk.Pi do
   @moduledoc "One ephemeral Pi process. Only completed assistant messages contribute usage."
-  @flags ~w(-p --mode json --no-session --no-skills --no-context-files --no-extensions --no-mcp --no-prompt-templates)
+  @flags ~w(-p --mode json --no-session --no-approve --no-skills --no-context-files --no-extensions --no-mcp --no-prompt-templates)
   @read "read,grep,find,ls"
   def run(root, task, input) do
     start = now()
@@ -12,11 +12,48 @@ defmodule AgentTalk.Pi do
 
   defp launch(root, task, input, deadline) do
     exe = System.find_executable("pi") || raise "pi not found on PATH"
+    # No project or global settings may re-enable retries or add context.
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "agent-talk-" <> Base.url_encode64(:crypto.strong_rand_bytes(18))
+      )
+
+    File.mkdir!(dir)
+
+    try do
+      File.chmod!(dir, 0o700)
+
+      settings = %{
+        retry: %{enabled: false, maxRetries: 0, provider: %{maxRetries: 0}},
+        compaction: %{enabled: false}
+      }
+
+      # Retain provider resolution and Pi's credential store without copying secrets.
+      source = Path.expand(System.get_env("PI_CODING_AGENT_DIR", "~/.pi/agent"))
+
+      for name <- ~w(auth.json models.json),
+          file = Path.join(source, name),
+          File.regular?(file),
+          do: File.ln_s!(file, Path.join(dir, name))
+
+      File.write!(Path.join(dir, "settings.json"), JSON.encode!(settings))
+      invoke(exe, root, task, input, deadline, dir)
+    after
+      File.rm_rf!(dir)
+    end
+  rescue
+    error -> %{status: "failed to execute", verdict: "ERR", reason: Exception.message(error)}
+  end
+
+  defp invoke(exe, root, task, input, deadline, dir) do
     tools = if task["write_paths"] == [], do: @read, else: @read <> ",edit,write,bash"
     # Pi trims piped stdin. Pass one literal positional message, not @file syntax.
     args =
       @flags ++
         [
+          "--agent-dir",
+          dir,
           "--system-prompt",
           "/dev/null",
           "--append-system-prompt",
@@ -44,18 +81,17 @@ defmodule AgentTalk.Pi do
 
     collect(port, deadline, %{
       phase: :new,
+      input: input,
       buffer: "",
       invalid: false,
       output: nil,
       usage: [],
-      assistants: [],
+      messages: [],
+      results: [],
       trace: [],
-      pending: %{},
-      expected: %{},
+      tools: %{},
       calls: 0
     })
-  rescue
-    error -> %{status: "failed to execute", verdict: "ERR", reason: Exception.message(error)}
   end
 
   defp collect(port, deadline, state) do
@@ -106,41 +142,70 @@ defmodule AgentTalk.Pi do
 
     phase = turn(m["stopReason"], parts)
 
-    expected =
-      for %{"type" => "toolCall", "id" => id, "name" => name} <- parts, into: %{}, do: {id, name}
+    calls =
+      for %{"type" => "toolCall", "id" => id, "name" => name} <- parts,
+          do: {id, {name, :expected}}
+
+    tools = Map.new(calls)
 
     %{
       s
       | phase: phase,
-        output: text,
-        assistants: [m | s.assistants],
-        expected: expected,
+        output: if(m["stopReason"] != "toolUse", do: text),
+        messages: [m | s.messages],
+        tools: tools,
         usage: [m["usage"] | s.usage],
-        invalid: s.invalid or phase == :invalid or not usage?(m["usage"])
+        invalid:
+          s.invalid or s.messages == [] or phase == :invalid or map_size(tools) != length(calls) or
+            not usage?(m["usage"])
     }
   end
 
-  defp event("message_end", %{"message" => %{"role" => role}}, _, s)
-       when role in ["user", "toolResult", "custom", "compactionSummary", "branchSummary"], do: s
+  defp event(
+         "message_end",
+         %{
+           "message" =>
+             %{"role" => "user", "content" => [%{"type" => "text", "text" => text}]} = m
+         },
+         _,
+         %{phase: :turn, messages: [], input: text} = s
+       ),
+       do: %{s | messages: [m]}
+
+  defp event(
+         "message_end",
+         %{
+           "message" => %{"role" => "toolResult", "toolCallId" => id, "toolName" => name} = result
+         },
+         _,
+         s
+       ) do
+    valid = s.tools[id] == {name, :ended}
+
+    %{
+      s
+      | tools: Map.delete(s.tools, id),
+        results: [result | s.results],
+        invalid: s.invalid or not valid
+    }
+  end
 
   defp event(type, %{"toolName" => name, "toolCallId" => id}, line, s)
        when type in ~w(tool_execution_start tool_execution_update tool_execution_end) and
               is_binary(name) and is_binary(id) do
-    start = type == "tool_execution_start"
-    valid = if start, do: s.expected[id] == name, else: s.pending[id] == name
-
-    pending =
-      if type == "tool_execution_end",
-        do: Map.delete(s.pending, id),
-        else: Map.put(s.pending, id, name)
+    {before, next} =
+      case type do
+        "tool_execution_start" -> {:expected, :started}
+        "tool_execution_update" -> {:started, :started}
+        "tool_execution_end" -> {:started, :ended}
+      end
 
     %{
       s
-      | invalid: s.invalid or not valid,
-        pending: pending,
-        expected: Map.delete(s.expected, id),
+      | invalid: s.invalid or s.tools[id] != {name, before},
+        tools: Map.put(s.tools, id, {name, next}),
         trace: [[line, "\n"] | s.trace],
-        calls: s.calls + if(start, do: 1, else: 0)
+        calls: s.calls + if(before == :expected, do: 1, else: 0)
     }
   end
 
@@ -148,14 +213,16 @@ defmodule AgentTalk.Pi do
          "turn_end",
          %{"message" => message, "toolResults" => results},
          _,
-         %{assistants: [message | _], phase: phase} = s
+         %{messages: [message | _], phase: phase} = s
        )
        when phase in [:answer, :intermediate] and is_list(results) do
-    complete = s.pending == %{} and s.expected == %{}
+    complete = s.tools == %{} and Enum.reverse(s.results) == results
 
     %{
       s
       | phase: if(phase == :answer, do: :final, else: :active),
+        results: [],
+        messages: s.results ++ s.messages,
         invalid: s.invalid or not complete
     }
   end
@@ -167,15 +234,7 @@ defmodule AgentTalk.Pi do
          %{phase: :final} = s
        )
        when is_list(messages) do
-    assistants = Enum.filter(messages, &match?(%{"role" => "assistant"}, &1))
-
-    %{
-      s
-      | phase: :ended,
-        invalid:
-          s.invalid or Enum.reverse(assistants) != s.assistants or
-            List.last(messages) != hd(s.assistants)
-    }
+    %{s | phase: :ended, invalid: s.invalid or Enum.reverse(s.messages) != messages}
   end
 
   defp event("agent_settled", %{"aborted" => false}, _, %{phase: :ended} = s),
@@ -233,7 +292,7 @@ defmodule AgentTalk.Pi do
         code != 0 ->
           "Pi exited with status #{code}"
 
-        s.invalid or overflow or s.pending != %{} or s.buffer != "" or s.phase != :done ->
+        s.invalid or overflow or s.tools != %{} or s.buffer != "" or s.phase != :done ->
           "Invalid or incomplete Pi stream"
 
         not Regex.match?(~r/\A(?:OK|ERR)(?:[ \t]+|:[ \t]*|\r?\n)\S/u, s.output) ->

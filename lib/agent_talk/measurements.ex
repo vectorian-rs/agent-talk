@@ -28,8 +28,8 @@ defmodule AgentTalk.Measurements do
       nil
   end
 
-  defp files(root, dir, skip \\ []) do
-    Enum.flat_map(File.ls!(Path.join(root, dir)) -- skip, fn name ->
+  defp files(root, dir) do
+    Enum.flat_map(File.ls!(Path.join(root, dir)), fn name ->
       path = Path.join(dir, name)
 
       if File.lstat!(Path.join(root, path)).type == :directory,
@@ -40,14 +40,9 @@ defmodule AgentTalk.Measurements do
 
   # Agent scope includes ignored files. Never follow links or skip a failed read.
   # The committed store is idle during execution. Include ordinary database
-  # names and linked-worktree .git files; skip only the Git object directory.
+  # names and Git metadata in both linked and standalone worktrees.
   def working_files!(root) do
-    skip =
-      if match?({:ok, %{type: :directory}}, File.lstat(Path.join(root, ".git"))),
-        do: [".git"],
-        else: []
-
-    for path <- files(root, "", skip), into: %{} do
+    for path <- files(root, ""), into: %{} do
       file = Path.join(root, path)
       stat = File.lstat!(file)
 

@@ -5,6 +5,16 @@ from pathlib import Path
 args = sys.argv[1:]
 prompt = args[-1]
 mode = Path('scenario').read_text() if Path('scenario').exists() else 'normal'
+if '--agent-dir' in args:
+    directory = Path(args[args.index('--agent-dir')+1])
+    settings = json.loads((directory / 'settings.json').read_text())
+    assert settings['retry']['enabled'] is False
+    if os.getenv('PI_TEST_LOG'):
+        assert (directory/'models.json').is_symlink()
+        assert (directory/'auth.json').is_symlink()
+    assert settings['retry']['provider']['maxRetries'] == 0
+    assert directory.stat().st_mode & 0o077 == 0
+    assert not str(directory).startswith(os.getcwd() + '/')
 if os.getenv('PI_TEST_LOG'):
     with open(os.environ['PI_TEST_LOG'], 'a') as log:
         print(json.dumps([os.getcwd(), args, os.getpid()]), file=log)
@@ -24,6 +34,10 @@ messages = []
 for i in [1, 2]:
     if mode != 'no-start':
         emit('turn_start')
+    if i == 1:
+        user = dict(role='user', content=[dict(type='text', text='wrong' if mode == 'substitution' else prompt)])
+        emit('message_end', message=user)
+        messages.append(user)
     reply = 'OK Fixed <draft>.'
     if 'review-idea' in prompt:
         reply = 'ERR Audience missing.\nWho does this product serve?\nRubric: <audience> missing.'
@@ -51,18 +65,25 @@ for i in [1, 2]:
     print(line[:9], end='', flush=True)
     time.sleep(.01)
     print(line[9:])
+    if mode == 'early-exit':
+        sys.exit(7)
     results = []
     if i == 1 and mode != 'missing-tools':
         emit('tool_execution_start', toolCallId='c', toolName='read', args=dict(path='idea'))
         if mode != 'missing-end':
             emit('tool_execution_end', toolCallId='c', toolName='read', result=dict(content=[]), isError=False)
         result = dict(role='toolResult', toolCallId='c', toolName='read', content=[], isError=False)
-        emit('message_end', message=result)
-        messages.append(result)
-        results.append(result)
+        if mode != 'missing-result':
+            emit('message_end', message=result)
+            messages.append(result)
+            results.append(result)
+        if mode == 'wrong-result':
+            results[0] = dict(result, toolCallId='other')
     if mode != 'no-turn-end':
         emit('turn_end', message=dict(message, content=[]) if mode == 'wrong-turn' else message, toolResults=results)
-if mode in ('sibling', 'readonly'):
+if mode == 'git':
+    Path('.git/config').write_text('unexpected')
+elif mode in ('sibling', 'readonly'):
     Path('drafts-other').write_text('unexpected')
 elif 'write' in args[args.index('--tools')+1]:
     Path('drafts').mkdir(exist_ok=True)

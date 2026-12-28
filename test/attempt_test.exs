@@ -54,7 +54,16 @@ defmodule AgentTalk.AttemptTest do
 
     path = System.fetch_env!("PATH")
     System.put_env("PATH", Path.expand("test/fixtures/pi") <> ":/usr/bin:/bin")
-    on_exit(fn -> System.put_env("PATH", path) end)
+    old = System.get_env("PI_CODING_AGENT_DIR")
+    System.put_env("PI_CODING_AGENT_DIR", root)
+
+    on_exit(fn ->
+      System.put_env("PATH", path)
+
+      if old,
+        do: System.put_env("PI_CODING_AGENT_DIR", old),
+        else: System.delete_env("PI_CODING_AGENT_DIR")
+    end)
   end
 
   defp params(id) do
@@ -94,7 +103,18 @@ defmodule AgentTalk.AttemptTest do
       assert a.plan.revision == File.read!(@plan) and
                a.plan.files["agent-talk.toml"] == File.read!("agent-talk.toml")
 
-      assert JSON.decode!(a.manifest) != []
+      {:ok, approved} = Plan.preview!(root, "demo", "demo").inputs[@id]
+      assert a.manifest == AgentTalk.Content.definition(approved.manifest)
+      assert a.assembled == approved.markdown
+
+      assert a.diff ==
+               "--- \"drafts/report\" 100644\n+++ \"drafts/report\" 100644\n dirty\n+updated\n"
+
+      assert a.trace == ~S"""
+             {"type": "tool_execution_start", "toolCallId": "c", "toolName": "read", "args": {"path": "idea"}}
+             {"type": "tool_execution_end", "toolCallId": "c", "toolName": "read", "result": {"content": []}, "isError": false}
+             """
+
       File.write!("AGENTS.md", "changed")
       File.write!(@plan, "changed")
       assert get("/attempts/1").resp_body =~ "&lt;draft&gt;"
@@ -190,6 +210,19 @@ defmodule AgentTalk.AttemptTest do
       assert post(args).status == 422
       assert post(params(@id)).status == 303
       assert History.get(tree, 1).plan.files["mise.toml"] == File.read!("mise.toml")
+    end)
+  end
+
+  test "writes inside ordinary Git metadata force ERR and preserve the original response", %{
+    tmp_dir: tree
+  } do
+    File.cd!(tree, fn ->
+      File.mkdir!(".git")
+      File.write!("scenario", "git")
+      assert post(params(@id)).status == 303
+      a = History.get(tree, 1)
+      assert a.verdict == "ERR" and a.output == "OK Fixed <draft>."
+      assert a.diff =~ ".git/config" and a.reason =~ "scope"
     end)
   end
 
