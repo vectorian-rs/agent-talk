@@ -14,7 +14,7 @@ defmodule AgentTalk.Attempt do
       preview.plan["blocked_by"] != [] ->
         "Resolve plan blockers first."
 
-      preview.plan["depends_on"] != [] or task["depends_on"] != [] ->
+      task["depends_on"] != [] or Enum.any?(preview.prerequisites, & &1.reason) ->
         "Prerequisite completion cannot be confirmed."
 
       task["harness"] != "pi" or task["effort"] not in ~w(off minimal low medium high xhigh max) or
@@ -34,6 +34,7 @@ defmodule AgentTalk.Attempt do
         preview.root,
         preview.spec,
         preview.revision,
+        preview.prerequisites,
         preview.files,
         preview.workflows,
         id,
@@ -48,7 +49,7 @@ defmodule AgentTalk.Attempt do
     tree = Keyword.get(opts, :worktree, root)
 
     History.exclusive(tree, fn ->
-      preview = Plan.preview!(tree, spec, plan)
+      preview = Plan.preview!(tree, spec, plan, root)
       if reason = blocked(preview, id), do: raise(ArgumentError, reason)
       input = Input.assemble!(preview, id, opts)
 

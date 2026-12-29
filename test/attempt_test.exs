@@ -66,6 +66,133 @@ defmodule AgentTalk.AttemptTest do
     end)
   end
 
+  defp git(args) do
+    {out, 0} =
+      System.cmd("git", ["-c", "user.name=Test", "-c", "user.email=test@example.org" | args])
+
+    String.trim(out)
+  end
+
+  defp prerequisites do
+    assert System.find_executable("pi") ==
+             Path.join(hd(String.split(System.fetch_env!("PATH"), ":")), "pi")
+
+    File.mkdir!("drafts")
+    for file <- ~w(models.json auth.json), do: File.write!(file, "{}")
+    System.put_env("PI_TEST_LOG", Path.expand("drafts/calls"))
+    on_exit(fn -> System.delete_env("PI_TEST_LOG") end)
+    git(~w(init -q))
+    git(~w(commit --allow-empty -qm initial))
+    base = git(~w(rev-parse HEAD))
+    dir = Path.dirname(@plan)
+
+    for id <- ~w(a b older) do
+      deps = if id == "a", do: "depends_on=['older']", else: ""
+      File.write!("#{dir}/77-#{id}.toml", "[plan]\nid='#{id}'\n#{deps}\n")
+    end
+
+    File.write!(@plan, String.replace(File.read!(@plan), "goal=", "depends_on=['a','b']\ngoal="))
+    git(["add", dir])
+    git(~w(commit -qm plans))
+    sha = git(~w(rev-parse HEAD))
+    git(~w(commit --allow-empty -qm later))
+    {base, sha}
+  end
+
+  defp confirmation(id, sha), do: [spec: "demo", plan: "demo", prerequisite: id, commit: sha]
+
+  test "only explicit same-origin confirmations unlock a separate approved attempt", %{
+    tmp_dir: root
+  } do
+    File.cd!(root, fn ->
+      {base, sha} = prerequisites()
+      url = "/plans?spec=demo&plan=demo"
+      page = get(url).resp_body
+      assert page =~ "Confirm completion" and page =~ git(~w(rev-parse HEAD))
+      refute File.exists?(".agent-talk.sqlite3")
+      stale = params(@id)
+      assert post(confirmation("a", sha), "https://elsewhere.test").status == 403
+
+      for bad <- [
+            base,
+            "HEAD",
+            "--help",
+            String.slice(sha, 0, 10),
+            String.duplicate("0", 40),
+            git(~w(rev-parse HEAD:agent-talk))
+          ] do
+        assert post(confirmation("a", bad)).status == 422
+      end
+
+      assert post(confirmation("older", sha)).status == 422
+      assert post(stale).status == 422
+      assert post(confirmation("a", sha)).status == 303
+      assert post(params(@id)).status == 422
+      assert post(confirmation("b", git(~w(rev-parse HEAD)))).status == 303
+      assert get(url).resp_body =~ sha
+      assert post(stale).status == 422
+      old = params(@id)
+      git(~w(commit --allow-empty -qm advance))
+      assert post(old).resp_body =~ "Preview again"
+
+      assert post(Keyword.put(params(@id), :task, "build.review-code")).resp_body =~
+               "Prerequisite"
+
+      refute File.exists?("drafts/calls")
+      assert History.list(root) == []
+      refute File.exists?("drafts/report")
+      assert post(params(@id)).status == 303
+      assert get(url).status == 200
+      assert Enum.count(File.stream!("drafts/calls")) == 1
+      assert File.read!("drafts/report") == "updated\n"
+      assert [%{verdict: "OK"}] = History.list(root)
+    end)
+  end
+
+  test "recheck project, spec, plan bytes, ambiguity and ancestry before execution", %{
+    tmp_dir: root
+  } do
+    File.cd!(root, fn ->
+      {base, sha} = prerequisites()
+      for id <- ~w(a b), do: assert(post(confirmation(id, sha)).status == 303)
+      approved = params(@id)
+      db = ".agent-talk.sqlite3"
+      dir = Path.dirname(@plan)
+      File.cp_r!(dir, Path.join(Path.dirname(dir), "other"))
+      File.cp!("agent-talk/spec-demo.md", "agent-talk/spec-other.md")
+      File.cp!("agent-talk/idea-demo.md", "agent-talk/idea-other.md")
+      assert Attempt.blocked(Plan.preview!(root, "other", "demo"), @id) =~ "Prerequisite"
+      File.mkdir!("store")
+      File.cp!(db, "store/" <> db)
+
+      assert_raise ArgumentError, ~r/Prerequisite/, fn ->
+        Attempt.run!("store", "demo", "demo", @id, approved[:preview], worktree: root)
+      end
+
+      path = dir <> "/77-a.toml"
+      bytes = File.read!(path)
+      File.rm!(path)
+      assert post(approved).status == 422
+      File.write!(path, bytes <> "# changed")
+      assert post(approved).status == 422
+      assert post(confirmation("a", sha)).status == 422
+      File.write!(path, bytes)
+      duplicate = dir <> "/duplicate.toml"
+      File.cp!(path, duplicate)
+      git(["add", duplicate])
+      git(~w(commit -qm duplicate))
+      File.rm!(duplicate)
+      assert post(confirmation("a", git(~w(rev-parse HEAD)))).status == 422
+      git(["switch", "-qc", "side", base])
+      File.cp_r!(Path.join(Path.dirname(dir), "other"), dir)
+      assert post(confirmation("a", sha)).status == 422
+      assert post(approved).status == 422
+      refute File.exists?("drafts/calls")
+      assert History.list(root) == []
+      refute File.exists?("drafts/report")
+    end)
+  end
+
   defp params(id) do
     preview = Plan.preview!(File.cwd!(), "demo", "demo")
     {:ok, input} = preview.inputs[id]
