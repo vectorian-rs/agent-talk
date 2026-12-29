@@ -1,4 +1,5 @@
 /_build/
+/native/agent-talk-exec/target/
 /deps/
 /tmp/
 /.agent-talk.sqlite3*

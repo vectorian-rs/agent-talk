@@ -139,11 +139,18 @@ defmodule AgentTalk.TaskRunTest do
 
   test "timeout stops child commands and keeps partial output", %{tmp_dir: root} do
     mise(root, ~S"""
-    port = Port.open({:spawn_executable, "/bin/sleep"}, [args: ["20"]])
-    {:os_pid, pid} = Port.info(port, :os_pid)
-    IO.write(pid)
+    port = Port.open({:spawn_executable, System.find_executable("elixir")},
+      [:binary, args: ["--erl", "+S 1", "listener.exs"]])
+    receive do
+      {^port, {:data, line}} ->
+        {:ok, socket} = :gen_tcp.connect({127,0,0,1}, String.to_integer(String.trim(line)), [])
+        :gen_tcp.close(socket)
+        IO.write(line)
+    end
     Process.sleep(:infinity)
     """)
+
+    File.cp!("test/fixtures/listener_helper.exs", Path.join(root, "listener.exs"))
 
     File.write!(Path.join(root, "agent-talk.toml"), "\n[tasks.verify]\ntimeout_seconds = 2", [
       :append
@@ -151,12 +158,12 @@ defmodule AgentTalk.TaskRunTest do
 
     id = Command.run!(root, "integrate", "verify")
 
-    assert %{verdict: "ERR", reason: "Task timed out", code: nil, ms: ms, output: pid} =
+    assert %{verdict: "ERR", reason: "Task timed out", code: nil, ms: ms, output: output} =
              History.get(root, id)
 
     assert ms in 1900..5000
-    assert pid =~ ~r/^\d+$/
-    assert {_, 1} = System.cmd("/bin/kill", ["-0", pid], stderr_to_stdout: true)
+    port = String.to_integer(String.trim(output))
+    assert {:error, :econnrefused} = :gen_tcp.connect({127, 0, 0, 1}, port, [], 500)
   end
 
   test "mise cannot override the selected component directory", %{tmp_dir: root} do

@@ -13,11 +13,8 @@ defmodule AgentTalk.Pi do
   defp launch(root, task, input, deadline) do
     exe = System.find_executable("pi") || raise "pi not found on PATH"
     # No project or global settings may re-enable retries or add context.
-    tmp = physical_path(System.tmp_dir!())
-    tree = physical_path(root)
-
-    if List.starts_with?(Path.split(tmp), Path.split(tree)),
-      do: raise("Temporary storage inside worktree")
+    tmp = Path.expand(System.tmp_dir!())
+    check_temp!(tmp, directory_id(root))
 
     dir =
       Path.join(
@@ -52,18 +49,17 @@ defmodule AgentTalk.Pi do
     error -> %{status: "failed to execute", verdict: "ERR", reason: Exception.message(error)}
   end
 
-  defp physical_path(path) do
-    {resolved, 0} =
-      System.cmd("/usr/bin/perl", [
-        "-MCwd=abs_path",
-        "-e",
-        "print abs_path(shift) or die",
-        "--",
-        path
-      ])
+  # Let the filesystem resolve each physical parent, including intermediate links.
+  defp check_temp!(path, tree) do
+    current = directory_id(path)
+    if current == tree, do: raise("Temporary storage inside worktree")
+    parent = Path.join(path, "..")
+    if directory_id(parent) != current, do: check_temp!(parent, tree)
+  end
 
-    true = Path.type(resolved) == :absolute
-    resolved
+  defp directory_id(path) do
+    stat = File.stat!(path)
+    {stat.major_device, stat.inode}
   end
 
   defp invoke(exe, root, task, input, deadline, dir) do
@@ -87,20 +83,14 @@ defmodule AgentTalk.Pi do
           input
         ]
 
-    # A read-only port inherits server stdin; a two-way port cannot half-close it.
-    # Redirect before exec, preserving the port PID and literal argv (no shell).
-    redirect = ~S|open STDIN, "<", "/dev/null" or die; exec {$ARGV[0]} @ARGV or die|
+    opts = [
+      cd: root,
+      stderr: :inherit,
+      timeout: deadline - now(),
+      env: [{~c"TMPDIR", String.to_charlist(dir)}]
+    ]
 
-    port =
-      Port.open({:spawn_executable, "/usr/bin/perl"}, [
-        :binary,
-        :exit_status,
-        cd: root,
-        env: [{~c"TMPDIR", String.to_charlist(dir)}],
-        args: ["-e", redirect, "--", exe | args]
-      ])
-
-    collect(port, deadline, %{
+    initial = %{
       phase: :new,
       input: input,
       buffer: "",
@@ -113,22 +103,17 @@ defmodule AgentTalk.Pi do
       streamed: %{},
       tools: %{},
       calls: 0
-    })
-  end
+    }
 
-  defp collect(port, deadline, state) do
-    remaining = deadline - now()
+    {status, state} =
+      AgentTalk.Exec.run(exe, args, opts, initial, fn chunk, state ->
+        lines(state.buffer <> chunk, state)
+      end)
 
-    if remaining <= 0 do
-      AgentTalk.Command.stop(port)
-      finish(state, nil)
-    else
-      receive do
-        {^port, {:data, chunk}} -> collect(port, deadline, lines(state.buffer <> chunk, state))
-        {^port, {:exit_status, code}} -> finish(state, code)
-      after
-        min(remaining, 4_294_967_295) -> collect(port, deadline, state)
-      end
+    case status do
+      {:exit, code} -> finish(state, code)
+      :timeout -> finish(state, nil)
+      {:error, reason} -> %{finish(state, nil) | status: "failed to execute", reason: reason}
     end
   end
 
@@ -448,7 +433,10 @@ defmodule AgentTalk.Pi do
           nil
       end
 
-    cost = total(s.usage, ["cost", "total"])
+    # Pi flags billed totals explicitly. Missing or false means a catalog estimate.
+    cost =
+      if Enum.all?(s.usage, &match?(%{"cost" => %{"totalFromProvider" => true}}, &1)),
+        do: total(s.usage, ["cost", "total"])
 
     %{
       status: if(code, do: "completed", else: "timed out"),

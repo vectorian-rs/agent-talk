@@ -20,6 +20,16 @@ When supported and permitted, assign each pass to a separate read-only reviewer 
 
 For each finding, name the location, concrete cost, and smallest useful change. None is a valid result.
 
+## Runtime checks
+
+Account for every changed file, including build scripts, fixtures and generated inputs. Trace each execution path through its callers. For each new or retained executable, interpreter, native binding or dependency on that path:
+
+- State the capability needed, the simpler built-in or existing alternatives checked and the evidence they fall short. Separate build, test and runtime requirements. Flag hidden dependencies, hardcoded executable paths and embedded scripts.
+- Check literal arguments, working directory, environment, input ownership, output framing and resource limits. Verify launch failure, exit status, timeout during output, cancellation, descendant cleanup and owner loss on supported platforms.
+- Check the smallest documented protocol needed for the result. Require positive controls and isolated failures for approval, containment and evidence. Compare actual user actions with persisted results, including unavailable values.
+
+Report unsupported assumptions and untested platforms. Do not pass an unjustified dependency, ignored failure or missing critical check on the strength of a green suite.
+
 ## Resolve and verify
 
 Check each finding against the code and remove duplicates. Propose behavior changes separately.

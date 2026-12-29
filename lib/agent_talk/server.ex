@@ -5,34 +5,8 @@ defmodule AgentTalk.Server do
 
   def init(opts), do: opts
 
-  def call(%{method: "GET", request_path: "/status"} = conn, _) do
-    body = Project.load!() |> Status.html()
-
-    conn
-    |> put_resp_header("x-frame-options", "DENY")
-    |> put_resp_content_type("text/html")
-    |> send_resp(200, body)
-  rescue
-    error in ArgumentError ->
-      conn |> put_resp_content_type("text/plain") |> send_resp(500, Exception.message(error))
-  end
-
-  def call(%{method: "GET", request_path: "/plans"} = conn, _) do
-    root = File.cwd!()
-
-    case fetch_query_params(conn).query_params do
-      params when map_size(params) == 0 ->
-        plans(conn, root, 200, {:catalog, Plan.catalog!(root)})
-
-      %{"spec" => spec, "plan" => id} when is_binary(spec) and is_binary(id) ->
-        plans(conn, root, 200, {:preview, Plan.preview!(root, spec, id)})
-
-      _ ->
-        plans(conn, root, 400, {:error, "Choose a spec and a plan."})
-    end
-  rescue
-    error in [ArgumentError, File.Error] ->
-      plans(conn, File.cwd!(), 422, {:error, Exception.message(error)})
+  def call(%{method: "GET"} = conn, _) do
+    if local?(conn), do: get(conn, conn.request_path), else: send_resp(conn, 404, "Not found")
   end
 
   def call(%{method: "POST", request_path: "/run"} = conn, _) do
@@ -52,27 +26,48 @@ defmodule AgentTalk.Server do
       conn |> put_resp_content_type("text/plain") |> send_resp(422, Exception.message(error))
   end
 
-  def call(%{method: "GET", request_path: "/attempts"} = conn, _) do
-    if local?(conn) do
-      root = File.cwd!()
-      evidence(conn, Status.history(root, History.list(root)))
-    else
-      send_resp(conn, 404, "Not found")
-    end
+  def call(conn, _), do: send_resp(conn, 404, "Not found")
+
+  defp get(conn, "/status") do
+    evidence(conn, Project.load!() |> Status.html())
+  rescue
+    error in ArgumentError ->
+      conn |> put_resp_content_type("text/plain") |> send_resp(500, Exception.message(error))
   end
 
-  def call(%{method: "GET", request_path: "/attempts/" <> id} = conn, _) do
+  defp get(conn, "/plans") do
     root = File.cwd!()
 
-    with true <- local?(conn),
-         attempt when not is_nil(attempt) <- History.get(root, id) do
-      evidence(conn, Status.attempt(root, attempt))
-    else
-      _ -> send_resp(conn, 404, "Not found")
+    case fetch_query_params(conn).query_params do
+      params when map_size(params) == 0 ->
+        plans(conn, root, 200, {:catalog, Plan.catalog!(root)})
+
+      %{"spec" => spec, "plan" => id} when is_binary(spec) and is_binary(id) ->
+        plans(conn, root, 200, {:preview, Plan.preview!(root, spec, id)})
+
+      _ ->
+        plans(conn, root, 400, {:error, "Choose a spec and a plan."})
+    end
+  rescue
+    error in [ArgumentError, File.Error] ->
+      plans(conn, File.cwd!(), 422, {:error, Exception.message(error)})
+  end
+
+  defp get(conn, "/attempts") do
+    root = File.cwd!()
+    evidence(conn, Status.history(root, History.list(root)))
+  end
+
+  defp get(conn, "/attempts/" <> id) do
+    root = File.cwd!()
+
+    case History.get(root, id) do
+      nil -> send_resp(conn, 404, "Not found")
+      attempt -> evidence(conn, Status.attempt(root, attempt))
     end
   end
 
-  def call(conn, _), do: send_resp(conn, 404, "Not found")
+  defp get(conn, _), do: send_resp(conn, 404, "Not found")
 
   defp submit([
          {"commit", sha},

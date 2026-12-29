@@ -4,6 +4,7 @@ from pathlib import Path
 
 args = sys.argv[1:]
 prompt = args[-1]
+assignment = next((line for line in prompt.splitlines() if line.startswith('## Assignment: ')), '')
 mode = Path('scenario').read_text() if Path('scenario').exists() else 'normal'
 if '--agent-dir' in args:
     directory = Path(args[args.index('--agent-dir')+1])
@@ -65,7 +66,7 @@ for i in ([2] if text_only else [1, 2]):
             emit('message_end', message=user)
             messages.append(user)
     reply = 'OK Fixed <draft>.'
-    if 'review-idea' in prompt and mode not in ('readonly','directory'):
+    if assignment.endswith('.review-idea') and mode not in ('readonly','directory'):
         reply = 'ERR Audience missing.\nWho does this product serve?\nRubric: <audience> missing.'
     if mode == 'bad':
         reply = 'OKAY no verdict'
@@ -81,7 +82,12 @@ for i in ([2] if text_only else [1, 2]):
         if mode == 'invalid-stop':
             message['stopReason'] = 'unknown'
     if mode != 'missing' or i == 1:
-        message['usage'] = dict(input=i, output=i+1, cost=dict(total=.25))
+        cost = dict(total=.25)
+        if mode != 'estimate' or i != 2:
+            cost['totalFromProvider'] = True
+        message['usage'] = dict(input=i, output=i+1, cost=cost)
+    if mode in ('unpriced', 'free'):
+        message['usage']['cost'] = dict(total=0, totalFromProvider=mode == 'free')
     if mode == 'overflow':
         message['usage']['input'] = 2**62
     if mode == 'bad-block':

@@ -8,7 +8,7 @@ A specification can describe several features. Each feature has one execution pl
 | --- | --- |
 | [Project configuration](../agent-talk.toml) | Active definition files, defaults, limits, command policy and project overrides. |
 | [Workflows](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) | Phases, task order, recovery tasks and failure routes. |
-| [Tasks](../agent-talk/workflows/tasks-da3d37e25820.toml) | Reusable agent and command definitions. |
+| [Tasks](../agent-talk/workflows/tasks-c7edc8cbccf1.toml) | Reusable agent and command definitions. |
 | [Project stack](../agent-talk/stack.md) | Shared tools, versions, component directories and checks. A feature design describes only new decisions and contracts. |
 | [Prompts](../prompts/) | Standalone instructions. A prompt does not load configuration or call another prompt. |
 | [Execution plan](../agent-talk/execution-plans/mvp/01-project-status.toml) | A goal, requirements, checks and specific uses of workflows. |

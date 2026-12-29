@@ -34,7 +34,7 @@ Record every execution in SQLite, including failures. Link it to the project, ru
 | `worktree` | Execution | Git worktree used for this attempt. |
 | `elapsed_ms, approval_wait_ms`                | Execution  | Execution time and time awaiting approval, measured separately.                                             |
 | `tool_calls, additional_files_read`           | Execution  | Call count and trace; count distinct observed file paths read outside the supplied set.                     |
-| `cost, currency`                              | Execution  | Reported cost and currency for the execution.                                                               |
+| `cost, currency`                              | Execution  | Provider-billed total and currency. Unavailable if any turn has only a catalog estimate.                     |
 | `response_bytes, response_lines`              | Output     | Size of the final response or the command output streams, separate from file changes.                       |
 | `output_tokens`                               | Output     | Output tokens reported across all model calls in this execution.                                            |
 | `files_changed`                               | Output     | Distinct changed files, broken down by created, modified, deleted and renamed. Keep paths and change types. |
