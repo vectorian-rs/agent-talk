@@ -12,7 +12,7 @@ Use this stack for all Agent Talk features. Record only feature-specific decisio
 | Language | Elixir 1.19 |
 | Runtime | Erlang/OTP 28 |
 | Build | Mix builds `agent-talk-exec` with Cargo and Rust 1.87+ (macOS or Linux). |
-| Testing | ExUnit, Python 3 for the offline Pi fixture |
+| Testing | ExUnit, Cargo tests and Python 3 for offline Pi and pipe fixtures |
 | Database | SQLite |
 | Database driver | Exqlite |
 | Configuration | toml_elixir |
@@ -26,6 +26,7 @@ Use this stack for all Agent Talk features. Record only feature-specific decisio
 | Default thinking level | `medium` |
 | Command tasks | Named mise tasks only, from the assigned worktree. |
 | Process execution | One `agent-talk-exec` per Erlang Port. Rust supplies null stdin, output streaming, deadlines and OS signals. Git reads the index and commit history. |
+| Cancellation | Signal the unreaped child’s group. For attached descendants in other groups use macOS audit tokens or Linux pidfds (kernel 5.3+ and `/proc`). Never fall back to a bare descendant PID. Report unavailable identity checks. Detached daemons are not contained. |
 | Agent execution | Each approved task starts a fresh Pi session in its assigned Git worktree. |
 | Working state | One persistent worktree per independent implementation branch. Retries reuse it without a reset. |
 | Content | SQLite `content(hash, data, size_bytes)` uses the SHA-256 hash of the exact bytes as its primary key. |

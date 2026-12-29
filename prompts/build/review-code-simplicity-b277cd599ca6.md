@@ -25,8 +25,9 @@ For each finding, name the location, concrete cost, and smallest useful change. 
 Account for every changed file, including build scripts, fixtures and generated inputs. Trace each execution path through its callers. For each new or retained executable, interpreter, native binding or dependency on that path:
 
 - State the capability needed, the simpler built-in or existing alternatives checked and the evidence they fall short. Separate build, test and runtime requirements. Flag hidden dependencies, hardcoded executable paths and embedded scripts.
-- Check literal arguments, working directory, environment, input ownership, output framing and resource limits. Verify launch failure, exit status, timeout during output, cancellation, descendant cleanup and owner loss on supported platforms.
-- Check the smallest documented protocol needed for the result. Require positive controls and isolated failures for approval, containment and evidence. Compare actual user actions with persisted results, including unavailable values.
+- Verify literal arguments, working directory, environment, input ownership and output limits. Test invalid executable formats for implicit shell fallback. Check supervisor failure, exit status and deadlines with both continuous output and a stalled reader. A source scan cannot establish behavior.
+- Trace cancellation and owner loss through cleanup. Check process identity across PID reuse, surviving group members and denied signals on each supported platform.
+- Check the smallest documented protocol needed. Change a valid definition or configuration between display and approval. Require rejection without side effects, then a successful fresh approval. Compare actual user actions, stored results and rendered values, including unavailable versus zero.
 
 Report unsupported assumptions and untested platforms. Do not pass an unjustified dependency, ignored failure or missing critical check on the strength of a green suite.
 

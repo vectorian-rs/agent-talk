@@ -1,9 +1,7 @@
 defmodule AgentTalk.Plan do
   alias AgentTalk.Project
 
-  defp project!(root) do
-    project = Project.load!(root)
-
+  defp approved!(project) do
     unless project.settings["execution"]["approved_commands"] == ["mise"],
       do: raise(ArgumentError, "only mise is approved")
 
@@ -20,9 +18,12 @@ defmodule AgentTalk.Plan do
   def ready?([{name, "command", _, _} | _], name), do: true
   def ready?(_, _), do: false
 
-  def command!(root, workflow, name) do
+  def command!(root, workflow, name) when is_binary(root),
+    do: command!(Project.load!(root), workflow, name)
+
+  def command!(%{root: root} = project, workflow, name) do
     {phase, settings, steps, recovery} =
-      definitions(project!(root))[workflow] ||
+      definitions(approved!(project))[workflow] ||
         raise(ArgumentError, "Unknown workflow")
 
     unless ready?(steps, name), do: raise(ArgumentError, "Not a ready command task")
@@ -46,7 +47,7 @@ defmodule AgentTalk.Plan do
   def preview!(root \\ File.cwd!(), spec, id), do: preview!(root, spec, id, root)
 
   def preview!(root, spec, id, store) do
-    project = project!(root)
+    project = Project.load!(root) |> approved!()
     limit!(project.settings["execution"], "max_concurrent_tasks")
     plans = feature!(root, spec, id)
     {data, revision} = plans[id]

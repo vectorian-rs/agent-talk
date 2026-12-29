@@ -21,7 +21,7 @@ defmodule AgentTalk.TaskRunTest do
     File.chmod!(path, 0o700)
   end
 
-  defp post(params \\ [workflow: "integrate", task: "verify"], origin \\ @origin) do
+  defp post(params \\ approval(), origin \\ @origin) do
     Plug.Test.conn(:post, origin <> "/run", URI.encode_query(params))
     |> put_req_header("content-type", "application/x-www-form-urlencoded")
     |> put_req_header("origin", origin)
@@ -38,15 +38,14 @@ defmodule AgentTalk.TaskRunTest do
             delete_req_header(post(), "origin"),
             put_req_header(post(), "origin", "null"),
             put_req_header(post(), "origin", "http://127.0.0.1:5000"),
-            post([workflow: "integrate", task: "verify"], "http://attacker.example"),
+            post(approval(), "http://attacker.example"),
             %{post() | req_headers: [{"host", "attacker.example"} | post().req_headers]},
             %{post() | remote_ip: {10, 0, 0, 1}}
           ] do
         assert Server.call(conn, []).status == 403
       end
 
-      assert Server.call(post(workflow: "integrate", task: "verify", args: "extra"), []).status ==
-               400
+      assert Server.call(post(approval() ++ [args: "extra"]), []).status == 400
 
       for {workflow, task} <- [
             develop: "verify",
@@ -55,10 +54,53 @@ defmodule AgentTalk.TaskRunTest do
             unknown: "verify",
             integrate: "unknown"
           ] do
-        assert Server.call(post(workflow: workflow, task: task), []).status == 422
+        response =
+          Server.call(post(workflow: workflow, task: task, preview: approval()[:preview]), [])
+
+        assert response.status == 422
+        assert response.resp_body in ["Not a ready command task", "Unknown workflow"]
       end
 
       refute File.exists?(".agent-talk.sqlite3")
+    end)
+  end
+
+  defp approval do
+    page = get("/status").resp_body
+
+    [_, digest] =
+      Regex.run(~r/name="workflow" value="integrate".*?name="preview" value="(\w+)"/s, page)
+
+    [workflow: "integrate", task: "verify", preview: digest]
+  end
+
+  test "a stale command approval cannot authorize a different task or mise file", %{tmp_dir: root} do
+    mise(root, ~s|File.touch!("launched")|)
+
+    File.cd!(root, fn ->
+      File.mkdir!("backend")
+      File.write!("backend/mise.toml", "[tasks.verify]\nrun='true'\n[tasks.other]\nrun='true'")
+      File.write!("agent-talk.toml", "\n[workflows.integrate]\ndirectory='backend'", [:append])
+
+      for {path, change} <- [
+            {"agent-talk.toml", "\n[tasks.verify]\ncommand=['mise','run','other']"},
+            {"backend/mise.toml", "[tasks.other]\nrun='false'"},
+            {"mise.toml", "[tasks.verify]\nrun='true'"}
+          ] do
+        old = approval()
+        File.write!(path, change, if(path == "agent-talk.toml", do: [:append], else: []))
+        response = Server.call(post(old), [])
+        assert response.status == 422
+        assert response.resp_body =~ "Command changed"
+        refute File.exists?("launched")
+        assert History.list(root) == []
+      end
+
+      assert Server.call(post(workflow: "integrate", task: "verify"), []).status == 400
+      fresh = approval()
+      assert Server.call(post(fresh ++ [preview: fresh[:preview]]), []).status == 400
+      assert Server.call(post(fresh), []).status == 303
+      assert File.exists?("launched")
     end)
   end
 
@@ -137,6 +179,18 @@ defmodule AgentTalk.TaskRunTest do
     Exqlite.Sqlite3.release(db, statement)
   end
 
+  test "a supervisor launch error is recorded without a child exit code", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      File.write!("mise", "echo unexpected > launched\n")
+      File.chmod!("mise", 0o700)
+      assert Server.call(post(), []).status == 303
+      refute File.exists?("launched")
+      assert %{verdict: "ERR", code: nil, reason: reason} = History.get(root, 1)
+      assert reason =~ "Exec format error"
+      assert get("/attempts/1").resp_body =~ "Exec format error"
+    end)
+  end
+
   test "timeout stops child commands and keeps partial output", %{tmp_dir: root} do
     mise(root, ~S"""
     port = Port.open({:spawn_executable, System.find_executable("elixir")},
@@ -178,7 +232,11 @@ defmodule AgentTalk.TaskRunTest do
             "[task_config]\ndir = '..'\n[tasks.verify]\nrun = 'pwd'"
           ] do
         File.write!("backend/mise.toml", override)
-        assert Server.call(post(), []).status == 422
+
+        response = Server.call(post(workflow: "integrate", task: "verify", preview: "bad"), [])
+        assert response.status == 422
+        assert response.resp_body =~ "overrides the workflow directory"
+
         refute File.exists?("launched")
         refute File.exists?(".agent-talk.sqlite3")
       end

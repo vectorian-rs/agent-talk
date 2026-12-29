@@ -1,6 +1,6 @@
 [definitions]
 workflows = "agent-talk/workflows/workflows-d4a2cc8c4a68.toml"
-tasks = "agent-talk/workflows/tasks-c7edc8cbccf1.toml"
+tasks = "agent-talk/workflows/tasks-aff02e27857f.toml"
 
 [defaults]
 harness = "pi"

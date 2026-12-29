@@ -306,6 +306,27 @@ defmodule AgentTalk.AttemptTest do
     end)
   end
 
+  test "history and HTML distinguish unavailable cost from a billed zero", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      for {mode, id} <- Enum.with_index(~w(unpriced estimate free), 1) do
+        File.write!("scenario", mode)
+        assert post(params(@id)).status == 303
+        assert %{verdict: "OK", cost: cost, currency: currency} = History.get(root, id)
+        html = get("/attempts/#{id}").resp_body
+
+        if mode == "free" do
+          assert {cost, currency} == {0, "USD"}
+          assert html =~ ~r|<dt>Cost</dt>\s*<dd>0\.0</dd>|
+          assert html =~ ~r|<dt>Currency</dt>\s*<dd>USD</dd>|
+        else
+          assert {cost, currency} == {nil, nil}
+          assert html =~ ~r|<dt>Cost</dt>\s*<dd>Unavailable</dd>|
+          assert html =~ ~r|<dt>Currency</dt>\s*<dd>Unavailable</dd>|
+        end
+      end
+    end)
+  end
+
   test "completed negative review retains questions; violations override the verdict only", %{
     tmp_dir: root
   } do

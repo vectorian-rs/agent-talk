@@ -84,6 +84,39 @@ defmodule AgentTalk.ExecTest do
     refute File.exists?(Path.join(root, "started"))
   end
 
+  @tag :tmp_dir
+  test "an undrained pipe cannot prevent deadline or owner cleanup", %{tmp_dir: root} do
+    script = Path.expand("test/fixtures/backpressure.py")
+    helper = Application.app_dir(:agent_talk, "priv/agent-talk-exec")
+    assert {"", 0} = System.cmd("python3", [script, helper], cd: root, stderr_to_stdout: true)
+  end
+
+  @tag :tmp_dir
+  test "an executable without a shebang never falls back to a shell", %{tmp_dir: root} do
+    file = Path.join(root, "invalid")
+    File.write!(file, "echo executed > unexpected\n")
+    File.chmod!(file, 0o700)
+    opts = [cd: root, timeout: 2000, stderr: :merge]
+    result = Exec.run(file, [], opts, [], &[&2, &1])
+    refute File.exists?(Path.join(root, "unexpected"))
+    assert {{:error, reason}, []} = result
+    assert reason =~ "Exec format error"
+    File.write!(file, "#!/usr/bin/env python3\nimport sys\nprint(repr(sys.argv[1:]))\n")
+    assert {{:exit, 0}, chunks} = Exec.run(file, ["", "a b", "$HOME;*"], opts, [], &[&2, &1])
+    assert IO.iodata_to_binary(chunks) == "['', 'a b', '$HOME;*']\n"
+  end
+
+  test "invalid supervisor options return a helper failure without a child status" do
+    assert {{:error, "expected timeout_ms " <> _}, []} =
+             Exec.run(
+               System.find_executable("elixir"),
+               [],
+               [cd: File.cwd!(), timeout: 1000, stderr: :invalid],
+               [],
+               &[&2, &1]
+             )
+  end
+
   test "launch failure is not a child exit" do
     assert {{:error, reason}, []} =
              Exec.run(

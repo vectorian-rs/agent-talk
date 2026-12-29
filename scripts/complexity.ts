@@ -50,6 +50,7 @@ async function measure(dir: string, revision: string) {
   const templates = await lines(cwd, "lib/**/*.eex");
   const native = await lines(cwd, "native/*/src/**/*.rs");
   const tests = await lines(cwd, "test/**/*.{ex,exs}");
+  const nativeTests = await lines(cwd, "native/*/tests/**/*.rs");
   const tooling = await lines(cwd, "scripts/**/*.{ts,exs}");
   const defs = await functions(cwd);
   assert(!source.length || defs.length, "No Elixir functions found");
@@ -61,7 +62,7 @@ async function measure(dir: string, revision: string) {
     passed = passing(await $`mix test --no-color --seed 0`.cwd(cwd).env(env).text());
   }
   return { defs, largest: Math.max(0, ...source, ...templates, ...native), source: sum(source), native: sum(native),
-    templates: sum(templates), tests: sum(tests), tooling: sum(tooling), passed };
+    templates: sum(templates), tests: sum(tests), nativeTests: sum(nativeTests), tooling: sum(tooling), passed };
 }
 
 type Metrics = Awaited<ReturnType<typeof measure>>;
@@ -71,11 +72,12 @@ function report(before: Metrics, after: Metrics) {
     const delta = a == null || b == null ? "N/A" : change(a, b, absolute);
     console.log(`| ${label} | ${a?.toLocaleString("en-US") ?? "N/A"} | ${b?.toLocaleString("en-US") ?? "N/A"} | ${delta} |`);
   }
-  const total = (m: Metrics) => m.source + m.templates + m.native + m.tests + m.tooling;
+  const total = (m: Metrics) => m.source + m.templates + m.native + m.tests + m.nativeTests + m.tooling;
   row("Elixir LOC (lib)", before.source, after.source, true);
   row("Template LOC (lib)", before.templates, after.templates, true);
   row("Rust LOC (native)", before.native, after.native, true);
-  row("Test LOC", before.tests, after.tests, true);
+  row("Elixir test LOC", before.tests, after.tests, true);
+  row("Rust test LOC", before.nativeTests, after.nativeTests, true);
   row("Tooling LOC", before.tooling, after.tooling, true);
   row("Total LOC", total(before), total(after), true);
   row("Largest source file", before.largest, after.largest);
@@ -92,7 +94,7 @@ function report(before: Metrics, after: Metrics) {
       if (a !== b) row(`\`${name}\` ${label}`, a, b);
     }
   }
-  row("Passing tests", before.passed, after.passed, true);
+  row("Passing ExUnit tests", before.passed, after.passed, true);
 }
 
 async function selfCheck(dir: string) {
@@ -142,7 +144,7 @@ try {
     console.log(`### Measured results\n\n\`${start}\` → \`${end}\` · Elixir ${version} · Bun ${Bun.version}\n`);
     console.log(`All tracked files: ${diff || "unchanged"}.\n`);
     report(before, after);
-    console.log("\nAdvisory only. Physical LOC: `lib/**/*.{ex,eex}`, `native/*/src/**/*.rs`, `test/**/*.{ex,exs}`, `scripts/**/*.{ts,exs}`. Function lines sum `lib` def/defp implementation spans; pair unique module.name/arity. Local cognitive complexity proxy: 1 + nesting per control construct, 1 per guard, boolean operator or extra function clause. No separate cost for case arms or implicit rescue. Not Clippy or user effort.");
+    console.log("\nAdvisory only. Physical LOC: `lib/**/*.{ex,eex}`, `native/*/{src,tests}/**/*.rs`, `test/**/*.{ex,exs}`, `scripts/**/*.{ts,exs}`. Function lines sum `lib` def/defp implementation spans; pair unique module.name/arity. Local cognitive complexity proxy: 1 + nesting per control construct, 1 per guard, boolean operator or extra function clause. No separate cost for case arms or implicit rescue. Not Clippy or user effort.");
   }
 } finally {
   rmSync(dir, { recursive: true, force: true });

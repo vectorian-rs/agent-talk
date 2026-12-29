@@ -89,8 +89,8 @@ defmodule AgentTalk.Server do
     end
   end
 
-  defp run([{"task", task}, {"workflow", workflow}]),
-    do: Command.run!(File.cwd!(), workflow, task)
+  defp run([{"preview", digest}, {"task", task}, {"workflow", workflow}]),
+    do: Command.run!(File.cwd!(), workflow, task, digest)
 
   defp run([{"plan", plan}, {"preview", digest}, {"spec", spec}, {"task", id}]),
     do: AgentTalk.Attempt.run!(File.cwd!(), spec, plan, id, digest)
