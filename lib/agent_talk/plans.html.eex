@@ -45,6 +45,7 @@
                     <input type="hidden" name="spec" value="<%= html_escape(preview.spec) %>">
                     <input type="hidden" name="plan" value="<%= html_escape(plan["id"]) %>">
                     <input type="hidden" name="prerequisite" value="<%= html_escape(item.id) %>">
+                    <input type="hidden" name="reviewed_hash" value="<%= item.hash %>">
                     <label>Full commit (defaults to HEAD)
                       <input name="commit" required size="42" value="<%= html_escape(item.head) %>">
                     </label>

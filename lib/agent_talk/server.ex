@@ -74,8 +74,14 @@ defmodule AgentTalk.Server do
 
   def call(conn, _), do: send_resp(conn, 404, "Not found")
 
-  defp submit([{"commit", sha}, {"plan", plan}, {"prerequisite", id}, {"spec", spec}]) do
-    case AgentTalk.Prerequisites.confirm!(File.cwd!(), spec, plan, id, sha) do
+  defp submit([
+         {"commit", sha},
+         {"plan", plan},
+         {"prerequisite", id},
+         {"reviewed_hash", hash},
+         {"spec", spec}
+       ]) do
+    case AgentTalk.Prerequisites.confirm!(File.cwd!(), spec, plan, id, hash, sha) do
       :ok -> "/plans?" <> URI.encode_query(spec: spec, plan: plan)
       :busy -> :busy
     end

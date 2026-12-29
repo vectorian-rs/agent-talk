@@ -99,7 +99,62 @@ defmodule AgentTalk.AttemptTest do
     {base, sha}
   end
 
-  defp confirmation(id, sha), do: [spec: "demo", plan: "demo", prerequisite: id, commit: sha]
+  defp confirmation(id, sha) do
+    bytes = File.read!(Path.dirname(@plan) <> "/77-#{id}.toml")
+    hash = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+    [spec: "demo", plan: "demo", prerequisite: id, reviewed_hash: hash, commit: sha]
+  end
+
+  defp rendered_confirmation do
+    page = get("/plans?spec=demo&plan=demo").resp_body
+    [form] = Regex.run(~r/<form method="post" action="\/run">.*?<\/form>/s, page)
+
+    for [_, key, value] <- Regex.scan(~r/<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"/, form),
+        do: {key, value}
+  end
+
+  test "confirmation requires the prerequisite bytes reviewed in the form", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      prerequisites()
+      path = Path.dirname(@plan) <> "/77-a.toml"
+      original = File.read!(path)
+      head = git(~w(rev-parse HEAD))
+      File.write!(path, original <> "# version B\n")
+      fields = rendered_confirmation()
+      assert %{"prerequisite" => "a", "commit" => ^head} = Map.new(fields)
+      File.write!(path, original)
+      stale = post(fields)
+      assert stale.status == 422
+      assert stale.resp_body =~ "Preview again"
+      refute File.exists?(".agent-talk.sqlite3")
+      assert [a, _] = Plan.preview!(root, "demo", "demo").prerequisites
+      assert a.reason != nil
+      assert History.list(root) == []
+      refute File.exists?("drafts/calls")
+
+      fresh = rendered_confirmation()
+      assert post(List.keydelete(fresh, "reviewed_hash", 0)).status == 400
+      assert post([{"reviewed_hash", a.hash} | fresh]).status == 400
+      assert post([{"extra", ""} | fresh]).status == 400
+
+      assert post(List.keyreplace(fresh, "reviewed_hash", 0, {"reviewed_hash", "bad"})).status ==
+               422
+
+      refute File.exists?(".agent-talk.sqlite3")
+      assert post(fresh).status == 303
+      assert [^head, _] = History.completion(root, "demo", "a", a.hash)
+
+      alias Exqlite.Sqlite3, as: DB
+      {:ok, db} = DB.open(".agent-talk.sqlite3", mode: :readonly)
+      on_exit(fn -> DB.close(db) end)
+      {:ok, query} = DB.prepare(db, "SELECT count(*) FROM plan_completions")
+      assert {:ok, [[1]]} = DB.fetch_all(db, query)
+      DB.release(db, query)
+
+      assert History.list(root) == []
+      refute File.exists?("drafts/calls")
+    end)
+  end
 
   test "only explicit same-origin confirmations unlock a separate approved attempt", %{
     tmp_dir: root

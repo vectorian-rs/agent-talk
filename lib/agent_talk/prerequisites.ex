@@ -22,13 +22,16 @@ defmodule AgentTalk.Prerequisites do
     unless reachable?(tree, head, sha), do: "Recorded commit unavailable or not in HEAD history."
   end
 
-  def confirm!(root, spec, plan, id, sha) do
+  def confirm!(root, spec, plan, id, reviewed_hash, sha) do
     History.exclusive(root, fn ->
       preview = Plan.preview!(root, spec, plan)
 
       item =
         Enum.find(preview.prerequisites, &(&1.id == id)) ||
           raise(ArgumentError, "Not a direct prerequisite")
+
+      unless reviewed_hash == item.hash,
+        do: raise(ArgumentError, "Prerequisite plan changed. Preview again before confirming.")
 
       unless reachable?(root, item.head, sha),
         do: raise(ArgumentError, "Expected a full commit in HEAD history")
