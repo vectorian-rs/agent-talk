@@ -20,6 +20,10 @@ defmodule AgentTalk.History do
     execution_status TEXT NOT NULL DEFAULT 'running', verdict TEXT, reason TEXT,
     exit_code INTEGER, elapsed_ms INTEGER, files_changed TEXT, output_hash TEXT REFERENCES content(hash)
   );
+  CREATE TABLE IF NOT EXISTS plan_completions (
+    project TEXT NOT NULL, spec TEXT NOT NULL, plan_id TEXT NOT NULL,
+    plan_hash TEXT NOT NULL, revision TEXT NOT NULL, confirmed_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS plan_runs (
     id INTEGER PRIMARY KEY, project TEXT NOT NULL, spec TEXT NOT NULL, plan_id TEXT NOT NULL,
     started_at TEXT NOT NULL, revision_hash TEXT NOT NULL REFERENCES content(hash),
@@ -78,6 +82,39 @@ defmodule AgentTalk.History do
 
       :ok = DB.execute(db, "COMMIT")
       run
+    end)
+  end
+
+  def record_completion!(root, spec, id, hash, revision) do
+    database(root, fn db ->
+      :ok = DB.execute(db, @schema)
+
+      query(db, "INSERT INTO plan_completions VALUES(?,?,?,?,?,?)", [
+        Path.expand(root),
+        spec,
+        id,
+        hash,
+        revision,
+        now()
+      ])
+
+      :ok = DB.execute(db, "COMMIT")
+    end)
+  end
+
+  def completion(root, spec, id, hash) do
+    read(root, nil, fn db ->
+      if table?(db, "plan_completions") do
+        query(
+          db,
+          """
+          SELECT revision,confirmed_at FROM plan_completions
+          WHERE project=? AND spec=? AND plan_id=? AND plan_hash=? ORDER BY rowid DESC LIMIT 1
+          """,
+          [Path.expand(root), spec, id, hash]
+        )
+        |> List.first()
+      end
     end)
   end
 

@@ -34,8 +34,26 @@
         <div><dt>Required plans</dt>
           <dd>
             <%= if plan["depends_on"] == [], do: "None" %>
-            <%= for id <- plan["depends_on"] do %>
-              <a href="<%= plan_link(preview.spec, id) %>"><%= html_escape(id) %></a>
+            <%= for item <- preview.prerequisites do %>
+              <p><a href="<%= plan_link(preview.spec, item.id) %>"><%= html_escape(item.id) %></a>
+                <%= if item.evidence do %> · Recorded at <code><%= html_escape(hd(item.evidence)) %></code><% end %>
+              </p>
+              <%= if item.reason do %>
+                <p class="blocked"><%= html_escape(item.reason) %></p>
+                <%= if item.head != "" do %>
+                  <form method="post" action="/run">
+                    <input type="hidden" name="spec" value="<%= html_escape(preview.spec) %>">
+                    <input type="hidden" name="plan" value="<%= html_escape(plan["id"]) %>">
+                    <input type="hidden" name="prerequisite" value="<%= html_escape(item.id) %>">
+                    <input type="hidden" name="reviewed_hash" value="<%= item.hash %>">
+                    <label>Full commit (defaults to HEAD)
+                      <input name="commit" required size="42" value="<%= html_escape(item.head) %>">
+                    </label>
+                    <button type="submit">Confirm completion</button>
+                    <p>You confirm this plan is complete. Git checks the plan and ancestry only. No task will run.</p>
+                  </form>
+                <% end %>
+              <% end %>
             <% end %>
           </dd>
         </div>

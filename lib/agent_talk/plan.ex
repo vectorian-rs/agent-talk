@@ -43,10 +43,13 @@ defmodule AgentTalk.Plan do
   end
 
   @doc "Resolves one feature by spec name and stable plan ID without running its tasks."
-  def preview!(root \\ File.cwd!(), spec, id) do
+  def preview!(root \\ File.cwd!(), spec, id), do: preview!(root, spec, id, root)
+
+  def preview!(root, spec, id, store) do
     project = project!(root)
     limit!(project.settings["execution"], "max_concurrent_tasks")
-    {data, revision} = feature!(root, spec, id)
+    plans = feature!(root, spec, id)
+    {data, revision} = plans[id]
     keys!(data, ~w(plan workflows))
     keys!(data["plan"], ~w(id goal requirements acceptance depends_on blocked_by))
     plan = Map.merge(%{"depends_on" => [], "blocked_by" => []}, data["plan"])
@@ -75,6 +78,7 @@ defmodule AgentTalk.Plan do
       spec: spec,
       plan: plan,
       revision: revision,
+      prerequisites: AgentTalk.Prerequisites.status(store, root, spec, plan["depends_on"], plans),
       files: snapshots(root, project.settings, spec, tasks),
       workflows: resolved_workflows(instances, tasks, order),
       settings: project.settings,
@@ -145,11 +149,13 @@ defmodule AgentTalk.Plan do
       Map.new(plans, fn {name, {data, _}} -> {name, Map.get(data["plan"], "depends_on", [])} end)
 
     ancestors!(id, edges, %{}, [])
-    plans[id]
+    plans
   end
 
+  def directory(spec), do: "#{@directory}/#{spec}"
+
   defp plans!(root, spec) do
-    path = "#{@directory}/#{spec}"
+    path = directory(spec)
 
     unless Path.split(spec) == [spec] and safe!(root, path) == path,
       do: raise(ArgumentError, "invalid spec name")
