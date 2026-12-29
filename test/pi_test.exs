@@ -82,6 +82,8 @@ defmodule AgentTalk.PiTest do
       "## Assignment: develop.implement\n\nContext: review-idea\n## Assignment: check.review-idea"
 
     assert %{verdict: "OK"} = Pi.run(root, @task, input)
+    File.write!(Path.join(root, "scenario"), "negative-review")
+    assert %{verdict: "ERR", output: "ERR Audience missing." <> _} = Pi.run(root, @task, input)
   end
 
   test "an unavailable provider cost is not a measured zero", %{tmp_dir: root} do

@@ -4,7 +4,6 @@ from pathlib import Path
 
 args = sys.argv[1:]
 prompt = args[-1]
-assignment = next((line for line in prompt.splitlines() if line.startswith('## Assignment: ')), '')
 mode = Path('scenario').read_text() if Path('scenario').exists() else 'normal'
 if '--agent-dir' in args:
     directory = Path(args[args.index('--agent-dir')+1])
@@ -66,7 +65,7 @@ for i in ([2] if text_only else [1, 2]):
             emit('message_end', message=user)
             messages.append(user)
     reply = 'OK Fixed <draft>.'
-    if assignment.endswith('.review-idea') and mode not in ('readonly','directory'):
+    if mode == 'negative-review':
         reply = 'ERR Audience missing.\nWho does this product serve?\nRubric: <audience> missing.'
     if mode == 'bad':
         reply = 'OKAY no verdict'

@@ -6,6 +6,10 @@ use std::{io, process::Child, thread, time::Duration};
 mod platform;
 use platform::Identity;
 
+#[cfg(any(target_os = "linux", test))]
+#[path = "procfs.rs"]
+mod procfs;
+
 #[cfg(test)]
 #[path = "../tests/cleanup/mod.rs"]
 mod tests;

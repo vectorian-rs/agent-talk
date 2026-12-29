@@ -1,3 +1,4 @@
+use super::procfs;
 use libc::pid_t;
 use std::{
     fs, io,
@@ -42,13 +43,7 @@ impl Identity {
 }
 
 pub fn family(pid: pid_t) -> io::Result<(pid_t, pid_t)> {
-    let bytes = fs::read(format!("/proc/{pid}/stat")).map_err(|e| {
-        if e.kind() == io::ErrorKind::NotFound {
-            io::Error::from_raw_os_error(libc::ESRCH)
-        } else {
-            e
-        }
-    })?;
+    let bytes = procfs::checked(pid, fs::read(format!("/proc/{pid}/stat")))?;
     // The parenthesized comm can contain spaces, ')' and non-UTF8 bytes.
     let stat = String::from_utf8_lossy(&bytes);
     let mut fields = stat.rsplit(')').next().unwrap().split_whitespace().skip(1);
@@ -62,21 +57,5 @@ pub fn family(pid: pid_t) -> io::Result<(pid_t, pid_t)> {
 }
 
 pub fn children(pid: pid_t) -> io::Result<Vec<pid_t>> {
-    let mut pids = Vec::new();
-    let tasks = match fs::read_dir(format!("/proc/{pid}/task")) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(pids),
-        result => result?,
-    };
-    for task in tasks {
-        match fs::read_to_string(task?.path().join("children")) {
-            Ok(list) => {
-                for id in list.split_whitespace() {
-                    pids.push(id.parse().map_err(io::Error::other)?);
-                }
-            }
-            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(pids)
+    procfs::children(pid, format!("/proc/{pid}/task").as_ref())
 }

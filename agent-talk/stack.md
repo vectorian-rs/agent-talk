@@ -26,7 +26,7 @@ Use this stack for all Agent Talk features. Record only feature-specific decisio
 | Default thinking level | `medium` |
 | Command tasks | Named mise tasks only, from the assigned worktree. |
 | Process execution | One `agent-talk-exec` per Erlang Port. Rust supplies null stdin, output streaming, deadlines and OS signals. Git reads the index and commit history. |
-| Cancellation | Signal the unreaped child’s group. For attached descendants in other groups use macOS audit tokens or Linux pidfds (kernel 5.3+ and `/proc`). Never fall back to a bare descendant PID. Report unavailable identity checks. Detached daemons are not contained. |
+| Cancellation | Signal the unreaped child’s group. For attached descendants in other groups use macOS audit tokens or Linux pidfds (kernel 5.3+). Linux also requires procfs with readable `/proc/<pid>/stat` and `/proc/<pid>/task/<tid>/children` (`CONFIG_PROC_CHILDREN=y`). Never fall back to a bare descendant PID. Report unavailable discovery or identity checks as cleanup errors. Detached daemons are not contained. |
 | Agent execution | Each approved task starts a fresh Pi session in its assigned Git worktree. |
 | Working state | One persistent worktree per independent implementation branch. Retries reuse it without a reset. |
 | Content | SQLite `content(hash, data, size_bytes)` uses the SHA-256 hash of the exact bytes as its primary key. |
