@@ -60,8 +60,7 @@ defmodule AgentTalk.Measurements do
   end
 
   def report(before, current, scope) do
-    paths = Enum.sort(Enum.uniq(Map.keys(before) ++ Map.keys(current)))
-    changed = Enum.filter(paths, &(before[&1] != current[&1]))
+    changed = changed_paths(before, current)
 
     violations =
       Enum.reject(changed, fn path ->
@@ -73,7 +72,7 @@ defmodule AgentTalk.Measurements do
       end)
 
     diff = Enum.map_join(changed, "", &diff(&1, before[&1], current[&1]))
-    {changes(before, current), diff, violations}
+    {describe(changed, before, current), diff, violations}
   end
 
   defp diff(path, old, new) do
@@ -103,21 +102,25 @@ defmodule AgentTalk.Measurements do
   def changes(nil, _), do: nil
   def changes(_, nil), do: nil
 
-  def changes(before, current) do
-    paths = Enum.sort(Enum.uniq(Map.keys(before) ++ Map.keys(current)))
+  def changes(before, current), do: describe(changed_paths(before, current), before, current)
 
-    changes =
-      for path <- paths, before[path] != current[path] do
-        type =
-          cond do
-            is_nil(before[path]) -> "created"
-            is_nil(current[path]) -> "deleted"
-            true -> "modified"
-          end
+  defp changed_paths(before, current) do
+    (Map.keys(before) ++ Map.keys(current))
+    |> Enum.uniq()
+    |> Enum.filter(&(before[&1] != current[&1]))
+    |> Enum.sort()
+  end
 
-        "#{type} #{path}"
-      end
+  defp describe(paths, before, current) do
+    Enum.map_join(paths, "\n", fn path ->
+      type =
+        cond do
+          is_nil(before[path]) -> "created"
+          is_nil(current[path]) -> "deleted"
+          true -> "modified"
+        end
 
-    Enum.join(changes, "\n")
+      "#{type} #{path}"
+    end)
   end
 end

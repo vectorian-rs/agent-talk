@@ -3,9 +3,19 @@ defmodule AgentTalk.PlansPageTest do
   alias AgentTalk.Server
 
   defp get(path, status \\ 200) do
-    conn = Plug.Test.conn(:get, path) |> Server.call([])
+    conn = Plug.Test.conn(:get, "http://127.0.0.1" <> path) |> Server.call([])
     assert conn.status == status
     conn.resp_body
+  end
+
+  test "status and assembled inputs are local like attempt evidence" do
+    for path <- ["/status", "/plans", "/plans?spec=mvp&plan=project-status"] do
+      conn = Plug.Test.conn(:get, "http://127.0.0.1" <> path)
+
+      for other <- [%{conn | remote_ip: {10, 0, 0, 2}}, %{conn | host: "other"}] do
+        assert Server.call(other, []).status == 404
+      end
+    end
   end
 
   test "from project status to the plan, its prerequisite and a blocker" do

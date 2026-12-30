@@ -207,10 +207,12 @@ end %>
                       </span>
                     </summary>
                     <%= render_fields.(values) %>
-                    <%= if is_nil(heading) and AgentTalk.Plan.ready?(steps, task) do %>
+                    <% ready = is_nil(heading) and AgentTalk.Plan.ready?(steps, task) %>
+                    <%= if digest = ready && AgentTalk.Command.preview(project, name, task) do %>
                       <form method="post" action="/run">
                         <input type="hidden" name="workflow" value="<%= html_escape(name) %>">
                         <input type="hidden" name="task" value="<%= html_escape(task) %>">
+                        <input type="hidden" name="preview" value="<%= digest %>">
                         <button type="submit">Run task</button>
                       </form>
                     <% end %>

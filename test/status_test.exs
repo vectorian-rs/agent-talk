@@ -4,7 +4,7 @@ defmodule AgentTalk.StatusTest do
   alias AgentTalk.Server
 
   defp get_status do
-    Plug.Test.conn(:get, "/status") |> Server.call([])
+    Plug.Test.conn(:get, "http://localhost/status") |> Server.call([])
   end
 
   defp text, do: capture_io(fn -> Mix.Tasks.AgentTalk.Status.run([]) end)

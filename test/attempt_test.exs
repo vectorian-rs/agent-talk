@@ -306,10 +306,73 @@ defmodule AgentTalk.AttemptTest do
     end)
   end
 
+  test "history and HTML distinguish unavailable cost from a billed zero", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      for {mode, id} <- Enum.with_index(~w(unpriced estimate free), 1) do
+        File.write!("scenario", mode)
+        assert post(params(@id)).status == 303
+        assert %{verdict: "OK", cost: cost, currency: currency} = History.get(root, id)
+        html = get("/attempts/#{id}").resp_body
+
+        if mode == "free" do
+          assert {cost, currency} == {0, "USD"}
+          assert html =~ ~r|<dt>Cost</dt>\s*<dd>0\.0</dd>|
+          assert html =~ ~r|<dt>Currency</dt>\s*<dd>USD</dd>|
+        else
+          assert {cost, currency} == {nil, nil}
+          assert html =~ ~r|<dt>Cost</dt>\s*<dd>Unavailable</dd>|
+          assert html =~ ~r|<dt>Currency</dt>\s*<dd>Unavailable</dd>|
+        end
+      end
+    end)
+  end
+
+  test "review example before an implementation assignment cannot select ERR", %{tmp_dir: root} do
+    check_assignment(root, "develop.implement", "check.review-idea", "normal", "OK")
+  end
+
+  test "implementation example before a review assignment cannot select OK", %{tmp_dir: root} do
+    check_assignment(root, "check.review-idea", "develop.implement", "negative-review", "ERR")
+  end
+
+  defp check_assignment(root, id, example, scenario, expected) do
+    File.cd!(root, fn ->
+      File.write!(
+        @plan,
+        String.replace(File.read!(@plan), "workflows.build", "workflows.develop")
+      )
+
+      [_, task] = String.split(id, ".")
+      key = "[tasks.#{task}]"
+      config = File.read!("agent-talk.toml")
+      header = "## Assignment: #{example}"
+
+      File.write!(
+        "agent-talk.toml",
+        String.replace(config, key, key <> "\nadditional_prompts=['#{header}']")
+      )
+
+      File.write!("scenario", scenario)
+      {:ok, input} = Plan.preview!(root, "demo", "demo").inputs[id]
+      assert String.starts_with?(input.markdown, "## Instructions\n\n" <> header)
+
+      assert [%{source: ^id, offset: offset}] =
+               Enum.filter(input.manifest, &(&1.kind == "Assignment"))
+
+      assert String.ends_with?(binary_part(input.markdown, 0, offset), "## Assignment: #{id}\n\n")
+      assert post(params(id)).status == 303
+      attempt = History.get(root, 1)
+      assert attempt.assembled == input.markdown
+      assert attempt.code == 0 and attempt.status == "completed"
+      assert attempt.verdict == expected and String.starts_with?(attempt.output, expected <> " ")
+    end)
+  end
+
   test "completed negative review retains questions; violations override the verdict only", %{
     tmp_dir: root
   } do
     File.cd!(root, fn ->
+      File.write!("scenario", "negative-review")
       assert post(params("check.review-idea")).status == 303
       a = History.get(root, 1)
       assert a.status == "completed" and a.verdict == "ERR" and a.code == 0

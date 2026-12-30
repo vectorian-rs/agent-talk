@@ -8,7 +8,7 @@ A specification can describe several features. Each feature has one execution pl
 | --- | --- |
 | [Project configuration](../agent-talk.toml) | Active definition files, defaults, limits, command policy and project overrides. |
 | [Workflows](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) | Phases, task order, recovery tasks and failure routes. |
-| [Tasks](../agent-talk/workflows/tasks-da3d37e25820.toml) | Reusable agent and command definitions. |
+| [Tasks](../agent-talk/workflows/tasks-aff02e27857f.toml) | Reusable agent and command definitions. |
 | [Project stack](../agent-talk/stack.md) | Shared tools, versions, component directories and checks. A feature design describes only new decisions and contracts. |
 | [Prompts](../prompts/) | Standalone instructions. A prompt does not load configuration or call another prompt. |
 | [Execution plan](../agent-talk/execution-plans/mvp/01-project-status.toml) | A goal, requirements, checks and specific uses of workflows. |
@@ -105,7 +105,7 @@ executor = "command"
 command = ["mise", "run", "verify"]
 ```
 
-The only approved executable is `mise`. The executor inserts `-C backend` for the backend instance. It checks that `backend/mise.toml` defines `verify` and runs the argument array from the assigned worktree without a shell. A project cannot widen the allowlist. Review the mise files: the allowlist does not sandbox their contents.
+The only approved executable is `mise`. The executor inserts `-C backend` for the backend instance. It checks that `backend/mise.toml` defines `verify` and runs the argument array from the assigned worktree without a shell. A project cannot widen the allowlist. The status form binds approval to the resolved command and project `mise.toml` files from the root to the selected directory. If they change, reload and review before running. Review the mise files: the allowlist does not sandbox their contents.
 
 ## Run
 

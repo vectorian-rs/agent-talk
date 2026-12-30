@@ -77,6 +77,23 @@ defmodule AgentTalk.PiTest do
     Pi.run(root, @task, "## hello 🐣\n")
   end
 
+  test "a task mentioned in context does not select the fixture response", %{tmp_dir: root} do
+    input =
+      "## Assignment: develop.implement\n\nContext: review-idea\n## Assignment: check.review-idea"
+
+    assert %{verdict: "OK"} = Pi.run(root, @task, input)
+    File.write!(Path.join(root, "scenario"), "negative-review")
+    assert %{verdict: "ERR", output: "ERR Audience missing." <> _} = Pi.run(root, @task, input)
+  end
+
+  test "an unavailable provider cost is not a measured zero", %{tmp_dir: root} do
+    for mode <- ~w(unpriced estimate) do
+      assert %{verdict: "OK", cost: nil, currency: nil} = replay(root, mode)
+    end
+
+    assert %{verdict: "OK", cost: 0, currency: "USD"} = replay(root, "free")
+  end
+
   test "text answer with and without a leading tool declaration", %{tmp_dir: root} do
     for mode <- ~w(plain text) do
       assert %{verdict: "OK", code: 0, output: "OK Fixed <draft>.", tool_calls: 0} =
@@ -174,6 +191,29 @@ defmodule AgentTalk.PiTest do
 
     assert %{status: "failed to execute", reason: "Temporary storage inside worktree"} =
              Pi.run(root, @task, "hi")
+  end
+
+  test "physical containment follows intermediate links on both sides", %{tmp_dir: root} do
+    old = System.get_env("TMPDIR")
+
+    on_exit(fn ->
+      if old, do: System.put_env("TMPDIR", old), else: System.delete_env("TMPDIR")
+    end)
+
+    tree = Path.join(root, "project")
+    File.mkdir_p!(Path.join(tree, "nested/tmp"))
+    File.ln_s!("project", Path.join(root, "project-alias"))
+    File.ln_s!("project/nested", Path.join(root, "other"))
+    System.put_env("TMPDIR", Path.join(root, "other/tmp"))
+    alias_path = Path.join(root, "project-alias")
+    assert %{reason: "Temporary storage inside worktree"} = Pi.run(alias_path, @task, "hi")
+    refute File.exists?(Path.join(root, "log"))
+
+    sibling = Path.join(root, "project-other")
+    File.mkdir!(sibling)
+    System.put_env("TMPDIR", sibling)
+    assert %{verdict: "OK"} = Pi.run(alias_path, @task, "## $HOME ; ' *")
+    assert File.ls!(sibling) == []
   end
 
   test "invalid streams, verdict and status cannot pass", %{tmp_dir: root} do

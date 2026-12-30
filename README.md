@@ -2,7 +2,7 @@
 
 Agent Talk coordinates development tasks and records what happened on each attempt. A developer can see which check failed, what the agent received and whether a retry helped.
 
-**Status:** Design proposal and initial feature plans. The executor is not implemented.
+Run `mix deps.get` and `mix agent_talk.status --web` to inspect plans, run one approved task and review its evidence. Mix builds the native process helper with Rust 1.87+ and Cargo. See the [stack](agent-talk/stack.md) for prerequisites.
 
 ## Define once, use per feature
 
@@ -20,7 +20,7 @@ Pinned definitions + project overrides      Spec + stack + contracts
                    approved run → attempts → evidence
 ```
 
-[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-d4a2cc8c4a68.toml) and [tasks](agent-talk/workflows/tasks-da3d37e25820.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
+[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-d4a2cc8c4a68.toml) and [tasks](agent-talk/workflows/tasks-aff02e27857f.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
 
 | Phase | Workflow | Steps |
 | --- | --- | --- |

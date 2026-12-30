@@ -40,7 +40,7 @@ command = ["mise", "run", "verify"]
 
 [tasks.review-code]
 executor = "agent"
-prompt = { file = "prompts/build/review-code-simplicity-613a781421a9.md" }
+prompt = { file = "prompts/build/review-code-simplicity-b277cd599ca6.md" }
 context = ["evidence"]
 
 # Deploy. The project must provide these named tasks before use.
