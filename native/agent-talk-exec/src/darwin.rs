@@ -82,8 +82,9 @@ pub fn family(pid: pid_t) -> io::Result<(pid_t, pid_t)> {
     }
 }
 
+pub(super) const PROC_PPID_ONLY: u32 = 6;
+
 pub fn children(pid: pid_t) -> io::Result<Vec<pid_t>> {
-    const PROC_PPID_ONLY: u32 = 6;
     list(PROC_PPID_ONLY, pid)
 }
 
@@ -109,19 +110,29 @@ pub fn empty(group: pid_t) -> io::Result<bool> {
 fn list(kind: u32, id: pid_t) -> io::Result<Vec<pid_t>> {
     let mut pids = vec![0; 32];
     loop {
-        let size = size_of_val(pids.as_slice())
-            .try_into()
-            .map_err(io::Error::other)?;
-        // SAFETY: proc_listpids takes and returns sizes in bytes.
-        let bytes = unsafe { libc::proc_listpids(kind, id as u32, pids.as_mut_ptr().cast(), size) };
-        if bytes < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        if bytes < size {
-            pids.truncate(bytes as usize / size_of::<pid_t>());
+        let count = list_into(kind, id, &mut pids)?;
+        if count < pids.len() {
+            pids.truncate(count);
             pids.retain(|p| *p > 1);
             return Ok(pids);
         }
         pids.resize(pids.len() * 2, 0);
     }
+}
+
+pub(super) fn list_into(kind: u32, id: pid_t, pids: &mut [pid_t]) -> io::Result<usize> {
+    let size = size_of_val(pids).try_into().map_err(io::Error::other)?;
+    // Darwin also returns zero on failure. Clear thread-local errno before
+    // the call so an empty result cannot inherit an earlier error.
+    // SAFETY: the slice covers size bytes and __error points to this thread's errno.
+    let (bytes, error) = unsafe {
+        let errno = libc::__error();
+        *errno = 0;
+        let bytes = libc::proc_listpids(kind, id as u32, pids.as_mut_ptr().cast(), size);
+        (bytes, *errno)
+    };
+    if bytes < 0 || (bytes == 0 && error != 0) {
+        return Err(io::Error::from_raw_os_error(error));
+    }
+    Ok(bytes as usize / size_of::<pid_t>())
 }

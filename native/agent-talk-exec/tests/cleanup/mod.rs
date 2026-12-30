@@ -2,6 +2,23 @@ use super::*;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 
+#[cfg(target_os = "macos")]
+#[test]
+fn darwin_distinguishes_failed_enumeration_from_no_children() {
+    let mut child = waiting_child(0);
+    let pid = child.id() as pid_t;
+    let parent = std::process::id() as pid_t;
+    let live = platform::children(parent);
+    let short = platform::list_into(platform::PROC_PPID_ONLY, parent, &mut []);
+    // A previous failure must not turn a genuine empty list into an error.
+    unsafe { *libc::__error() = libc::ENOMEM };
+    let empty = platform::children(pid);
+    child.wait().unwrap();
+    assert!(live.unwrap().contains(&pid));
+    assert_eq!(short.unwrap_err().raw_os_error(), Some(libc::ENOMEM));
+    assert!(empty.unwrap().is_empty());
+}
+
 #[test]
 fn missing_procfs_is_not_an_empty_descendant_list() {
     use std::fs;

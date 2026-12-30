@@ -74,6 +74,30 @@ defmodule AgentTalk.TaskRunTest do
     [workflow: "integrate", task: "verify", preview: digest]
   end
 
+  test "identical commands in another worktree require fresh approval", %{tmp_dir: root} do
+    mise(root, ~s|File.write!("runs", "x", [:append])|)
+
+    [a, b] =
+      for name <- ~w(a b) do
+        dir = Path.join(root, name)
+        File.mkdir!(dir)
+        Fixture.copy(dir)
+        File.cp!(Path.join(root, "mise.toml"), Path.join(dir, "mise.toml"))
+        dir
+      end
+
+    old = File.cd!(a, &approval/0)
+
+    File.cd!(b, fn ->
+      assert Server.call(post(old), []).status == 422
+      refute File.exists?("runs")
+      assert History.list(b) == []
+      assert Server.call(post(approval()), []).status == 303
+      assert File.read!("runs") == "x"
+      assert [%{verdict: "OK"}] = History.list(b)
+    end)
+  end
+
   test "a stale command approval cannot authorize a different task or mise file", %{tmp_dir: root} do
     mise(root, ~s|File.touch!("launched")|)
 

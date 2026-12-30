@@ -23,7 +23,8 @@ defmodule AgentTalk.Command do
           File.exists?(Path.join(root, path)),
           do: {path, Plan.input_file!(root, path)}
 
-    bytes = :erlang.term_to_binary({workflow, name, definition, task, files}, [:deterministic])
+    selection = {Path.expand(root), workflow, name, definition, task, files}
+    bytes = :erlang.term_to_binary(selection, [:deterministic])
     :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
   end
 
