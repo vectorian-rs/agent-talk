@@ -1,27 +1,37 @@
 # Code simplification
 
-A change to the Pi protocol currently affects the same module that starts the process. Running one approved task also builds inputs for other tasks. Opening one attempt loads definitions the page does not show. These are three separate problems. Address them in separate PRs, starting with Pi.
+Submitting one task builds inputs for other tasks, even when execution is blocked. Remove that work first, then simplify Pi stream validation and finally history retrieval. All counts below are fixture-specific observations from `617c2c95286223219310550d88b051b1d8795e52`, not expected gains.
 
-## 1. Isolate the Pi protocol
+## 1. Resolve the plan before assembling the selected input
 
-Keep `Pi.run/3` responsible for process setup, deadlines and cleanup. Move JSONL framing and state transitions to `Pi.Stream`. Separate input, tool and turn checks so each has one set of ordering rules. Let `Pi.Result` interpret the final state, exit status, usage and verdict.
+Execution rebuilds the full preview and then assembles the selected input again. Break the `Input`–`Plan`–`Prerequisites` cycle by separating resolution from assembly and sharing file validation. Keep full previews, dependency, conflict, scope and command checks, including #83’s binding of command approval to the worktree root.
 
-Test the stream without starting a process. Feed the same events in whole lines and split chunks. Check valid and malformed streams, parallel tool completion, ordered results and incomplete output. Retain fake-process tests for arguments, timeout and cleanup. In the browser, approve one fake task and compare its output, trace and verdict with the saved attempt.
+On submission, resolve under the worktree lock and check readiness before assembly. Assemble only the selected task from current source, feedback and evidence. Compare the approval digest before recording or launching. Never trust submitted Markdown or use a global cache.
 
-## 2. Assemble only the selected input at execution
+| Operation | Setup reads | Assemblies | Target assemblies |
+| --- | ---: | ---: | ---: |
+| Status / catalog | 7 / 14 | 0 each | 0 each |
+| Full two-agent preview | 37 | 2 | 2 |
+| Blocked submission / prerequisite confirmation | 37 each | 2 each | 0 each |
+| Stale input | 42 | 3 | 1 |
+| Successful fake execution | 43 | 3 | 1 |
 
-Separate plan resolution from input assembly. Keep dependency and write-conflict checks in plan validation and named command checks in one command policy. Move shared file checks below both resolution and assembly so neither needs to call back into the other.
+Verify the cycle is gone and reduce setup reads separately from strict worktree measurement. For unchanged input, compare exact Markdown, manifest, hashes and stored bytes. In the browser, reject stale approval without side effects, then preview and approve again for exactly one successful fake launch.
 
-Keep the full browser preview. On submission, resolve again under the worktree lock, check readiness and assemble only the selected input with its current feedback and evidence. Never reuse the browser's bytes as authority. Compare the approval digest before recording an attempt.
+## 2. Simplify the Pi protocol
 
-Measure assembly calls and file reads separately for preview and submission. Confirm that changed inputs invalidate approval, while unchanged inputs produce identical Markdown, manifest and persisted bytes. A rejected submission must not start a process.
+`Pi.event/4` scored 48 in cognitive complexity. Seventeen focused tests made 66 Pi calls and 63 native launches. Remove repeated stream and tool checks while keeping process setup, deadlines and cleanup in `Pi.run/3`. Require lower validation complexity and fewer launches for equivalent coverage, not just a file split.
 
-## 3. Read only the evidence a view needs
+Test whole and split streams directly: valid, malformed and incomplete events, optional sections, input and argument identity, parallel completion with ordered results, and provider billing versus estimates. Keep fake-process tests for literal argv, environment isolation, timeout and cleanup. In the browser, compare approved input, output, trace and verdict with stored evidence.
 
-Keep transactions and attempt recording in `History`. Separate summary and detail queries from writes. Keep `Content` responsible for exact bytes and hashes. For detail views, avoid loading unused definitions or fetching the same content twice. Preserve complete evidence access and compatibility with existing databases.
+## 3. Simplify history retrieval
 
-Compare query counts on the same saved attempt. Open history, inspect the result, restart and reopen it. Check original bytes and hashes, missing values versus zero, and an empty project without a database. Reads must not write or start work.
+The list used 2 SQL queries. One detail page used 25, including 20 content queries for 18 distinct hashes. Batch distinct content and skip unused definitions when rendering. Preserve complete evidence for other callers.
 
-## How to decide
+Require fewer detail queries, no duplicate retrieval and no list regression. Compare identical HTML for the exact saved attempt, original bytes and hashes, and missing values versus zero. Check an empty project without creating a SQLite database. Restart and refresh in the browser without writes or reruns.
 
-Give each approved change its own execution plan, tests and independent review. Compare application and test LOC, function complexity and the relevant call counts against that PR's base. A file split alone is not evidence of improvement. Keep the existing interfaces, approval checks, measurement policies and SQLite schema. No new dependencies.
+## Acceptance for each change
+
+Give each change one execution plan and one implementation PR with focused and full offline tests, browser acceptance and independent review. Run fresh, matched before/after measurements on that PR’s actual base and candidate. Report the relevant counts, complexity and application and test LOC without LOC targets.
+
+Preserve public interfaces, dependencies, instrumentation, measurement rules, SQLite schema and the narrow Rust boundary. No unrelated cleanup or change to the MVP feature count.
