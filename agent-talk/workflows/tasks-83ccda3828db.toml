@@ -11,7 +11,7 @@ additional_prompts = []
 [tasks.write-spec]
 executor = "agent"
 output = "On OK, return the complete draft specification as Markdown after the summary. Do not edit files."
-prompt = { file = "prompts/plan/create-specification-from-idea-4e7a59441591.md" }
+prompt = { file = "prompts/plan/create-specification-from-idea-fa5d6ba236f6.md" }
 context = ["evidence"]
 
 [tasks.define-design]

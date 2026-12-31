@@ -38,7 +38,7 @@ Resolve task settings in this order: defaults → pinned task → project overri
 
 ## 3. Task
 
-**Source:** [pinned tasks](../agent-talk/workflows/tasks-aaf89c61943b.toml), one `[tasks.<id>]` table per definition.
+**Source:** [pinned tasks](../agent-talk/workflows/tasks-83ccda3828db.toml), one `[tasks.<id>]` table per definition.
 
 | Field | Contract after resolution |
 | --- | --- |
