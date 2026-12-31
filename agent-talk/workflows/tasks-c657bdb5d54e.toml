@@ -14,9 +14,9 @@ output = "On OK, return the complete draft specification as Markdown after the s
 prompt = { file = "prompts/plan/create-specification-from-idea-fa5d6ba236f6.md" }
 context = ["evidence"]
 
-[tasks.define-design]
+[tasks.review-spec]
 executor = "agent"
-prompt = "Define the feature decisions and shared contracts. Report missing decisions. Do not write code."
+prompt = { file = "prompts/plan/review-specification-04ec45e0f3f2.md" }
 context = ["evidence"]
 
 [tasks.generate-plans]

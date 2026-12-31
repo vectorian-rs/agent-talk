@@ -38,7 +38,7 @@ Resolve task settings in this order: defaults → pinned task → project overri
 
 ## 3. Task
 
-**Source:** [pinned tasks](../agent-talk/workflows/tasks-83ccda3828db.toml), one `[tasks.<id>]` table per definition.
+**Source:** [pinned tasks](../agent-talk/workflows/tasks-c657bdb5d54e.toml), one `[tasks.<id>]` table per definition.
 
 | Field | Contract after resolution |
 | --- | --- |
@@ -72,7 +72,7 @@ files = [{ path = "agent-talk/tooling.md", start = 8, end = 10 }]
 
 ## 4. Workflow
 
-**Source:** [pinned workflows](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml). The top-level `phases` list defines display groups. Each `[workflows.<id>]` references one `phase` and a nonempty ordered `tasks` list of task IDs.
+**Source:** [pinned workflows](../agent-talk/workflows/workflows-e966fbbd5a0c.toml). The top-level `phases` list defines display groups. Each `[workflows.<id>]` references one `phase` and a nonempty ordered `tasks` list of task IDs.
 
 `OK` advances to the next task or completes the workflow. Optional `on_failure` maps a task ID to a local target. Without a route, `ERR` stops the workflow. A correction can return to the same or an earlier step; repeat the affected checks. Optional `recovery` lists tasks outside the normal sequence. Declaring a recovery route does not run it automatically.
 

@@ -5,22 +5,27 @@ An [execution plan](concepts.md#execution-plan) selects workflows and binds inpu
 ## From project to feature
 
 ```text
-Idea + stack + concepts → draft specification → developer review
+Idea + stack + concepts → draft specification → review → developer acceptance
 Approved specification + stack + workflow and task definitions → draft plans
 Reviewed plan → developer approval → attempts and evidence
 ```
 
 Select a name for each idea, for example `mvp`. The executor binds `{name}` in project file selections and write paths to that name for this run only. `idea-mvp.md` leads to `spec-mvp.md` and `execution-plans/mvp/` under `agent-talk/`. Each name has its own set of plans.
 
-For a new specification, give the writer the [idea](../agent-talk/idea-mvp.md), [stack](../agent-talk/stack.md) and [concepts](../agent-talk/concepts.md) as files. Review findings supplement these files; they do not replace them. Keep the existing specification and plans out of an independent generation trial.
+For a new specification, give both the writer and the reviewer the [idea](../agent-talk/idea-mvp.md), [stack](../agent-talk/stack.md) and [concepts](../agent-talk/concepts.md) as files. Review findings supplement these files; they do not replace them. Keep the existing specification and plans out of an independent generation trial.
 
 For an existing approved specification, start with `plan-features`. Include relevant design decisions and contracts. Review the drafts before replacing any active plan.
 
 **Current scope:** Agent workflows need an execution plan to start. Use separate plans for `specify` and `plan-features`. The plans returned by the agent are drafts, not instructions to run them.
 
-Our writer returns the draft as Markdown in the attempt output. It does not write to the worktree. After the workflow ends, review the draft and save only the approved Markdown to `agent-talk/spec-mvp.md`. Start `plan-features` with that file. An `OK` verdict does not approve the document.
+### Review and accept a specification
 
-If review fails, inspect the proposed retry. Our generator requests `previous-output` in its context, so it receives its last draft with the review findings. Approve the correction, then review the replacement set.
+1. Start `specify`. Approve each task separately. If `review-idea` returns `ERR`, resolve its questions before starting a new run.
+2. Inspect the Markdown from `write-spec`. The writer does not edit the project. Approve `review-spec` to check the latest draft against the three sources.
+3. On `ERR`, inspect the findings. For a draft error, approve a correction. The writer receives the rejected draft in the run evidence and the findings as feedback. Review the replacement. If a decision changes a source, start a new run instead.
+4. On `OK`, show the developer the exact reviewed draft and both attempt IDs. Only the developer can accept it. Record the decision with the writer and reviewer IDs in the project change. Save only the accepted Markdown, without the verdict or summary, to `agent-talk/spec-mvp.md` for the MVP.
+
+Keep feature design separate. Start `plan-features` with the accepted file. If plan review fails, the generator receives its last draft through `previous-output` and the review findings as feedback. Inspect and approve the correction, then review the replacement set.
 
 ## Candidate format
 

@@ -67,6 +67,8 @@ for i in ([2] if text_only else [1, 2]):
     reply = 'OK Fixed <draft>.'
     if mode == 'specification':
         reply = 'OK Draft.\n\n# Sample\n\nR1: Show the audience.'
+    if mode == 'revised-specification':
+        reply = 'OK Revised.\n\n# Sample\n\nR1: Show the audience: solo developer.'
     if mode in ('draft-plans', 'revised-plans'):
         audience = 'solo developer' if mode == 'revised-plans' else 'unknown'
         reply = ('OK Draft.\n\n```toml\n[plan]\nid="show"\ngoal="Show ' + audience +

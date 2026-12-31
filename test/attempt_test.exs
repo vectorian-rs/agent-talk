@@ -280,7 +280,7 @@ defmodule AgentTalk.AttemptTest do
     params
   end
 
-  test "our configured workflows preserve the specification and retry the rejected draft", %{
+  test "our configured workflows correct rejected specifications and plans before handoff", %{
     tmp_dir: root
   } do
     File.cp_r!("prompts", Path.join(root, "prompts"))
@@ -303,46 +303,70 @@ defmodule AgentTalk.AttemptTest do
 
       plan.("specify")
       assert post(params("specify.review-idea")).status == 303
+      idea = History.get(root, 1)
+      assert idea.assembled =~ "<idea>"
+      refute idea.assembled =~ "<stack>" or idea.assembled =~ "<concepts>"
       File.write!("scenario", "specification")
       assert post(next_form("specify.write-spec")).status == 303
       writer = History.get(root, 2)
       for source <- ~w(<idea> <stack> <concepts>), do: assert(writer.assembled =~ source)
       assert writer.changes == "" and writer.verdict == "OK"
       refute File.exists?("agent-talk/spec-demo.md")
-      File.write!("scenario", "normal")
-      design = next_form("specify.define-design")
+      assert writer.assembled =~ idea.output
+
+      File.write!("scenario", "negative-review")
+      review_spec = next_form("specify.review-spec")
       File.write!("agent-talk/concepts.md", "changed")
-      assert post(design).status == 422
+      assert post(review_spec).status == 422
       File.write!("agent-talk/concepts.md", "<concepts>")
-      assert post(design).status == 303
-      assert History.get(root, 3).assembled =~ writer.output
+      assert post(review_spec).status == 303
+      rejected = History.get(root, 3)
+      assert rejected.verdict == "ERR" and rejected.assembled =~ writer.output
+
+      File.write!("scenario", "revised-specification")
+      assert post(next_form("specify.write-spec")).status == 303
+      revised = History.get(root, 4)
+      assert revised.trigger == 3 and revised.feedback == rejected.output
+      assert revised.assembled =~ writer.output and revised.assembled =~ rejected.output
+      assert revised.output != writer.output
+      File.write!("scenario", "normal")
+      assert post(next_form("specify.review-spec")).status == 303
+      reviewed = History.get(root, 5)
+      assert reviewed.verdict == "OK" and reviewed.assembled =~ revised.output
+
+      for attempt <- [rejected, revised, reviewed] do
+        assert attempt.changes == ""
+        for source <- ~w(<idea> <stack> <concepts>), do: assert(attempt.assembled =~ source)
+      end
+
       assert get(@progress).resp_body =~ "Workflow complete"
+      refute File.exists?("agent-talk/spec-demo.md")
 
       # Simulate the developer selecting the Markdown, not the verdict line.
-      [_, spec] = String.split(writer.output, "\n\n", parts: 2)
+      [_, spec] = String.split(revised.output, "\n\n", parts: 2)
       File.write!("agent-talk/spec-demo.md", spec)
       plan.("plan-features")
       generate = "plan-features.generate-plans"
       review = "plan-features.review-plans"
       File.write!("scenario", "draft-plans")
       assert post(params(generate)).status == 303
-      draft = History.get(root, 4)
+      draft = History.get(root, 6)
       assert draft.assembled =~ spec and draft.assembled =~ "blocked_by"
       refute draft.assembled =~ "## Context: previous-output"
       File.write!("scenario", "negative-review")
       assert post(next_form(review, 2)).status == 303
-      failure = History.get(root, 5)
+      failure = History.get(root, 7)
       assert failure.verdict == "ERR" and failure.assembled =~ draft.output
       File.write!("scenario", "revised-plans")
       assert post(next_form(generate, 2)).status == 303
-      retry = History.get(root, 6)
-      assert retry.trigger == 5 and retry.feedback == failure.output
+      retry = History.get(root, 8)
+      assert retry.trigger == 7 and retry.feedback == failure.output
       assert retry.assembled =~ draft.output and retry.assembled =~ failure.output
       assert retry.assembled =~ "## Context: previous-output (data)"
       refute retry.assembled =~ writer.output
       File.write!("scenario", "normal")
       assert post(next_form(review, 2)).status == 303
-      assert History.get(root, 7).assembled =~ retry.output
+      assert History.get(root, 9).assembled =~ retry.output
       assert get("/plans?spec=demo&plan=demo&run=2").resp_body =~ "Workflow complete"
       assert File.read!("agent-talk/spec-demo.md") == spec
       [_, toml, _] = String.split(retry.output, ["```toml\n", "```"])
