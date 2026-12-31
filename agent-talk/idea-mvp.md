@@ -1,18 +1,36 @@
 # Agent Talk
 
-A solo developer must move results between agent sessions and decide what to run next. When a check fails overnight, the developer needs to know where work stopped and why.
+## Problem
 
-Agent Talk runs project-defined workflows and records the evidence needed to improve them. Projects can reuse tasks and workflows, change their defaults and route feedback across workflows without changing Agent Talk.
+A solo developer moves results between agent sessions, decides what to run next and explains failures to the next agent. Work stops when the developer is unavailable. Even when a change to a prompt or tool appears to help, the developer may not know whether the agent did better or the task was easier.
+
+## Desired outcome
+
+The developer resolves open questions with an agent during working hours, approves work that can proceed unattended and returns to the next decision. Agent Talk runs project-defined workflows and records enough evidence to recover from failures and test which changes improve agent performance.
 
 ## First version
 
-- **Prepare together.** Resolve questions with an agent. Inspect the inputs, expected outputs, dependencies and limits before approving one attempt or a larger plan.
-- **Run unattended.** Pass selected outputs to dependent tasks. Run independent tasks up to the configured limit. Stop when the work finishes, a task fails or a decision needs the developer.
-- **Resume with feedback.** Inspect the failure, approve a correction and continue in the same worktree. Keep completed work and repeat the checks affected by the correction.
-- **Learn from attempts.** Use the browser, CLI or local API to inspect progress. Compare exact inputs, prompt versions, outputs, findings, changes, time and available usage data across attempts.
+- **Configure a project.** Reuse tasks and workflows. Choose inputs, tools, guidance, checks and measurements for each project without changing Agent Talk.
+- **Collaborate with an operator.** Start an interactive agent session to manage configured work or investigate an open question directly. A conversation does not require a workflow.
+- **Approve work.** Inspect inputs, expected outputs, dependencies, permissions and limits. Approve one attempt or a larger execution plan.
+- **Run unattended.** Pass selected outputs to dependent tasks. Run independent tasks up to the approved limit. Stop starting tasks on failure or when a decision is needed. Otherwise continue to completion.
+- **Inspect and resume.** Use the browser or CLI directly, or ask the operator to use the local API. Route findings within or across workflows. Approve a correction in the same worktree, keep unrelated completed work and repeat affected checks.
+- **Evaluate changes.** Compare verified outcomes against the exact inputs, prompt versions, tools, outputs, findings, file changes, elapsed time and available usage data for each attempt.
 
 ## What success looks like
 
-A check rejects a draft overnight. No dependent task starts. In the morning, the developer can recover the exact draft and findings, approve a correction and see the repeated check pass. The failed and successful checks remain available for comparison without external logs.
+### Recover overnight work
 
-The project decides what constitutes a good draft. Automatic optimization is outside the MVP.
+A check rejects a draft overnight. No dependent task starts. In the morning, the developer retrieves the exact draft and findings without external logs, approves a correction and sees the repeated check pass. Both attempts remain available. The developer decides whether to accept the draft.
+
+### Test a change to tooling guidance
+
+The developer repeats the same assignments with and without project guidance. The starting revision, model, effort, available tools and checks stay fixed. The developer can compare first-pass success, retries and time to pass verification, including which assignments never passed.
+
+### Turn research into a workflow
+
+The developer and operator investigate a recurring problem without creating a run. At the developer’s request, they define a reusable workflow and submit it for review in a pull request. Publishing the proposal does not start the workflow.
+
+## Outside the first version
+
+Automatic optimization is out of scope. The developer decides which changes to adopt.
