@@ -118,14 +118,26 @@ defmodule AgentTalk.Plan do
     end
   end
 
+  def mise_files(root, task) do
+    dirs =
+      case task["command"] do
+        ["mise", "-C", dir | _] -> Enum.scan(Path.split(dir), &Path.join(&2, &1))
+        _ -> []
+      end
+
+    # mise also loads ancestor configurations for component commands.
+    for dir <- ["" | dirs],
+        path = Path.join(dir, "mise.toml"),
+        File.exists?(Path.join(root, path)),
+        do: path
+  end
+
   defp snapshots(root, settings, spec, tasks) do
     mise =
-      for {_, %{"executor" => "command", "command" => args}} <- tasks, uniq: true do
-        case args do
-          ["mise", "-C", dir | _] -> Path.join(dir, "mise.toml")
-          _ -> "mise.toml"
-        end
-      end
+      for {_, %{"executor" => "command"} = task} <- tasks,
+          path <- mise_files(root, task),
+          uniq: true,
+          do: path
 
     required = ["agent-talk.toml" | Map.values(settings["definitions"]) ++ mise]
     docs = ["agent-talk/stack.md", "agent-talk/idea-#{spec}.md", "agent-talk/spec-#{spec}.md"]

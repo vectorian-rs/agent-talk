@@ -10,19 +10,7 @@ defmodule AgentTalk.Command do
   end
 
   defp digest(root, workflow, name, {definition, task}) do
-    dirs =
-      case task["command"] do
-        ["mise", "-C", dir | _] -> Enum.scan(Path.split(dir), &Path.join(&2, &1))
-        _ -> []
-      end
-
-    # mise also loads ancestor configurations for component commands.
-    files =
-      for dir <- ["" | dirs],
-          path = Path.join(dir, "mise.toml"),
-          File.exists?(Path.join(root, path)),
-          do: {path, Plan.input_file!(root, path)}
-
+    files = for path <- Plan.mise_files(root, task), do: {path, Plan.input_file!(root, path)}
     selection = {Path.expand(root), workflow, name, definition, task, files}
     bytes = :erlang.term_to_binary(selection, [:deterministic])
     :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
@@ -35,17 +23,18 @@ defmodule AgentTalk.Command do
       unless approval == :direct or approval == digest(root, workflow, name, resolved),
         do: raise(ArgumentError, "Command changed. Reload project status and review again.")
 
-      before = Measurements.snapshot(root)
-
-      History.record!(root, workflow, name, definition, task, fn ->
-        start = System.monotonic_time(:millisecond)
-        deadline = start + task["timeout_seconds"] * 1000
-        {status, code, reason, output} = launch(root, task["command"], deadline)
-        elapsed = System.monotonic_time(:millisecond) - start
-        changes = Measurements.changes(before, Measurements.snapshot(root))
-        {status, code, reason, output, elapsed, changes}
-      end)
+      History.record!(root, workflow, name, definition, task, fn -> execute(root, task) end)
     end)
+  end
+
+  def execute(root, task) do
+    before = Measurements.snapshot(root)
+    start = System.monotonic_time(:millisecond)
+    deadline = start + task["timeout_seconds"] * 1000
+    {status, code, reason, output} = launch(root, task["command"], deadline)
+    elapsed = System.monotonic_time(:millisecond) - start
+    changes = Measurements.changes(before, Measurements.snapshot(root))
+    {status, code, reason, output, elapsed, changes}
   end
 
   defp launch(root, ["mise" | args], deadline) do

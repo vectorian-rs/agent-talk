@@ -263,6 +263,110 @@ defmodule AgentTalk.AttemptTest do
 
   defp get(path), do: Plug.Test.conn(:get, @url <> path) |> Server.call([])
 
+  @progress "/plans?spec=demo&plan=demo&run=1"
+
+  defp next_form(task) do
+    page = get(@progress)
+    assert page.status == 200
+    assert page.resp_body =~ "Workflow run #1"
+    [form] = Regex.scan(~r/<form .*?<\/form>/s, page.resp_body) |> List.flatten()
+
+    params =
+      for [_, key, value] <- Regex.scan(~r/name="(\w+)" value="([^"]+)"/, form),
+          into: %{},
+          do: {key, value}
+
+    assert params["task"] == task
+    params
+  end
+
+  test "one approved workflow carries failed checks and review findings through fresh attempts",
+       %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      File.write!("mise", """
+      #!/bin/sh
+      test "$*" = 'run verify' || exit 9
+      if test "$(wc -l < drafts/report)" -lt 2; then echo 'Missing <version>'; exit 2; fi
+      echo 'Version matches'
+      """)
+
+      File.chmod!("mise", 0o700)
+      System.put_env("PATH", root <> ":" <> System.fetch_env!("PATH"))
+      assert post(params(@id)).status == 303
+      assert get("/attempts/1").resp_body =~ "/plans?spec=demo&amp;plan=demo&amp;run=1"
+      verify = next_form("build.verify")
+      assert post(Map.put(verify, "task", "build.review-code")).status == 422
+      assert post(Map.put(verify, "run", "99")).status == 422
+      assert post(Map.put(verify, "feedback", "invented")).status == 400
+      File.write!("mise.toml", "\n# drift", [:append])
+      assert post(verify).status == 422
+      File.write!("mise.toml", "[tasks.verify]\nrun='false'")
+      assert length(History.list(root)) == 1
+      assert post(verify).status == 303
+      failure = History.get(root, 2)
+      assert failure.code == 2 and failure.verdict == "ERR"
+      page = get(@progress).resp_body
+      assert page =~ "Retry with findings" and page =~ "Missing &lt;version&gt;"
+      assert post(next_form(@id)).status == 303
+      correction = History.get(root, 3)
+      assert correction.trigger == 2 and correction.feedback == failure.output
+      assert correction.assembled =~ failure.output
+      assert post(verify).status == 422
+      assert post(next_form("build.verify")).status == 303
+      File.write!("scenario", "negative-review")
+      assert post(next_form("build.review-code")).status == 303
+      review = History.get(root, 5)
+      assert review.verdict == "ERR" and review.changes == ""
+      assert review.assembled =~ "+updated" and review.assembled =~ "Version matches"
+
+      assert review.assembled =~ "Missing <version>" and
+               review.assembled =~ "Acceptance criteria:"
+
+      File.write!("scenario", "normal")
+      assert post(next_form(@id)).status == 303
+      assert History.get(root, 6).feedback == review.output
+      assert post(next_form("build.verify")).status == 303
+      assert post(next_form("build.review-code")).status == 303
+      done = get(@progress).resp_body
+      assert done =~ "Workflow complete"
+      refute done =~ "<form"
+      attempts = Enum.map(1..8, &History.get(root, &1))
+      assert Enum.map(attempts, & &1.count) == [1, 1, 2, 2, 1, 3, 3, 2]
+      assert Enum.map(attempts, & &1.verdict) == ~w(OK ERR OK OK ERR OK OK OK)
+      assert Enum.all?(attempts, &(&1.run == 1 and &1.plan.run == 1 and &1.worktree == root))
+      assert length(History.list(root)) == 8
+    end)
+  end
+
+  test "a check with no output still supplies the failed task and exit code", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      File.write!("mise", "#!/bin/sh\nexit 7\n")
+      File.chmod!("mise", 0o700)
+      System.put_env("PATH", root <> ":" <> System.fetch_env!("PATH"))
+      assert post(params(@id)).status == 303
+      assert post(next_form("build.verify")).status == 303
+      assert get(@progress).resp_body =~ "build.verify failed with exit code 7 and no output."
+    end)
+  end
+
+  test "stop at the configured attempt limit, with no automatic retry", %{tmp_dir: root} do
+    File.cd!(root, fn ->
+      File.write!(@plan, ~s(\non_failure={review-idea="check.review-idea"}\n), [:append])
+      File.write!("scenario", "negative-review")
+      task = "check.review-idea"
+      assert post(params(task)).status == 303
+      assert post(next_form(task)).status == 303
+      third = next_form(task)
+      assert post(third).status == 303
+      assert get(@progress).resp_body =~ "Attempt limit reached for check.review-idea"
+      assert post(third).status == 422
+      assert length(History.list(root)) == 3
+      assert post(params(task)).status == 303
+      assert %{run: 2, count: 1, plan: %{run: 2}} = History.get(root, 4)
+      assert get(@progress <> "x").status == 422
+    end)
+  end
+
   test "approved preview, dirty before-image, durable evidence and repeatable GET", %{
     tmp_dir: root
   } do

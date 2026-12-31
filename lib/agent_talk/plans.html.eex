@@ -66,6 +66,21 @@
         <ol><%= for check <- plan["acceptance"] do %><li><%= html_escape(check) %></li><% end %></ol>
       </details>
     </section>
+    <% progress = preview[:progress] %>
+    <%= if progress do %>
+      <section class="preview">
+        <div class="heading">
+          <h2>Workflow run #<%= hd(progress.attempts).run %> · <%= escaped(hd(progress.attempts).workflow) %></h2>
+          <p>Plan run #<%= progress.run %> · <%= escaped(preview.root) %></p>
+        </div>
+        <ol>
+          <%= for a <- progress.attempts do %>
+            <li><a href="/attempts/<%= a.id %>"><%= escaped(a.task) %> · Attempt <%= a.count %> · <%= escaped(a.verdict || "Running") %></a> · <%= duration(a.ms) %></li>
+          <% end %>
+        </ol>
+        <p><strong><%= escaped(progress.status) %></strong><%= if progress.next do %>: <a href="#next"><%= escaped(progress.next) %></a><% end %></p>
+      </section>
+    <% end %>
     <section class="steps">
       <div class="heading">
         <h2>Tasks</h2>
@@ -74,7 +89,8 @@
       <div class="contents">
         <%= for id <- preview.order do %>
           <% task = preview.tasks[id] %>
-          <details class="task">
+          <% next = progress && progress.next == id %>
+          <details class="task"<%= if next, do: ~s( id="next" open) %>>
             <summary>
               <span>Task: <strong><%= html_escape(id) %></strong><%= if task["recovery"], do: " · Recovery only" %>
                 <small>
@@ -89,7 +105,7 @@
               </span>
             </summary>
             <%= render_fields.(plan_fields(task)) %>
-            <%= if task["executor"] == "agent" do %>
+            <%= if task["executor"] == "agent" and (!progress || next) do %>
               <details>
                 <summary>Preview input</summary>
                 <%= case preview.inputs[id] do %>
@@ -113,20 +129,26 @@
                       </ol>
                     </details>
                     <pre style="white-space: pre-wrap"><%= html_escape(input.markdown) |> String.replace("\r", "&#13;") %></pre>
-                    <%= if reason = AgentTalk.Attempt.blocked(preview,id) do %>
-                      <p class="blocked"><%= html_escape(reason) %></p>
-                    <% else %>
-                      <p>Worktree: <%= html_escape(preview.root) %></p>
-                      <form method="post" action="/run">
-                        <input type="hidden" name="spec" value="<%= html_escape(preview.spec) %>">
-                        <input type="hidden" name="plan" value="<%= html_escape(plan["id"]) %>">
-                        <input type="hidden" name="task" value="<%= html_escape(id) %>">
-                        <input type="hidden" name="preview" value="<%= AgentTalk.Attempt.digest(preview,id,input) %>">
-                        <button type="submit">Run task</button>
-                      </form>
-                    <% end %>
                 <% end %>
               </details>
+            <% end %>
+            <%= if !progress || next do %>
+              <%= if reason = AgentTalk.Attempt.blocked(preview,id) do %>
+                <p class="blocked"><%= escaped(reason) %></p>
+              <% else %>
+                <%= if task["executor"] == "command" or match?({:ok, _}, preview.inputs[id]) do %>
+                  <% input = if preview.inputs[id], do: elem(preview.inputs[id],1) %>
+                  <p>Worktree: <%= escaped(preview.root) %></p>
+                  <form method="post" action="/run">
+                    <%= if progress do %><input type="hidden" name="run" value="<%= progress.run %>"><% end %>
+                    <input type="hidden" name="spec" value="<%= escaped(preview.spec) %>">
+                    <input type="hidden" name="plan" value="<%= escaped(plan["id"]) %>">
+                    <input type="hidden" name="task" value="<%= escaped(id) %>">
+                    <input type="hidden" name="preview" value="<%= AgentTalk.Attempt.digest(preview,id,input) %>">
+                    <button type="submit"><%= if progress && progress.feedback, do: "Retry with findings", else: "Run task" %></button>
+                  </form>
+                <% end %>
+              <% end %>
             <% end %>
           </details>
         <% end %>

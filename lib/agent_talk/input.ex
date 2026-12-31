@@ -11,8 +11,8 @@ defmodule AgentTalk.Input do
             |> hd()
             |> String.trim()
 
-  def preview(plan, id) do
-    {:ok, assemble!(plan, id)}
+  def preview(plan, id, opts \\ []) do
+    {:ok, assemble!(plan, id, opts)}
   rescue
     error in [ArgumentError, File.Error] -> {:error, Exception.message(error)}
   end
