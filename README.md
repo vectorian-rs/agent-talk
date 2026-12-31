@@ -6,6 +6,12 @@ For example, run the same tasks with and without project tooling guidance. Keep 
 
 Run `mix deps.get` and `mix agent_talk.status --web` to inspect plans, run one approved task and review its evidence. Mix builds the native process helper with Rust 1.87+ and Cargo. See the [stack](agent-talk/stack.md) for prerequisites.
 
+## Work with an operator
+
+You can use the browser directly or start an interactive agent session with the [operator prompt](prompts/operator/operate-agent-talk-ddceab74a9b1.md). Give the operator a goal, not a workflow name. For example: “Find out why attempt 42 failed. Show me the evidence before proposing a retry.”
+
+The operator can also research a question or prepare a workflow change with you outside Agent Talk. Only configured executions create attempts. The [operator guide](docs/README.md#operator-session) explains the planned API and CLI and what to do when they are unavailable.
+
 ## How we use Agent Talk for feature development
 
 ```text
@@ -67,6 +73,7 @@ The [specification](agent-talk/spec-mvp.md#open-questions) lists unresolved deci
 ## Reference
 
 - [Product overview](docs/README.md) · [MVP idea](agent-talk/idea-mvp.md) · [Project stack](agent-talk/stack.md)
+- [Configuration and evidence schemas](docs/schemas.md) · [Project tooling](agent-talk/tooling.md)
 - [Plan format and controls](docs/plans.md) · [Instrumentation](docs/instrumentation.md)
 - [Login workflow diagram](docs/agent-talk.svg) · [Architecture](docs/architecture.svg)
 
