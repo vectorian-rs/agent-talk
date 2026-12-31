@@ -1,10 +1,12 @@
 # Agent Talk
 
-Agent Talk coordinates development tasks and records what happened on each attempt. A developer can see which check failed, what the agent received and whether a retry helped.
+Agent Talk runs project-defined workflows and records each attempt’s inputs, outputs, verdict and execution time. You can use these records to investigate failures and test which changes improve agent performance.
+
+For example, run the same tasks with and without project tooling guidance. Keep the starting revision, model, available tools and acceptance checks fixed. Compare how often the first attempt passes, how many retries are needed and how long it takes to pass verification.
 
 Run `mix deps.get` and `mix agent_talk.status --web` to inspect plans, run one approved task and review its evidence. Mix builds the native process helper with Rust 1.87+ and Cargo. See the [stack](agent-talk/stack.md) for prerequisites.
 
-## Define once, use per feature
+## How we use Agent Talk for feature development
 
 ```text
 Pinned definitions + project overrides      Spec + stack + contracts
