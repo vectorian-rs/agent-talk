@@ -6,13 +6,13 @@ For an agent, start a fresh session. Assemble **one Markdown input** in this ord
 
 1. **Instructions** — join the optional `additional_prompts` in order, then append the required `prompt`. Separate instructions with a blank line. Use strings verbatim and resolve `{ file }` to a complete, verified Markdown file. Reject blank instructions.
 2. **Assignment** — include the goal, applicable acceptance criteria and `write_paths`. State when the task is read-only.
-3. **Context** — label each selection with its path and range, then fence its exact text as data. Use a fence longer than any matching run in the text. Append only the requested `context` sections, in order, as data.
+3. **Context** — label each selection with its path and range, then fence its exact text as data. Use a fence longer than any matching run in the text. Append the requested `context` sections in order. On correction, `previous-output` includes the most recent output of the same task in this run. Omit it on the first attempt.
 4. **Feedback** — on a retry, include the findings from the check that triggered it. Omit the previous conversation.
 5. **Result** — request `OK` or `ERR` and a one-sentence summary first. Include the selected [output contract](plans.md#candidate-format) when specified. Otherwise leave the remaining report to the prompt.
 
 Store large values once in SQLite, keyed by the SHA-256 hash of their exact bytes. Keep the plan revision, prompts, assembled input, feedback, output, tool traces and diff as separate values. Reference them by hash from each attempt.
 
-Snapshot the project configuration, pinned definitions and source inputs used by the run. In this project, those inputs can include the idea, stack, concepts and specification. Hash each resolved workflow and task definition separately. Store revisions by content hash, not filename.
+Snapshot the project configuration, pinned definitions and declared whole-file inputs for the run. Keep range selections in the attempt input. In this project, those inputs can include the idea, stack, concepts and specification. Hash each resolved workflow and task definition separately. Store revisions by content hash, not filename.
 
 Keep an ordered manifest of input components with byte offsets and hashes. Record the ordered prompt hashes separately from the assembled input hash. Changing files or feedback does not change prompt identity.
 

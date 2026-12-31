@@ -20,7 +20,7 @@ Pinned definitions + project overrides      Spec + stack + contracts
                    approved run → attempts → evidence
 ```
 
-[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-d4a2cc8c4a68.toml) and [tasks](agent-talk/workflows/tasks-aff02e27857f.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
+[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-d4a2cc8c4a68.toml) and [tasks](agent-talk/workflows/tasks-aaf89c61943b.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
 
 | Phase | Workflow | Steps |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ An agent task can use [one prompt or several](docs/concepts.md#task). The execut
 Each idea has its own spec and set of execution plans. Several sets can progress in parallel with the same workflow and task definitions.
 
 ```text
-agent-talk/idea-mvp.md → agent-talk/spec-mvp.md → agent-talk/execution-plans/mvp/
+Idea + Stack + Concepts → reviewed specification → reviewed execution plans
 ```
 
 Start with [01-project-status.toml](agent-talk/execution-plans/mvp/01-project-status.toml). The [first feature](agent-talk/design/mvp/project-status.md) shows the project configuration before any task runs. See the [manual run](agent-talk/runs/mvp/project-status/README.md).

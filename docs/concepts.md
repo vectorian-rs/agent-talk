@@ -23,7 +23,7 @@ A task produces an output and a verdict. The workflow uses the verdict to contin
 
 ## Where definitions live
 
-[Project configuration](../agent-talk.toml) selects the [task](../agent-talk/workflows/tasks-aff02e27857f.toml) and [workflow](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) definitions and supplies defaults and overrides.
+[Project configuration](../agent-talk.toml) selects the [task](../agent-talk/workflows/tasks-aaf89c61943b.toml) and [workflow](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) definitions and supplies defaults and overrides.
 Each pin includes the first 12 hexadecimal characters of the file’s SHA-256 hash. Update the pin when the file changes.
 
 Our project groups workflows into phases for display. Dependencies determine what can start, not phase names.
@@ -51,6 +51,8 @@ Task
 An agent receives one or more prompts and the selected inputs in one fresh session. A command task runs an approved command.
 
 An artifact is an output another task can use, such as a Markdown report. The task describes the expected output. The attempt records the actual result.
+
+For agents, `output` is plain text describing the expected result, not a built-in format name. Use `context = ["previous-output"]` to include the last result from the same task in this run. The first attempt has no previous output.
 
 ## Workflow
 

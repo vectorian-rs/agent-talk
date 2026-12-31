@@ -1,6 +1,6 @@
 [definitions]
 workflows = "agent-talk/workflows/workflows-d4a2cc8c4a68.toml"
-tasks = "agent-talk/workflows/tasks-aff02e27857f.toml"
+tasks = "agent-talk/workflows/tasks-aaf89c61943b.toml"
 
 [defaults]
 harness = "pi"
@@ -22,7 +22,11 @@ files = [{ path = "agent-talk/idea-{name}.md" }]
 
 [tasks.write-spec]
 additional_prompts = [{ file = "prompts/docs/write-documentation-ste-9ea55ac35402.md" }]
-write_paths = ["agent-talk/spec-{name}.md"]
+files = [
+  { path = "agent-talk/idea-{name}.md" },
+  { path = "agent-talk/stack.md" },
+  { path = "agent-talk/concepts.md" }
+]
 
 [tasks.define-design]
 files = [{ path = "agent-talk/stack.md" }]

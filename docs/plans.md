@@ -18,19 +18,13 @@ For an existing approved specification, start with `plan-features`. Include rele
 
 **Current scope:** Agent workflows need an execution plan to start. Use separate plans for `specify` and `plan-features`. The plans returned by the agent are drafts, not instructions to run them.
 
-For an isolated trial, add this selection to the existing `[tasks.write-spec]` override in the trial copy of `agent-talk.toml`:
+Our writer returns the draft as Markdown in the attempt output. It does not write to the worktree. After the workflow ends, review the draft and save only the approved Markdown to `agent-talk/spec-mvp.md`. Start `plan-features` with that file. An `OK` verdict does not approve the document.
 
-```toml
-files = [{ path = "agent-talk/idea-{name}.md" }, { path = "agent-talk/stack.md" }, { path = "agent-talk/concepts.md" }]
-```
-
-Set `write_paths = { write-spec = ["draft.md"] }` under `[workflows.specify]` in the trial plan. Ask the writer to save the draft there. The runner treats `spec-mvp.md` as a fixed input. Creating or changing it during the workflow prevents the next task from starting.
-
-After the workflow ends, review the draft. Copy only the approved text to `agent-talk/spec-mvp.md` before starting `plan-features`. An `OK` verdict does not approve the document.
+If review fails, inspect the proposed retry. Our generator requests `previous-output` in its context, so it receives its last draft with the review findings. Approve the correction, then review the replacement set.
 
 ## Candidate format
 
-For `output = "execution-plans"`, the executor supplies this contract with the input. Return `OK` and a summary, followed by one fenced `toml` block per feature. On `ERR`, report the affected feature and missing inputs. Never replace an approved revision with an unreviewed output.
+The `generate-plans` task defines its expected result in `output`. Return `OK` and a summary, followed by one fenced `toml` block per feature. On `ERR`, report the affected feature and missing inputs. Never replace an approved revision with an unreviewed output.
 
 Each block represents one feature. Use `[plan]` for the first four rows and `[workflows.<id>]` for each instance. See [project status](../agent-talk/execution-plans/mvp/01-project-status.toml) for one workflow and [user login](../examples/user-login/execution-plan.toml) for several.
 
