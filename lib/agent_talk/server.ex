@@ -42,8 +42,10 @@ defmodule AgentTalk.Server do
       params when map_size(params) == 0 ->
         plans(conn, root, 200, {:catalog, Plan.catalog!(root)})
 
-      %{"spec" => spec, "plan" => id} when is_binary(spec) and is_binary(id) ->
-        plans(conn, root, 200, {:preview, Plan.preview!(root, spec, id)})
+      %{"spec" => spec, "plan" => id} = params when is_binary(spec) and is_binary(id) ->
+        preview = Plan.preview!(root, spec, id)
+        run = params["run"]
+        plans(conn, root, 200, {:preview, AgentTalk.Runs.preview!(preview, run)})
 
       _ ->
         plans(conn, root, 400, {:error, "Choose a spec and a plan."})
@@ -94,6 +96,9 @@ defmodule AgentTalk.Server do
 
   defp run([{"plan", plan}, {"preview", digest}, {"spec", spec}, {"task", id}]),
     do: AgentTalk.Attempt.run!(File.cwd!(), spec, plan, id, digest)
+
+  defp run([{"plan", plan}, {"preview", digest}, {"run", run}, {"spec", spec}, {"task", id}]),
+    do: AgentTalk.Attempt.run!(File.cwd!(), spec, plan, id, digest, plan_run: run)
 
   defp run(_), do: :invalid
 

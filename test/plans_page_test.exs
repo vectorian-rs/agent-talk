@@ -23,7 +23,7 @@ defmodule AgentTalk.PlansPageTest do
     catalog = get("/plans")
     assert catalog =~ "Spec: mvp"
     assert catalog =~ ~s(href="/plans?spec=mvp&amp;plan=plan-preview")
-    assert catalog =~ "workflow-runs<small>Blocked</small>"
+    assert catalog =~ "review-artifacts<small>Blocked</small>"
 
     page = get("/plans?spec=mvp&plan=plan-preview")
     assert page =~ "Plan: plan-preview"
@@ -38,7 +38,7 @@ defmodule AgentTalk.PlansPageTest do
     assert page =~ "mise run verify"
     assert page =~ ~r/SHA-256: [a-f0-9]{64}/
     assert page =~ ~s(href="/plans">← All execution plans)
-    assert get("/plans?spec=mvp&plan=workflow-runs") =~ "Decide whether start includes approval"
+    assert get("/plans?spec=mvp&plan=review-artifacts") =~ "Decide which Markdown is accepted"
     assert Server.call(Plug.Test.conn(:post, "/plans"), []).status == 404
   end
 

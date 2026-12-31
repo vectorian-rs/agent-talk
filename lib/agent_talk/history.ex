@@ -336,6 +336,32 @@ defmodule AgentTalk.History do
   @keys ~w(id run workflow start task count time status verdict ms)a
   @from " FROM executions e JOIN workflow_runs r ON r.id=e.workflow_run_id "
 
+  def progress(root, run) do
+    read(root, [], fn db ->
+      if table?(db, "plan_attempts") do
+        sql =
+          @summary <>
+            ",r.worktree,e.reason,e.exit_code,output.data,diff.data" <>
+            @from <>
+            """
+            JOIN plan_attempts a ON a.execution_id=e.id
+            LEFT JOIN content output ON output.hash=e.output_hash
+            LEFT JOIN content diff ON diff.hash=a.diff_hash
+            WHERE a.plan_run_id=? ORDER BY e.id
+            """
+
+        keys = @keys ++ ~w(worktree reason code output diff)a
+
+        for row <- query(db, sql, [run]) do
+          attempt = Map.new(Enum.zip(keys, row))
+          %{attempt | task: attempt.workflow <> "." <> attempt.task}
+        end
+      else
+        []
+      end
+    end)
+  end
+
   def list(root) do
     read(root, [], fn db ->
       for row <- query(db, @summary <> @from <> "ORDER BY e.id DESC", []),

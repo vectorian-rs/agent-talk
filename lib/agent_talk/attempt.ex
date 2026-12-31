@@ -1,12 +1,16 @@
 defmodule AgentTalk.Attempt do
-  alias AgentTalk.{Content, History, Input, Measurements, Pi, Plan}
+  alias AgentTalk.{Command, Content, History, Input, Measurements, Pi, Plan, Runs}
 
   def blocked(preview, id) do
     task = preview.tasks[id]
+    progress = preview[:progress]
 
     cond do
-      task["executor"] != "agent" ->
-        "Select an agent task."
+      is_nil(task) ->
+        "Unknown task."
+
+      progress && progress.next != id ->
+        "Not the next task in this workflow."
 
       task["recovery"] ->
         "Recovery only."
@@ -14,8 +18,14 @@ defmodule AgentTalk.Attempt do
       preview.plan["blocked_by"] != [] ->
         "Resolve plan blockers first."
 
-      task["depends_on"] != [] or Enum.any?(preview.prerequisites, & &1.reason) ->
+      is_nil(progress) and task["depends_on"] != [] ->
+        "Prerequisite tasks: " <> Enum.join(task["depends_on"], ", ")
+
+      Enum.any?(preview.prerequisites, & &1.reason) ->
         "Prerequisite completion cannot be confirmed."
+
+      task["executor"] == "command" ->
+        nil
 
       task["harness"] != "pi" or task["effort"] not in ~w(off minimal low medium high xhigh max) or
           not valid_model?(task["model"]) ->
@@ -37,9 +47,9 @@ defmodule AgentTalk.Attempt do
         preview.prerequisites,
         preview.files,
         preview.workflows,
-        id,
-        input.sha256,
-        input.manifest
+        if(preview[:progress], do: [id, preview.progress.run, preview.progress.last], else: id),
+        input && input.sha256,
+        input && input.manifest
       ])
 
     :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
@@ -49,29 +59,40 @@ defmodule AgentTalk.Attempt do
     tree = Keyword.get(opts, :worktree, root)
 
     History.exclusive(tree, fn ->
-      preview = Plan.preview!(tree, spec, plan, root)
+      preview = Plan.preview!(tree, spec, plan, root) |> Runs.attach!(opts[:plan_run])
       if reason = blocked(preview, id), do: raise(ArgumentError, reason)
-      input = Input.assemble!(preview, id, opts)
+      task = preview.tasks[id]
+      opts = options(preview, task, opts)
+      input = if task["executor"] == "agent", do: Input.assemble!(preview, id, opts)
 
       unless digest(preview, id, input) == approved,
         do: raise(ArgumentError, "Input or revision changed. Preview again.")
 
-      snapshot = Map.merge(preview, %{project: Path.expand(root), id: plan})
-
-      run =
-        if opts[:run],
-          do: History.confirm_plan!(root, opts[:run], snapshot),
-          else: History.start_plan!(root, snapshot)
-
-      task = preview.tasks[id]
+      run = plan_run(root, preview, opts[:run])
       workflow = task["workflow"]
       name = String.replace_prefix(id, workflow <> ".", "")
 
       History.record_plan!(root, run, workflow, name, evidence(preview.root, input, opts), fn ->
-        execute(preview.root, task, input.markdown)
+        execute(preview.root, task, input)
       end)
     end)
   end
+
+  defp options(%{progress: progress}, task, _), do: Runs.options(progress, task)
+  defp options(_, _, opts), do: opts
+
+  defp plan_run(_, %{progress: progress}, _), do: progress.run
+
+  defp plan_run(root, preview, run) do
+    snapshot = Map.merge(preview, %{project: Path.expand(root), id: preview.plan["id"]})
+
+    if run,
+      do: History.confirm_plan!(root, run, snapshot),
+      else: History.start_plan!(root, snapshot)
+  end
+
+  defp evidence(tree, nil, opts),
+    do: %{worktree: tree, trigger: opts[:trigger], feedback: opts[:feedback]}
 
   defp evidence(tree, input, opts) do
     prompts =
@@ -89,7 +110,9 @@ defmodule AgentTalk.Attempt do
     }
   end
 
-  defp execute(tree, task, markdown) do
+  defp execute(tree, task, nil), do: Command.execute(tree, task)
+
+  defp execute(tree, task, %{markdown: markdown}) do
     before = Measurements.working_files!(tree)
     result = Pi.run(tree, task, markdown)
     measure(result, tree, before, task["write_paths"])
