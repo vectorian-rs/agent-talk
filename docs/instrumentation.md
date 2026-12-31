@@ -1,6 +1,6 @@
 # Instrumentation
 
-Agent Talk records each attempt so developers can compare inputs, costs and outcomes.
+Agent Talk records each [attempt](concepts.md#attempt) so developers can compare inputs, costs and outcomes. This document describes the target record. A measurement is not necessarily available for every attempt.
 
 For an agent, start a fresh session. Assemble **one Markdown input** in this order:
 
@@ -12,7 +12,7 @@ For an agent, start a fresh session. Assemble **one Markdown input** in this ord
 
 Store large values once in SQLite, keyed by the SHA-256 hash of their exact bytes. Keep the plan revision, prompts, assembled input, feedback, output, tool traces and diff as separate values. Reference them by hash from each attempt.
 
-Snapshot the project configuration, pinned definition files, idea, spec and stack used by the run. Hash each resolved workflow and task definition separately so an unrelated edit does not change its identity. Identify a plan by project, spec name and stable plan ID. Store revisions by content hash, not filename.
+Snapshot the project configuration, pinned definitions and source inputs used by the run. In this project, those inputs can include the idea, stack, concepts and specification. Hash each resolved workflow and task definition separately. Store revisions by content hash, not filename.
 
 Keep an ordered manifest of input components with byte offsets and hashes. Record the ordered prompt hashes separately from the assembled input hash. Changing files or feedback does not change prompt identity.
 
@@ -44,4 +44,4 @@ Record every execution in SQLite, including failures. Link it to the project, ru
 | `verification`                                | Evaluation | Link subsequent checks and review findings to the exact execution and artifact tested.                      |
 | `approval`                                    | Evaluation | Link the developer's decision and timestamp to the artifact reviewed.                                       |
 
-A completed review can correctly return `ERR`. Record the review's execution as completed and its verdict as `ERR`. A command passes on exit code zero. A timeout, malformed result or out-of-scope write forces `ERR`. The executor does not grade prose. Keep the original result even if a later check rejects the work.
+A completed review can correctly return `ERR`. Record the review's execution as completed and its verdict as `ERR`. A command that completes with exit code zero returns `OK`. A nonzero exit returns `ERR`. A timeout, malformed result or out-of-scope write forces `ERR`. The executor does not grade prose. Keep the original result even if a later check rejects the work.
