@@ -165,6 +165,7 @@ end %>
 <section id="settings">
   <div class="heading">
     <h2>Project settings</h2>
+    <p>Version: <%= escaped(Application.spec(:agent_talk, :vsn)) %></p>
     <p><%= html_escape(project.root) %></p>
   </div>
   <div class="settings">

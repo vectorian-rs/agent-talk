@@ -1,0 +1,14 @@
+[plan]
+id = "version"
+goal = "Show the running Agent Talk application version in Project settings on /status and return it at GET /api/version."
+requirements = []
+acceptance = [
+  "GET /api/version returns HTTP 200 application/json with exactly one field, version, containing the running :agent_talk application version as a string. Enforce the existing local host policy. Do not hardcode a version or read mix.exs at request time.",
+  "Display Version: followed by the same version under Project settings on /status, with proper HTML escaping. Neither read starts an attempt or creates history.",
+  "Add focused ExUnit coverage in test/version_test.exs for endpoint and page agreement, nonlocal rejection and no history on reads. Keep changes minimal and preserve unrelated behavior.",
+  "Handoff: use only read, grep, find, ls and (for implementation only) edit and write. Stay inside this worktree. No shell, external services, delegation, git changes or build commands. Agent Talk runs focused tests, locked Rust tests and full ExUnit in a separate approved verify step on a private copy. Report checks deferred to verification rather than running them in this measured worktree.",
+  "Review only the version feature using the supplied diffs and verification evidence plus direct inspection of source, callers and tests. The external test harness and workflow engine are not part of this feature. Report any limitation. Begin the response with OK or ERR and a one-sentence summary."
+]
+[workflows.develop]
+files = [{path="mix.exs"},{path="lib/agent_talk/server.ex"},{path="lib/agent_talk/status.html.eex"}]
+write_paths = {implement=["lib/agent_talk/server.ex","lib/agent_talk/status.html.eex","test/version_test.exs"]}
