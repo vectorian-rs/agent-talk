@@ -25,7 +25,12 @@ defmodule AgentTalk.ServerTest do
 
     File.cd!(root, fn ->
       File.write!("mise.toml", "[tasks.verify]\nrun='echo checked'")
-      File.write!("mise", "#!/bin/sh\necho checked\n")
+
+      File.write!(
+        "mise",
+        "#!/bin/sh\nwhile [ ! -f release ]; do sleep 0.05; done\necho checked\n"
+      )
+
       File.chmod!("mise", 0o700)
       url = listen()
       project = get(url <> "/api/project") |> JSON.decode!()
@@ -46,15 +51,31 @@ defmodule AgentTalk.ServerTest do
         {url <> "/api/run", [{~c"origin", to_charlist(url)}], ~c"application/json",
          JSON.encode!(approval)}
 
-      assert {:ok, {{_, 200, _}, _, body}} =
-               :httpc.request(:post, request, [], body_format: :binary)
+      assert {:ok, {{_, 202, _}, headers, body}} =
+               :httpc.request(:post, request, [timeout: 3000], body_format: :binary)
 
-      assert %{"attempt_id" => id} = JSON.decode!(body)
+      assert %{"uuid" => uuid} = JSON.decode!(body)
+      assert uuid =~ ~r/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
+      poll = "/api/run/" <> uuid
+      assert {~c"location", to_charlist(poll)} in headers
+
+      try do
+        assert JSON.decode!(get(url <> poll)) == %{"status" => "NotYet"}
+        assert {:ok, {{_, 409, _}, _, _}} = :httpc.request(:post, request, [], [])
+        assert get(url <> "/attempts/1") =~ "Running"
+        assert :busy == AgentTalk.History.recover(root)
+      after
+        File.touch!("release")
+      end
+
+      id = Fixture.eventually(fn -> JSON.decode!(get(url <> poll))["attempt_id"] end)
+      assert id == 1
       attempt = get(url <> "/api/attempts/#{id}") |> JSON.decode!()
       assert %{"id" => ^id, "verdict" => "OK", "output" => "checked\n"} = attempt
       assert get(url <> "/attempts") =~ "/attempts/#{id}"
       stop_supervised!(:http)
       url = listen()
+      assert JSON.decode!(get(url <> poll)) == %{"status" => "Done", "attempt_id" => id}
       assert JSON.decode!(get(url <> "/api/attempts/#{id}")) == attempt
       page = get(url <> "/attempts/#{id}")
       assert page =~ attempt["output"] and page =~ attempt["output_hash"]
@@ -64,12 +85,68 @@ defmodule AgentTalk.ServerTest do
         {url <> "/run", [{~c"origin", to_charlist(url)}], ~c"application/x-www-form-urlencoded",
          URI.encode_query(approval)}
 
+      File.rm!("release")
+
       assert {:ok, {{_, 303, _}, headers, _}} =
-               :httpc.request(:post, form, [autoredirect: false], [])
+               :httpc.request(:post, form, [autoredirect: false, timeout: 3000], [])
 
       {_, location} = List.keyfind(headers, ~c"location", 0)
-      second = get(url <> "/api#{location}") |> JSON.decode!()
+
+      try do
+        assert {:ok, {{_, 200, _}, response_headers, _}} =
+                 :httpc.request(url <> to_string(location))
+
+        assert {~c"refresh", ~c"2"} in response_headers
+      after
+        File.touch!("release")
+      end
+
+      second =
+        Fixture.eventually(fn ->
+          result = get(url <> "/api#{location}") |> JSON.decode!()
+          if result["verdict"], do: result
+        end)
+
       assert second["id"] != id and second["output"] == attempt["output"]
+    end)
+  end
+
+  test "interrupted work is terminal without replay, including after server restart", %{
+    tmp_dir: root
+  } do
+    Fixture.copy(root)
+
+    File.cd!(root, fn ->
+      File.write!("mise.toml", "[tasks.verify]\nrun='false'")
+      {definition, task} = AgentTalk.Plan.command!(root, "integrate", "verify")
+      started = fn uuid, id -> send(self(), {uuid, id}) end
+
+      record = fn callback ->
+        AgentTalk.History.record!(root, "integrate", "verify", definition, task, callback, fn ->
+          exit(:crash)
+        end)
+      end
+
+      assert record.(started) == 1
+      assert_received {first, 1}
+      assert AgentTalk.API.poll(first) == %{status: "Done", attempt_id: 1}
+      assert %{verdict: "ERR", status: "interrupted"} = AgentTalk.API.attempt(1)
+
+      # Simulate the server exiting just after the start transaction committed.
+      assert catch_exit(
+               record.(fn uuid, id ->
+                 started.(uuid, id)
+                 exit(:shutdown)
+               end)
+             ) == :shutdown
+
+      assert_received {second, 2}
+      refute second == first
+      assert AgentTalk.API.poll(second) == %{status: "NotYet"}
+      listen()
+      assert AgentTalk.API.poll(second) == %{status: "Done", attempt_id: 2}
+      assert %{verdict: "ERR", status: "interrupted"} = AgentTalk.API.attempt(2)
+      assert length(AgentTalk.History.list(root)) == 2
     end)
   end
 
@@ -105,6 +182,9 @@ defmodule AgentTalk.ServerTest do
         assert Server.call(post.(data), []).status == 400
       end
 
+      assert Server.call(post.(String.replace(body, ~s("digest"), "null")), []).status == 400
+      unknown = Plug.Test.conn(:get, "http://localhost/api/run/unknown")
+      assert Server.call(unknown, []).status == 404
       refute File.exists?(".agent-talk.sqlite3")
     end)
   end

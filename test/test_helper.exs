@@ -1,6 +1,28 @@
 ExUnit.start()
 
 defmodule Fixture do
+  def eventually(fun) do
+    Enum.find_value(1..500, fn _ ->
+      fun.() ||
+        (
+          Process.sleep(20)
+          nil
+        )
+    end) || raise "Attempt did not finish"
+  end
+
+  def await_form(response) do
+    case Plug.Conn.get_resp_header(response, "location") do
+      ["/attempts/" <> id] ->
+        eventually(fn -> AgentTalk.History.get(File.cwd!(), id).status != "running" end)
+
+      _ ->
+        :ok
+    end
+
+    response
+  end
+
   def copy(root) do
     File.cp!("agent-talk.toml", Path.join(root, "agent-talk.toml"))
     pins = File.read!("agent-talk.toml") |> TomlElixir.decode!() |> Map.fetch!("definitions")

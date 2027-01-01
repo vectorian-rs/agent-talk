@@ -306,6 +306,7 @@ defmodule AgentTalk.AttemptTest do
     |> put_req_header("origin", origin)
     |> put_req_header("content-type", "application/x-www-form-urlencoded")
     |> Server.call([])
+    |> Fixture.await_form()
   end
 
   defp get(path), do: Plug.Test.conn(:get, @url <> path) |> Server.call([])

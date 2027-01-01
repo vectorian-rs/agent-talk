@@ -10,14 +10,24 @@ defmodule AgentTalk.APITest do
     JSON.decode!(conn.resp_body)
   end
 
-  defp run(fields, status \\ 200) do
+  defp run(fields, status \\ 202) do
     conn =
       Plug.Test.conn(:post, "http://localhost/api/run", JSON.encode!(fields))
       |> Plug.Conn.put_req_header("origin", "http://localhost")
 
     response = Server.call(Plug.Conn.put_req_header(conn, "content-type", "application/json"), [])
     assert response.status == status, response.resp_body
-    JSON.decode!(response.resp_body)["attempt_id"]
+
+    if status == 202 do
+      %{"uuid" => uuid} = JSON.decode!(response.resp_body)
+
+      Fixture.eventually(fn ->
+        case get("/api/run/" <> uuid) do
+          %{"status" => "NotYet"} -> nil
+          %{"status" => "Done", "attempt_id" => id} -> id
+        end
+      end)
+    end
   end
 
   test "approve one task, follow the recorded failure and retry in place", %{tmp_dir: root} do

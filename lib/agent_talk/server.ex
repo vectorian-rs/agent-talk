@@ -3,7 +3,10 @@ defmodule AgentTalk.Server do
   import Plug.Conn
   alias AgentTalk.{API, History, Status}
 
-  def init(opts), do: opts
+  def init(opts) do
+    History.recover(File.cwd!())
+    opts
+  end
 
   def call(%{method: "GET"} = conn, _) do
     if local?(conn), do: get(conn, conn.request_path), else: send_resp(conn, 404, "Not found")
@@ -15,10 +18,17 @@ defmodule AgentTalk.Server do
          [type] <- get_req_header(conn, "content-type"),
          {:ok, body, conn} <- read_body(conn, length: 4096) do
       case submit(path, type, body) do
-        :busy -> error(conn, 409, "A task is already running in this worktree.")
-        :invalid -> error(conn, 400, "Invalid approval")
-        id when path == "/api/run" -> json(conn, 200, %{attempt_id: id})
-        location -> conn |> put_resp_header("location", location) |> send_resp(303, "")
+        :busy ->
+          error(conn, 409, "A task is already running in this worktree.")
+
+        :invalid ->
+          error(conn, 400, "Invalid approval")
+
+        {:accepted, uuid, _} ->
+          conn |> put_resp_header("location", "/api/run/" <> uuid) |> json(202, %{uuid: uuid})
+
+        location ->
+          conn |> put_resp_header("location", location) |> send_resp(303, "")
       end
     else
       false -> error(conn, 403, "Forbidden")
@@ -51,6 +61,9 @@ defmodule AgentTalk.Server do
             end
 
           API.plan!(URI.decode(spec), URI.decode(plan), run) |> API.plan_view()
+
+        {["run", uuid], []} ->
+          API.poll(uuid)
 
         {["attempts", id], []} ->
           if attempt = API.attempt(id), do: API.attempt_view(attempt)
@@ -98,8 +111,14 @@ defmodule AgentTalk.Server do
     root = File.cwd!()
 
     case API.attempt(id) do
-      nil -> send_resp(conn, 404, "Not found")
-      attempt -> evidence(conn, Status.attempt(root, attempt))
+      nil ->
+        send_resp(conn, 404, "Not found")
+
+      attempt ->
+        conn =
+          if attempt.status == "running", do: put_resp_header(conn, "refresh", "2"), else: conn
+
+        evidence(conn, Status.attempt(root, attempt))
     end
   end
 
@@ -142,7 +161,7 @@ defmodule AgentTalk.Server do
 
   defp submit(params) do
     case API.run!(params) do
-      id when is_integer(id) -> "/attempts/#{id}"
+      {:accepted, _, id} -> "/attempts/#{id}"
       other -> other
     end
   end

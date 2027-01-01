@@ -115,15 +115,56 @@ defmodule AgentTalk.API do
     })
   end
 
-  def run!([{"preview", digest}, {"task", task}, {"workflow", workflow}]) when is_binary(digest),
-    do: Command.run!(File.cwd!(), workflow, task, digest)
+  def poll(uuid), do: History.poll(File.cwd!(), uuid)
 
-  def run!([{"plan", plan}, {"preview", digest}, {"spec", spec}, {"task", id}]),
-    do: Attempt.run!(File.cwd!(), spec, plan, id, digest)
+  # The worker owns the worktree lock, not the short-lived HTTP request.
+  # Acknowledge only after the attempt and its polling handle commit together.
+  def run!(fields) do
+    caller = self()
 
-  def run!([{"plan", plan}, {"preview", digest}, {"run", run}, {"spec", spec}, {"task", id}])
-      when is_binary(run),
-      do: Attempt.run!(File.cwd!(), spec, plan, id, digest, plan_run: run)
+    {pid, ref} =
+      spawn_monitor(fn ->
+        started = fn uuid, id -> send(caller, {self(), uuid, id}) end
 
-  def run!(_), do: :invalid
+        try do
+          case execute(fields, started) do
+            id when is_integer(id) -> :ok
+            rejection -> exit(rejection)
+          end
+        rescue
+          error in [ArgumentError, File.Error] -> exit({:rejected, error})
+        end
+      end)
+
+    receive do
+      {^pid, uuid, id} ->
+        Process.demonitor(ref, [:flush])
+        {:accepted, uuid, id}
+
+      {:DOWN, ^ref, :process, ^pid, reason} when reason in [:invalid, :busy] ->
+        reason
+
+      {:DOWN, ^ref, :process, ^pid, {:rejected, error}} ->
+        raise error
+
+      {:DOWN, ^ref, :process, ^pid, reason} ->
+        exit(reason)
+    end
+  end
+
+  defp execute([{"preview", digest}, {"task", task}, {"workflow", workflow}], started)
+       when is_binary(digest),
+       do: Command.run!(File.cwd!(), workflow, task, digest, started)
+
+  defp execute([{"plan", plan}, {"preview", digest}, {"spec", spec}, {"task", id}], started),
+    do: Attempt.run!(File.cwd!(), spec, plan, id, digest, started: started)
+
+  defp execute(
+         [{"plan", plan}, {"preview", digest}, {"run", run}, {"spec", spec}, {"task", id}],
+         started
+       )
+       when is_binary(run),
+       do: Attempt.run!(File.cwd!(), spec, plan, id, digest, plan_run: run, started: started)
+
+  defp execute(_, _), do: :invalid
 end

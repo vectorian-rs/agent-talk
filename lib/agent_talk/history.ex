@@ -20,6 +20,9 @@ defmodule AgentTalk.History do
     execution_status TEXT NOT NULL DEFAULT 'running', verdict TEXT, reason TEXT,
     exit_code INTEGER, elapsed_ms INTEGER, files_changed TEXT, output_hash TEXT REFERENCES content(hash)
   );
+  CREATE TABLE IF NOT EXISTS submissions (
+    uuid TEXT PRIMARY KEY, execution_id INTEGER UNIQUE NOT NULL REFERENCES executions(id)
+  );
   CREATE TABLE IF NOT EXISTS plan_completions (
     project TEXT NOT NULL, spec TEXT NOT NULL, plan_id TEXT NOT NULL,
     plan_hash TEXT NOT NULL, revision TEXT NOT NULL, confirmed_at TEXT NOT NULL
@@ -140,8 +143,8 @@ defmodule AgentTalk.History do
     Map.new(items, fn {name, value} -> {name, store(db, encode.(value))} end) |> JSON.encode!()
   end
 
-  def record!(root, workflow, name, definition, task, execute) do
-    record(root, execute, fn db ->
+  def record!(root, workflow, name, definition, task, started \\ nil, execute) do
+    record(root, started, execute, fn db ->
       workflow_run = workflow_run(db, workflow, root, store(db, Content.definition(definition)))
       execution(db, workflow_run, name, 1, store(db, Content.definition(task)), task["command"])
     end)
@@ -153,8 +156,8 @@ defmodule AgentTalk.History do
   The callback returns status, verdict, ms and any available output, changes,
   trace, diff, reason, code and usage. A new plan run starts counting from one.
   """
-  def record_plan!(root, run, workflow, name, input, execute) do
-    record(root, execute, fn db ->
+  def record_plan!(root, run, workflow, name, input, started \\ nil, execute) do
+    record(root, started, execute, fn db ->
       plan = plan(db, run)
       workflow_hash = Map.fetch!(plan.workflows, workflow)
       task_hash = Map.fetch!(plan.tasks, workflow <> "." <> name)
@@ -262,17 +265,77 @@ defmodule AgentTalk.History do
     id
   end
 
-  defp record(root, execute, start) do
+  def poll(root, uuid) do
+    read(root, nil, fn db ->
+      if table?(db, "submissions") do
+        sql =
+          "SELECT id, execution_status FROM submissions JOIN executions ON execution_id=id WHERE uuid=?"
+
+        case query(db, sql, [uuid]) do
+          [[_, "running"]] -> %{status: "NotYet"}
+          [[id, _]] -> %{status: "Done", attempt_id: id}
+          [] -> nil
+        end
+      end
+    end)
+  end
+
+  # Only the lock owner may conclude that a previous server stopped mid-attempt.
+  def recover(root) do
+    if File.regular?(Path.join(root, @filename)) do
+      exclusive(root, fn ->
+        database(root, fn db ->
+          if table?(db, "submissions") do
+            query(
+              db,
+              """
+              UPDATE executions SET execution_status='interrupted', verdict='ERR', reason='Server interrupted'
+              WHERE execution_status='running' AND id IN (SELECT execution_id FROM submissions)
+              """,
+              []
+            )
+          end
+        end)
+      end)
+    end
+  end
+
+  defp uuid do
+    <<a::48, _::4, b::12, _::2, c::62>> = :crypto.strong_rand_bytes(16)
+
+    <<x::binary-8, y::binary-4, z::binary-4, w::binary-4, v::binary>> =
+      Base.encode16(<<a::48, 4::4, b::12, 2::2, c::62>>, case: :lower)
+
+    Enum.join([x, y, z, w, v], "-")
+  end
+
+  defp record(root, started, execute, start) do
     database(root, fn db ->
       :ok = DB.execute(db, @schema)
       id = start.(db)
+
+      uuid =
+        if started do
+          uuid = uuid()
+          query(db, "INSERT INTO submissions VALUES(?, ?)", [uuid, id])
+          uuid
+        end
+
       :ok = DB.execute(db, "COMMIT")
-      result = execute.()
+      if started, do: started.(uuid, id)
+      result = if started, do: execute_submission(execute), else: execute.()
       :ok = DB.execute(db, "BEGIN IMMEDIATE")
       finish(db, id, result)
       :ok = DB.execute(db, "COMMIT")
       id
     end)
+  end
+
+  # The HTTP caller may be long gone. Preserve a terminal failure, never replay the work.
+  defp execute_submission(execute) do
+    execute.()
+  catch
+    kind, _ -> %{status: "interrupted", verdict: "ERR", reason: "Execution interrupted (#{kind})"}
   end
 
   defp finish(db, id, {status, code, reason, output, elapsed, changes}) do
