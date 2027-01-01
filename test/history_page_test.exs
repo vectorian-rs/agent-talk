@@ -20,7 +20,14 @@ defmodule AgentTalk.HistoryPageTest do
       run = History.start_plan!(root, plan)
 
       result = fn ->
-        %{status: "completed", verdict: "ERR", ms: 1, trace: "<trace>", diff: <<255>>}
+        %{
+          status: "completed",
+          verdict: "ERR",
+          ms: 1,
+          approval_wait_ms: 0,
+          trace: "<trace>",
+          diff: <<255>>
+        }
       end
 
       id = History.record_plan!(root, run, "w", "t", %{}, result)
@@ -35,6 +42,8 @@ defmodule AgentTalk.HistoryPageTest do
 
       assert html =~ ~s(href="/attempts/#{id}")
       assert html =~ "Binary data"
+      assert html =~ ~r|<dt>Approval wait \[ms\]</dt>\s*<dd>0</dd>|
+      assert html =~ "<pre><code>&lt;revision&gt;</code></pre>"
     end)
   end
 

@@ -29,22 +29,21 @@ defmodule AgentTalk.Status do
 
   defp result_fields(a) do
     fields = [
-      workflow_run: a.run,
-      workflow_start: a.start,
-      worktree: a.worktree,
-      attempt: a.count,
-      attempt_start: a.time,
       status: a.status,
-      command: a.command,
       exit_code: a.code,
       elapsed: duration(a.ms),
-      reason: a.reason,
+      workflow_run: a.run,
+      attempt: a.count,
+      approval_wait_ms: a.approval_wait_ms,
       input_tokens: a.input_tokens,
       output_tokens: a.output_tokens,
       tool_calls: a.tool_calls,
       cost: a.cost,
       currency: a.currency,
-      approval_wait_ms: a.approval_wait_ms
+      command: a.command,
+      workflow_start: a.start,
+      attempt_start: a.time,
+      worktree: a.worktree
     ]
 
     plan_fields =
@@ -67,7 +66,7 @@ defmodule AgentTalk.Status do
         fields
       end
 
-    for {key, v} <- fields ++ plan_fields do
+    for {key, v} <- [reason: a.reason] ++ fields ++ plan_fields do
       name = Atom.to_string(key)
       {name, printable(setting(name, v || "Unavailable"))}
     end
@@ -139,6 +138,17 @@ defmodule AgentTalk.Status do
     end)
   end
 
+  defp field_class(_, "Unavailable"), do: "missing"
+  defp field_class(key, _) when key in ~w(summary reason), do: "prose"
+
+  defp field_class(key, _)
+       when key in ~w(worktree project command files write_paths prompt additional_prompts prompts),
+       do: "wide path"
+
+  defp field_class(key, _) when key in ~w(attempt_start workflow_start plan_start), do: "wide"
+  defp field_class(_, _), do: ""
+
+  defp label("approval_wait_ms"), do: "Approval wait [ms]"
   defp label("files"), do: "Input files"
   defp label(key), do: key |> String.replace("_", " ") |> String.capitalize()
 

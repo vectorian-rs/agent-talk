@@ -17,7 +17,7 @@
       <summary><%= escaped(name) %> · <%= if bytes, do: "#{byte_size(bytes)} bytes", else: "Unavailable" %></summary>
       <%= if hash do %><small>SHA-256: <%= escaped(hash) %></small><% end %>
       <%= if bytes && printable(bytes) != bytes do %><p>Binary data · invalid text replaced for display only.</p><% end %>
-      <div class="evidence"><%= escaped(bytes || "Unavailable") %></div>
+      <pre><code><%= escaped(bytes || "Unavailable") %></code></pre>
     </details>
   <% end %>
 </section>

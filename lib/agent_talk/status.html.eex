@@ -32,7 +32,7 @@ end %>
   header { border-bottom: 1px solid var(--line) }
   nav, main { width: min(94%, 78rem); margin: auto }
   nav, h1, .controls, .project, .heading, .phase-title { display: flex; align-items: center; gap: .75rem }
-  nav { padding: 1rem 0; flex-wrap: wrap; font-size: .9rem }
+  nav { padding: .6rem 0; flex-wrap: wrap; font-size: .95rem }
   h1, h2, h3 { margin: 0; font: 400 1.65rem/1.15 Georgia, serif; letter-spacing: -.025em }
   h1 { margin-right: auto; font-size: clamp(1.3rem, 3vw, 1.8rem) }
   svg { flex: none }
@@ -48,21 +48,31 @@ end %>
   .theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
   :focus-visible, .theme:focus-within { outline: 2px solid currentColor; outline-offset: 3px }
   main { padding-bottom: 3rem }
-  section { margin-top: 1.5rem; border: 1px solid var(--line); background: var(--surface); padding: clamp(1rem, 2vw, 1.5rem); scroll-margin-top: 1rem }
+  section { margin-top: 1rem; border: 1px solid var(--line); background: var(--surface); padding: clamp(.75rem, 1.5vw, 1.25rem); scroll-margin-top: 1rem }
   .heading, .phase-title { flex-wrap: wrap; justify-content: space-between }
   .heading { margin-bottom: 1rem }
-  p { color: var(--muted); font-size: .875rem; margin: 0 }
+  p { color: var(--muted); font-size: .95rem; margin: 0 }
   .settings { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem 1rem; align-items: baseline }
   .settings h3 { font: 600 .95rem system-ui; letter-spacing: normal }
   dl { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 0; min-width: 0 }
-  dt { color: var(--muted); font-size: .8125rem }
-  dd { margin: .125rem 0 0; font: .875rem/1.5 ui-monospace, monospace }
+  dt { color: var(--muted); font-weight: 500 }
+  dd { margin: 0; min-width: 0 }
+  .fields > div { display: flex; align-items: baseline; gap: .4rem; min-width: 0 }
+  .fields dt { flex: none; max-width: 55% }
+  .fields dt::after { content: ":" }
+  .fields dd { font-variant-numeric: tabular-nums; white-space: pre-wrap }
+  .fields .wide { grid-column: 1 / -1 }
+  .fields .prose { grid-column: 1 / -1; line-height: 1.45 }
+  .fields .prose dd { max-width: 96ch; max-height: 12rem; overflow: auto }
+  .fields .missing dd { color: var(--muted) }
+  .fields .missing { order: 1 }
+  .fields .path dd, code { font: .9375rem/1.5 ui-monospace, monospace }
   .phases { display: grid; gap: 2rem; align-items: start }
   article { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
   article + article::before { content: ""; position: absolute; height: 2rem; width: 1px; background: var(--edge); bottom: 100%; left: 2rem }
   .phase-title, .workflow > summary { padding: .9rem 1rem }
   .phase-title h3 { font-size: 1.45rem }
-  small { font-size: .8125rem; color: var(--muted) }
+  small { font-size: .9375rem; color: var(--muted) }
   .workflow, .task { border-top: 1px solid var(--line) }
   summary { display: flex; align-items: baseline; gap: .5rem; cursor: pointer }
   summary::-webkit-details-marker { display: none }
@@ -74,13 +84,22 @@ end %>
   details[open] > summary { background: light-dark(#fffef6, #22221f) }
   summary:hover, .theme:hover { background: light-dark(#f1f2f4, #232730) }
   .workflow > summary small { margin-left: auto; flex: none; text-align: right }
-  .contents { padding: 0 1rem .5rem }
-  .task summary { padding: .65rem .25rem; font-size: .92rem }
+  .contents { padding: 0 .75rem .5rem }
+  .task summary { padding: .6rem .25rem; font-size: 1rem }
   .task small { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin-top: .2rem }
-  .contents dl { display: grid; gap: .55rem; margin: .75rem 0 }
-  .evidence { white-space: pre-wrap; font: .85rem/1.5 ui-monospace, monospace; margin: .75rem 0 }
-  .contents dd { font-size: .8125rem; white-space: pre-wrap }
-  .task dl { padding-left: 1rem }
+  .contents dl { display: grid; gap: .3rem 1rem; margin: .5rem 0 }
+  pre { margin: .5rem 0; padding: .75rem; border: 1px solid var(--line); border-radius: .35rem;
+    background: light-dark(#f6f7f9, #111317); font: .9375rem/1.5 ui-monospace, monospace;
+    white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; max-height: 48vh; overflow: auto }
+  form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0; padding: .75rem;
+    border: 1px solid var(--line); border-radius: .4rem; background: light-dark(#f5f8fc, #18212f); font: 1rem/1.4 system-ui }
+  form label { min-width: 0; flex: 1 1 26rem }
+  input[name="commit"] { box-sizing: border-box; width: 100%; padding: .5rem; border: 1px solid var(--edge);
+    border-radius: .3rem; background: var(--surface); color: inherit; font: .9375rem ui-monospace, monospace }
+  button { margin-left: auto; padding: .55rem 1rem; min-height: 2.75rem; border: 0; border-radius: .35rem;
+    background: light-dark(#174c98, #a5c9ff); color: light-dark(white, #112344); font: 600 1rem system-ui; cursor: pointer }
+  button:hover { filter: brightness(1.12) }
+  button:focus-visible { outline-color: var(--edge) }
   h4 { margin: .6rem 0; font-size: .9rem }
   .plan-list { margin: 0; padding: 0; list-style: none }
   .plan-list a { display: grid; grid-template-columns: minmax(11rem, 1fr) 3fr auto; gap: .75rem; align-items: center; padding: .8rem .5rem; border-top: 1px solid var(--line); color: inherit; text-decoration: none; font-size: .92rem }
@@ -95,10 +114,11 @@ end %>
   .preview .blocked { margin-top: 1rem; padding: .65rem .85rem }
   .checks { margin-top: 1rem; font-size: .92rem }
   .checks li + li { margin-top: .5rem }
-  .steps .task summary { padding: .9rem .25rem }
-  .steps .task small { font-size: .875rem }
-  .steps dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .85rem 1.5rem }
-  .steps dd { overflow-wrap: anywhere }
+  .steps dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)) }
+  .steps .contents { padding-inline: 0 }
+  .default-commit { display: none }
+  .steps h3 { margin: .5rem 0 }
+  .steps .task > details > summary { font-weight: 600; color: light-dark(#174c98, #a5c9ff) }
   @media (min-width: 62rem) {
     .phases:not(:has(article:nth-child(4))) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
     .phases:not(:has(article:nth-child(4))) article + article::before { width: 2rem; height: 1px; inset: 2rem 100% auto auto }
@@ -115,7 +135,9 @@ end %>
     .plan-list a { grid-template-columns: 1fr auto; gap: .2rem .5rem }
     .plan-list span { grid-row: 2 }
     .plan-list a::after { grid-area: 1 / 2 / 3 / 3 }
-    .steps .contents { padding: 0 }
+    form button { width: 100% }
+    .default-commit { display: block }
+    .preview dl > div { min-width: 0 }
   }
   @media (max-width: 30rem) {
     .controls { width: 100% }
@@ -147,9 +169,9 @@ end %>
 </header>
 <main>
 <% render_fields = fn values -> %>
-  <dl>
-    <%= for {key, value} <- Enum.sort(values) do %>
-      <div>
+  <dl class="fields">
+    <%= for {key, value} <- if(is_map(values), do: Enum.sort(values), else: values) do %>
+      <div class="<%= field_class(key, value) %>">
         <dt><%= html_escape(label(key)) %></dt>
         <dd><%= html_escape(setting(key, value)) %></dd>
       </div>
@@ -214,6 +236,7 @@ end %>
                         <input type="hidden" name="workflow" value="<%= html_escape(name) %>">
                         <input type="hidden" name="task" value="<%= html_escape(task) %>">
                         <input type="hidden" name="preview" value="<%= digest %>">
+                        <span>Approve only <strong><%= html_escape(name <> "." <> task) %></strong></span>
                         <button type="submit">Run task</button>
                       </form>
                     <% end %>

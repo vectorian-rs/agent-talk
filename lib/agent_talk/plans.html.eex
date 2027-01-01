@@ -47,6 +47,7 @@
                     <input type="hidden" name="prerequisite" value="<%= html_escape(item.id) %>">
                     <input type="hidden" name="reviewed_hash" value="<%= item.hash %>">
                     <label>Full commit (defaults to HEAD)
+                      <small class="default-commit">HEAD: <code><%= html_escape(item.head) %></code></small>
                       <input name="commit" required size="42" value="<%= html_escape(item.head) %>">
                     </label>
                     <button type="submit">Confirm completion</button>
@@ -128,7 +129,7 @@
                         <% end %>
                       </ol>
                     </details>
-                    <pre style="white-space: pre-wrap"><%= html_escape(input.markdown) |> String.replace("\r", "&#13;") %></pre>
+                    <pre><%= html_escape(input.markdown) |> String.replace("\r", "&#13;") %></pre>
                 <% end %>
               </details>
             <% end %>
@@ -138,8 +139,10 @@
               <% else %>
                 <%= if task["executor"] == "command" or match?({:ok, _}, preview.inputs[id]) do %>
                   <% input = if preview.inputs[id], do: elem(preview.inputs[id],1) %>
-                  <p>Worktree: <%= escaped(preview.root) %></p>
                   <form method="post" action="/run">
+                    <div>Approve only <strong><%= escaped(id) %></strong>
+                      <p>Worktree: <code><%= escaped(preview.root) %></code></p>
+                    </div>
                     <%= if progress do %><input type="hidden" name="run" value="<%= progress.run %>"><% end %>
                     <input type="hidden" name="spec" value="<%= escaped(preview.spec) %>">
                     <input type="hidden" name="plan" value="<%= escaped(plan["id"]) %>">
