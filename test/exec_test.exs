@@ -20,9 +20,9 @@ defmodule AgentTalk.ExecTest do
     assert launches == ["native/agent-talk-exec/src/main.rs"]
 
     assert sites == [
+             {"completion.ex", ~s|System.cmd("git"|},
              {"exec.ex", "Port.open({:spawn_executable"},
-             {"measurements.ex", ~s|System.cmd("git"|},
-             {"prerequisites.ex", ~s|System.cmd("git"|}
+             {"measurements.ex", ~s|System.cmd("git"|}
            ]
   end
 

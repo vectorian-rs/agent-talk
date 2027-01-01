@@ -113,6 +113,53 @@ defmodule AgentTalk.AttemptTest do
         do: {key, value}
   end
 
+  # Call counts cover the VM, so keep this in the synchronous attempt suite.
+  defp assert_assemblies(expected, fun) do
+    session = :trace.session_create(:assemblies, self(), [])
+    mfa = {AgentTalk.Input, :assemble!, 3}
+
+    try do
+      1 = :trace.function(session, mfa, true, [:call_count])
+      result = fun.()
+      assert :trace.info(session, mfa, :call_count) == {:call_count, expected}
+      result
+    after
+      :trace.session_destroy(session)
+    end
+  end
+
+  test "only previews assemble all agents; submissions assemble once after readiness", %{
+    tmp_dir: root
+  } do
+    File.cd!(root, fn ->
+      {_, sha} = prerequisites()
+      stale = params(@id)
+
+      assert_assemblies(0, fn ->
+        assert post(stale).status == 422
+        for id <- ~w(a b), do: assert(post(confirmation(id, sha)).status == 303)
+        assert post(Keyword.put(stale, :task, "build.review-code")).status == 422
+      end)
+
+      assert_assemblies(1, fn -> assert post(stale).resp_body =~ "Preview again" end)
+      assert History.list(root) == []
+      refute File.exists?("drafts/calls")
+
+      preview = assert_assemblies(4, fn -> Plan.preview!(root, "demo", "demo") end)
+      assert map_size(preview.inputs) == 4
+      {:ok, input} = preview.inputs[@id]
+      approved = Keyword.put(stale, :preview, Attempt.digest(preview, @id, input))
+      assert_assemblies(1, fn -> assert post(approved).status == 303 end)
+      assert History.get(root, 1).assembled == input.markdown
+
+      command = next_form("build.verify")
+
+      assert_assemblies(0, fn ->
+        assert post(Map.put(command, "preview", "stale")).status == 422
+      end)
+    end)
+  end
+
   test "confirmation requires the prerequisite bytes reviewed in the form", %{tmp_dir: root} do
     File.cd!(root, fn ->
       prerequisites()

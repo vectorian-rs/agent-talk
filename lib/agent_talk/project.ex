@@ -59,6 +59,23 @@ defmodule AgentTalk.Project do
     }
   end
 
+  @doc "Check containment again at read time, including symlinks changed since resolution."
+  def input_file!(root, path) do
+    file = Path.join(root, safe!(root, path))
+    unless File.regular?(file), do: raise(ArgumentError, "missing input #{path}")
+    File.read!(file)
+  end
+
+  def safe!(root, path) do
+    if not is_binary(path) or path == "" or String.contains?(path, <<0>>),
+      do: raise(ArgumentError, "invalid path #{inspect(path)}")
+
+    case Path.safe_relative(path, root) do
+      {:ok, relative} -> relative
+      :error -> raise ArgumentError, "#{path}: outside project"
+    end
+  end
+
   defp override(source, config, key) do
     Enum.reduce(config[key] || %{}, source[key], fn {name, changes}, definitions ->
       unless Map.has_key?(definitions, name),
