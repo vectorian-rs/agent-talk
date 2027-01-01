@@ -3,7 +3,7 @@ defmodule AgentTalk.TaskRunTest do
   import Plug.Conn
   alias AgentTalk.{Command, History, Plan, Server}
 
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
   @origin "http://127.0.0.1:4000"
 
   setup %{tmp_dir: root} do
@@ -92,7 +92,7 @@ defmodule AgentTalk.TaskRunTest do
       assert Server.call(post(old), []).status == 422
       refute File.exists?("runs")
       assert History.list(b) == []
-      assert Server.call(post(approval()), []).status == 303
+      assert Fixture.await_form(Server.call(post(approval()), [])).status == 303
       assert File.read!("runs") == "x"
       assert [%{verdict: "OK"}] = History.list(b)
     end)
@@ -123,7 +123,7 @@ defmodule AgentTalk.TaskRunTest do
       assert Server.call(post(workflow: "integrate", task: "verify"), []).status == 400
       fresh = approval()
       assert Server.call(post(fresh ++ [preview: fresh[:preview]]), []).status == 400
-      assert Server.call(post(fresh), []).status == 303
+      assert Fixture.await_form(Server.call(post(fresh), [])).status == 303
       assert File.exists?("launched")
     end)
   end
@@ -145,7 +145,7 @@ defmodule AgentTalk.TaskRunTest do
       File.write!("backend/mise.toml", "[tasks.verify]\nrun = 'test -f required'")
       File.write!("agent-talk.toml", "\n[workflows.integrate]\ndirectory = 'backend'", [:append])
       File.touch!("unrelated")
-      assert %{status: 303} = response = Server.call(post(), [])
+      assert %{status: 303} = response = Fixture.await_form(Server.call(post(), []))
       [location] = get_resp_header(response, "location")
       html = get(location).resp_body
       assert html =~ "integrate.verify · ERR"
@@ -159,7 +159,7 @@ defmodule AgentTalk.TaskRunTest do
       assert result.output == "<missing>&" <> <<0, 255>>
       assert result.changes == "created backend/runs"
       File.touch!("backend/required")
-      assert Server.call(post(), []).status == 303
+      assert Fixture.await_form(Server.call(post(), [])).status == 303
       assert get("/attempts/2").resp_body =~ "integrate.verify · OK"
       assert History.get(root, 2).changes == "modified backend/runs"
       File.rm!("agent-talk.toml")
@@ -207,7 +207,7 @@ defmodule AgentTalk.TaskRunTest do
     File.cd!(root, fn ->
       File.write!("mise", "echo unexpected > launched\n")
       File.chmod!("mise", 0o700)
-      assert Server.call(post(), []).status == 303
+      assert Fixture.await_form(Server.call(post(), [])).status == 303
       refute File.exists?("launched")
       assert %{verdict: "ERR", code: nil, reason: reason} = History.get(root, 1)
       assert reason =~ "Exec format error"
@@ -278,7 +278,7 @@ defmodule AgentTalk.TaskRunTest do
     """)
 
     File.cd!(root, fn ->
-      first = Task.async(fn -> Server.call(post(), []) end)
+      first = Task.async(fn -> Fixture.await_form(Server.call(post(), [])) end)
 
       try do
         assert Enum.find(1..250, fn _ ->
@@ -294,7 +294,7 @@ defmodule AgentTalk.TaskRunTest do
 
       refute File.exists?("second")
       refute History.get(root, 2)
-      assert Server.call(post(), []).status == 303
+      assert Fixture.await_form(Server.call(post(), [])).status == 303
       assert History.get(root, 2).changes == "created second"
     end)
   end

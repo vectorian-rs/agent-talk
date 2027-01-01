@@ -2,7 +2,7 @@ defmodule AgentTalk.ProjectTest do
   use ExUnit.Case
   alias AgentTalk.Project
 
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
   setup %{tmp_dir: root}, do: %{root: root, pins: Fixture.copy(root)}
 
   test "overrides replace lists and retain other defaults", %{root: root} do

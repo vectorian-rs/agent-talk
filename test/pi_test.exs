@@ -1,7 +1,8 @@
 defmodule AgentTalk.Harness.PiTest do
   use ExUnit.Case
   alias AgentTalk.Harness.Pi
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
+
   @task %{
     "model" => "model-test",
     "effort" => "high",

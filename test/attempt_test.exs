@@ -2,7 +2,7 @@ defmodule AgentTalk.AttemptTest do
   use ExUnit.Case
   import Plug.Conn
   alias AgentTalk.{Attempt, History, Measurements, Plan, Server}
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
   @url "http://127.0.0.1:4006"
   @plan "agent-talk/execution-plans/demo/01-demo.toml"
   @id "build.implement"
@@ -306,6 +306,7 @@ defmodule AgentTalk.AttemptTest do
     |> put_req_header("origin", origin)
     |> put_req_header("content-type", "application/x-www-form-urlencoded")
     |> Server.call([])
+    |> Fixture.await_form()
   end
 
   defp get(path), do: Plug.Test.conn(:get, @url <> path) |> Server.call([])
@@ -675,12 +676,11 @@ defmodule AgentTalk.AttemptTest do
     end)
   end
 
-  @tag :tmp_dir
   test "exact scopes distinguish symlink targets, deletion, ignored and binary files", %{
     tmp_dir: tree
   } do
     File.cd!(tree, fn ->
-      File.write!(".gitignore", "hidden\n")
+      File.write!(".gitignore", "hidden\ntmp/\n")
       File.write!("old", "removed")
       File.ln_s!("old", "link")
       before = Measurements.working_files!(tree)
@@ -690,6 +690,8 @@ defmodule AgentTalk.AttemptTest do
       File.write!("hidden", <<0, 255>>)
       File.mkdir!("file")
       File.touch!("file/child")
+      File.mkdir!("tmp")
+      File.touch!("tmp/ignored")
       File.touch!(".agent-talk.sqlite3-other")
 
       {changes, diff, violations} =
@@ -700,7 +702,14 @@ defmodule AgentTalk.AttemptTest do
           "hidden"
         ])
 
-      assert violations == [".agent-talk.sqlite3-other", "file/", "file/child"]
+      assert violations == [
+               ".agent-talk.sqlite3-other",
+               "file/",
+               "file/child",
+               "tmp/",
+               "tmp/ignored"
+             ]
+
       assert changes =~ "deleted old"
       assert diff =~ "-old" and diff =~ "+absent" and diff =~ "-removed"
       assert :binary.match(diff, <<0, 255>>) != :nomatch

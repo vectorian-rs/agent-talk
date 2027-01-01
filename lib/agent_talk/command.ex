@@ -16,14 +16,16 @@ defmodule AgentTalk.Command do
     :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
   end
 
-  def run!(root, workflow, name, approval \\ :direct) do
+  def run!(root, workflow, name, approval \\ :direct, started \\ nil) do
     History.exclusive(root, fn ->
       {definition, task} = resolved = Plan.command!(root, workflow, name)
 
       unless approval == :direct or approval == digest(root, workflow, name, resolved),
         do: raise(ArgumentError, "Command changed. Reload project status and review again.")
 
-      History.record!(root, workflow, name, definition, task, fn -> execute(root, task) end)
+      History.record!(root, workflow, name, definition, task, started, fn ->
+        execute(root, task)
+      end)
     end)
   end
 

@@ -2,7 +2,8 @@ defmodule AgentTalk.PlanTest do
   use ExUnit.Case, async: true
   alias AgentTalk.Plan
 
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
+
   setup %{tmp_dir: root} do
     Fixture.copy(root)
     File.cp_r!("prompts", Path.join(root, "prompts"))

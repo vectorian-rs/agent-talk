@@ -57,6 +57,7 @@ defmodule AgentTalk.Attempt do
 
   def run!(root, spec, plan, id, approved, opts \\ []) do
     tree = Keyword.get(opts, :worktree, root)
+    started = opts[:started]
 
     History.exclusive(tree, fn ->
       preview = Plan.resolve!(tree, spec, plan, root) |> Runs.attach!(opts[:plan_run])
@@ -72,9 +73,17 @@ defmodule AgentTalk.Attempt do
       workflow = task["workflow"]
       name = String.replace_prefix(id, workflow <> ".", "")
 
-      History.record_plan!(root, run, workflow, name, evidence(preview.root, input, opts), fn ->
-        execute(preview.root, task, input)
-      end)
+      History.record_plan!(
+        root,
+        run,
+        workflow,
+        name,
+        evidence(preview.root, input, opts),
+        started,
+        fn ->
+          execute(preview.root, task, input)
+        end
+      )
     end)
   end
 
