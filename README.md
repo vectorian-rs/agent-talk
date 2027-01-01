@@ -8,9 +8,9 @@ Run `mix deps.get` and `mix agent_talk.status --web` to inspect plans, run one a
 
 ## Work with an operator
 
-You can use the browser directly or start an interactive agent session with the [operator prompt](prompts/operator/operate-agent-talk-ddceab74a9b1.md). Give the operator a goal, not a workflow name. For example: “Find out why attempt 42 failed. Show me the evidence before proposing a retry.”
+You can use the browser directly or start an interactive agent session with the [operator prompt](prompts/operator/operate-agent-talk-d7d5e18f8bf7.md). Give the operator a goal, not a workflow name. For example: “Find out why attempt 42 failed. Show me the evidence before proposing a retry.”
 
-The operator can also research a question or prepare a workflow change with you outside Agent Talk. Only configured executions create attempts. The [operator guide](docs/README.md#operator-session) explains the planned API and CLI and what to do when they are unavailable.
+The operator can also research a question or prepare a workflow change with you outside Agent Talk. Only configured executions create attempts. The [operator guide](docs/README.md#operator-session) explains the local API and planned CLI execution and what to do when they are unavailable.
 
 ## How we use Agent Talk for feature development
 

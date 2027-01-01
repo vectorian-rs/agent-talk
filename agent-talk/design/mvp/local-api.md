@@ -36,7 +36,13 @@ Omit `plan_run_id` for a new run. To continue, read that run’s plan view, insp
 
 Use the opaque digest from the displayed preview, not the input hash. Use `AgentTalk.API` for both HTTP and HTML. Delegate to the existing command and plan execution paths. Recheck the selection, worktree, prerequisites, run position and digest under the existing execution lock. Reject a blocked or stale request without creating an attempt. Keep the existing local Host and same-origin POST checks. Never accept a raw command or project path.
 
-After execution, return the recorded ID, for example `{"attempt_id":42}`, even for an `ERR` verdict. Read the attempt to determine the outcome. Never resubmit automatically. The browser keeps its existing forms and redirects to the recorded attempt.
+## Poll an approved task
+
+A task can outlast an HTTP request. Send one approval with `Content-Type: application/json` and an `Origin` matching the server (for example, `http://127.0.0.1:4000`). Once the server commits the attempt and its UUID together, it returns `202 Accepted` with `{"uuid":"<uuid>"}` and `Location: /api/run/<uuid>`. The worker keeps the worktree lock through execution and evidence recording, even if the client disconnects.
+
+Read `GET /api/run/:uuid` every two seconds while the response is `{"status":"NotYet"}`. On `{"status":"Done","attempt_id":42}`, stop polling and read `GET /api/attempts/42`. Done means evidence recording has finished, not that the task passed. Unknown handles return 404. If the approval response is lost, inspect history. Never resubmit automatically.
+
+The browser redirects to the attempt as soon as it is recorded and refreshes the page while it is running. After a server restart, completed handles still resolve. If no worker holds the worktree lock, the server marks unfinished submissions interrupted with verdict `ERR`, without replaying them.
 
 ## Deferred acceptance
 
