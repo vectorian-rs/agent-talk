@@ -1,0 +1,20 @@
+[plan]
+id = "local-api"
+goal = "Inspect the current project and approve one task at a time through the local JSON API."
+requirements = ["VIS-02", "VIS-03", "RUN-02", "RUN-03", "RUN-04"]
+depends_on = ["workflow-runs"]
+acceptance = [
+  "On a temporary loopback port, read the project before any plans or history exist. Add a test plan and inspect its catalog entry, dependencies, exact input and allowed actions. GET must not start work or create history.",
+  "Use the displayed digest to start a named check. Separately start a simulated implementation. Follow its attempt_id to the plan run. Only the selected task starts, even when another task is ready.",
+  "Approve verification and make it fail. Show the failure, blocked review and correction with exact findings. Reject an early review, a stale digest, a different run and a nonlocal request without adding attempts. Approve a retry and confirm the same run and worktree.",
+  "Open the API-created attempt in browser history. After restart compare its ID, result and evidence with JSON. Read a browser-created attempt through the API as well.",
+]
+
+[workflows.develop]
+files = [{ path = "agent-talk/design/mvp/local-api.md" }]
+write_paths = { implement = [
+  "lib/agent_talk/api.ex",
+  "lib/agent_talk/server.ex",
+  "test/api_test.exs",
+  "test/server_test.exs",
+] }

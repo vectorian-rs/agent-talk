@@ -7,7 +7,8 @@ tasks = ["onboard-project"]
 
 [workflows.specify]
 phase = "plan"
-tasks = ["review-idea", "write-spec", "define-design"]
+tasks = ["review-idea", "write-spec", "review-spec"]
+on_failure = { review-spec = "write-spec" }
 
 [workflows.plan-features]
 phase = "plan"

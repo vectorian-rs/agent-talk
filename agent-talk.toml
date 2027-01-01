@@ -1,6 +1,6 @@
 [definitions]
-workflows = "agent-talk/workflows/workflows-d4a2cc8c4a68.toml"
-tasks = "agent-talk/workflows/tasks-aaf89c61943b.toml"
+workflows = "agent-talk/workflows/workflows-e966fbbd5a0c.toml"
+tasks = "agent-talk/workflows/tasks-c657bdb5d54e.toml"
 
 [defaults]
 harness = "pi"
@@ -28,8 +28,12 @@ files = [
   { path = "agent-talk/concepts.md" }
 ]
 
-[tasks.define-design]
-files = [{ path = "agent-talk/stack.md" }]
+[tasks.review-spec]
+files = [
+  { path = "agent-talk/idea-{name}.md" },
+  { path = "agent-talk/stack.md" },
+  { path = "agent-talk/concepts.md" }
+]
 
 [workflows.plan-features]
 files = [{ path = "agent-talk/stack.md" }, { path = "agent-talk/spec-{name}.md" }]

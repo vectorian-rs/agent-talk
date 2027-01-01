@@ -7,6 +7,22 @@ Start with [Concepts](concepts.md): **task, workflow, execution plan and attempt
 - [Execution plans](plans.md) bind workflows to specific inputs and dependencies.
 - [Instrumentation](instrumentation.md) describes the evidence to collect for each attempt.
 
+## Operator session
+
+Open the [operator prompt](../prompts/operator/operate-agent-talk-ddceab74a9b1.md). Paste its contents into a fresh interactive session, then add your request. The operator stays with you while individual workflow tasks run in separate sessions. It is not a fifth primitive or a background service.
+
+| Request | What the operator does | Where the result lives |
+| --- | --- | --- |
+| “Continue plan run 12.” | Inspect that run, show the next eligible action, request approval and inspect the resulting attempt. | Agent Talk history. |
+| “Would different tooling guidance help?” | Investigate with you. Propose a comparison. Stop at an answer unless you ask for a change. | Session notes or a report you request. |
+| “Design a workflow for this check.” | Agree on the behavior, edit and verify the definitions with you, then open a draft PR if authorized. | Git and the PR, not a synthetic attempt. |
+
+**Interface boundary.** Developers use the UI or CLI. The operator uses the local API. All three must show the same server decisions. Today the browser supports supervised execution; the CLI supports status. The workflow HTTP/JSON API and CLI execution are planned. Until the API is available, open **Plans** or **Attempts** in the browser and share the relevant preview or evidence with the operator. A missing API is not permission to run tasks directly.
+
+## Configure a project
+
+Start with the [seven schemas](schemas.md). During onboarding, record the stack and [project procedures](../agent-talk/tooling.md). Select relevant guidance for each task. Keep tool access separate so you can test different guidance without changing what the agent can do.
+
 ## Where to look
 
 Choose the question first. The section names describe where topics belong as they move. The links go to their current locations.
@@ -16,16 +32,18 @@ Choose the question first. The section names describe where topics belong as the
 | `explanation/` | How do tasks, workflows, plans and attempts fit together? | [Concepts](concepts.md), [why project status comes first](../agent-talk/design/mvp/project-status.md), [optional optimization with GEPA](gepa.md) |
 | `reference/` | Which rules apply to plans, measurements and reviews? | [Plan format](plans.md#candidate-format), [instrumentation](instrumentation.md), [documentation review](reference/documentation.md) |
 | `evidence/` | What did we measure, and under what conditions? | [Documentation baseline](evidence/documentation-baseline.md) |
-| `roadmap/` | What problem does the MVP address, and what remains undecided? | [Idea](../agent-talk/idea-mvp.md), [specification](../agent-talk/spec-mvp.md), [feature plans](../agent-talk/execution-plans/mvp/) |
+| `roadmap/` | What problem does the MVP address, and what remains undecided? | [Idea](../agent-talk/idea-mvp.md), [specification](../agent-talk/spec-mvp.md), [feature plans](../agent-talk/execution-plans/mvp/), [MVP delivery and correction loop](mvp-delivery.md) |
 | `assets/` | Where can I see a worked example? | [Architecture](architecture.svg), [login idea](../examples/user-login/idea.md), [candidate plan](../examples/user-login/execution-plan.toml) and [workflow diagram](agent-talk.svg) |
 | `archive/` | What did the first manual run ask agents to do? | [Procedure](../agent-talk/runs/mvp/project-status/README.md), [implementation input](../agent-talk/runs/mvp/project-status/implement.md) and [review template](../agent-talk/runs/mvp/project-status/review-code.template.md). These are snapshots, not assignments. |
+
+To decide whether a change improved delivery, see [Evaluating agent performance](evaluation.md). It explains how to count retries, failed assignments and review costs.
 
 ## Which source to trust
 
 | If you need to know… | Start here |
 | --- | --- |
 | What a feature must deliver | Match the [specification](../agent-talk/spec-mvp.md) to the feature plan's requirements and acceptance checks. A plan describes intent, not completion. |
-| What the project is configured to run | Read [project configuration](../agent-talk.toml) for limits, overrides and pins. Follow those pins to [workflows](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) for order and failure routes, or [tasks](../agent-talk/workflows/tasks-aaf89c61943b.toml) for prompts and commands. |
+| What the project is configured to run | Read [project configuration](../agent-talk.toml) for limits, overrides and pins. Follow those pins to [workflows](../agent-talk/workflows/workflows-e966fbbd5a0c.toml) for order and failure routes, or [tasks](../agent-talk/workflows/tasks-c657bdb5d54e.toml) for prompts and commands. |
 | What an agent receives | Start with the [selected prompts and context](concepts.md#task). For a specific attempt, inspect its recorded input, not today's [prompt library](../prompts/). |
 | What currently works | Check the relevant [implementation](../lib/agent_talk/) and [tests](../test/) at the revision in question. Distinguish [current browser behavior](concepts.md#how-we-use-the-loop) from the [planned interfaces](plans.md#one-view-for-the-cli-api-and-ui). |
 | What actually happened | Inspect the attempt's input, result and findings. [Instrumentation](instrumentation.md) explains the measurements; it cannot tell you whether a particular check passed. |

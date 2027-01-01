@@ -1,0 +1,29 @@
+[plan]
+id = "web-ui"
+goal = "Inspect and continue the same project run in the browser using the shared API views."
+requirements = ["VIS-02", "VIS-03", "RUN-02", "RUN-03", "RUN-04"]
+depends_on = ["local-api"]
+acceptance = [
+  "Open Project Status before any attempts exist. Compare settings, phases, workflows, tasks and named checks with the API. Run one named check and open its result.",
+  "Click Execution plans, select a plan, inspect the exact input and click Run task. Approve a failing check. Show the failed attempt, blocked review and exact correction findings. Reject stale or out-of-order submissions without starting work.",
+  "Click Retry with findings, then approve verification and read-only review separately. Show Workflow complete and no further action. Reopen the run from Attempt history after restart without another launch.",
+  "Open an API-created attempt, compare IDs, evidence and allowed actions, and continue the same run. Check keyboard navigation, escaped findings, theme switching and 360 px and 1280 px layouts.",
+]
+
+[workflows.develop]
+files = [{ path = "agent-talk/design/mvp/local-api.md" }]
+write_paths = { implement = [
+  "lib/agent_talk/server.ex",
+  "lib/agent_talk/status.ex",
+  "lib/agent_talk/ui.ex",
+  "lib/agent_talk/status.html.eex",
+  "lib/agent_talk/plans.html.eex",
+  "lib/agent_talk/attempt.html.eex",
+  "lib/agent_talk/history.html.eex",
+  "test/ui_test.exs",
+  "test/ui_actions_test.exs",
+  "test/server_test.exs",
+  "test/status_test.exs",
+  "test/plans_page_test.exs",
+  "test/task_run_test.exs",
+] }
