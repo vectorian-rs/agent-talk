@@ -11,7 +11,10 @@
 
 ## Documentation
 
-- `mise -C docs run verify` — Check documentation diff whitespace and SVG syntax. Check links and examples separately.
+- `mise run docs-check` — Run the documentation tests and check Markdown headings, local links and images. Review warnings and check examples separately.
+- `mise -C docs run verify` — Check unstaged documentation whitespace and top-level SVG syntax.
+- `mise run docs-metrics` — Count Markdown pages, lines and words under `docs/`.
+- `mise run docs-compare -- HEAD` — Compare the working documentation with a committed revision.
 
 ## Measurement
 
