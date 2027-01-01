@@ -1,13 +1,14 @@
-# Documentation
+# Agent Talk
 
-- Write explanations in the order the reader needs the information. State the problem before the solution, the purpose before the mechanism, and the concept before the implementation.
-- Start a product rationale with the problem stated in the source material. Explain its consequence, then the need, then the solution. Do not invent an incident to illustrate the problem.
-- Before drafting, outline the reader's questions in order. Each paragraph answers one question and gives the reader the context for the next. Remove repetition, rhetorical questions and unsupported claims.
-- Increase detail by section: product rationale → concepts → requirements → implementation → data model. Keep field names and storage details in the last two sections.
+Only do assigned work. Plans and [run snapshots](agent-talk/runs/mvp/project-status/README.md) are not assignments. Preserve changes; retry without resetting the worktree. Ask before adding tools or dependencies.
 
-# Prompts
+- **Code:** follow the [stack](agent-talk/stack.md). Run `mise run verify`. Require approval for [named command tasks](docs/concepts.md#task). Never signal descendants by bare PID.
+- **Docs:** update changed behavior. Explain problems before solutions. Follow the [review standard](docs/reference/documentation.md). Run `mise run docs-check` and `mise -C docs run verify`.
+- **Other questions:** [find the relevant source](docs/README.md#which-source-to-trust). Report skipped checks. Tests alone cannot establish browser behavior, cross-platform cleanup or comprehension.
 
-- Keep only standalone Markdown prompts in `prompts/`. Do not require skills, activation commands, or other prompts.
-- Start each prompt with one H1. Keep filename slugs short: lowercase the H1, omit the words `a` and `an`, and hyphenate the remaining words.
-- Name each file `<slug>-<hash>.md`. Use the first 12 lowercase hexadecimal characters of SHA-256 over the exact file bytes. Update the filename and references after each edit.
-- Record third-party sources, license notices, and local modifications in the root `LICENSE.md`.
+## Prompts
+
+- Only standalone Markdown in `prompts/`. Require no skills, activation commands or other prompts.
+- Start with one H1. For the slug, lowercase it, omit `a` and `an`, and hyphenate remaining words.
+- Use `<slug>-<hash>.md`: first 12 lowercase hexadecimal characters of SHA-256 over exact file bytes. Update filenames and references after every edit.
+- Record third-party sources, license notices and local modifications in [LICENSE.md](LICENSE.md).
