@@ -65,4 +65,6 @@ A failure route is not a prerequisite. It can return work to an earlier task. Th
 
 The browser shows the current project, plan previews and attempt history. For an active workflow, open the latest attempt and select **View workflow and next task**.
 
-The planned CLI and web UI use the same application API. Both must show the same prerequisites, blocking reasons, permitted actions and attempt IDs. Neither client decides what can run.
+The [local API design](../agent-talk/design/mvp/local-api.md) defines four read views and one action to approve a task. The CLI and operator will use HTTP and JSON. The web UI will call the same application functions directly. All three must show the same prerequisites, blocking reasons, permitted actions and attempt IDs. No client decides what can run.
+
+Implement the local API after workflow runs. The CLI and web UI can then integrate independently.

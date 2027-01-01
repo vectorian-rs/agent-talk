@@ -59,13 +59,13 @@ Each [MVP execution plan](agent-talk/execution-plans/mvp/) proposes one PR. The 
 ```mermaid
 flowchart TD
   S[Project status] --> A[Plan preview]
-  A --> B[Attempt history] & C[Agent input]
-  B --> D[Named checks] & E[Comparison export]
-  C & D --> F[Pi attempts]
-  F --> G[Workflow runs]
-  G --> H[Feature planning] & I[Review artifacts]
-  H & I --> J[Project CLI]
-  J --> K[Local API] --> L[Web UI]
+  A --> D[Named checks] & C[Agent input]
+  D --> B[Attempt history]
+  B --> E[Comparison export]
+  C & B --> F[Pi attempts]
+  F --> P[Plan prerequisites] & G[Workflow runs]
+  G --> H[Feature planning] & I[Review artifacts] & K[Local API]
+  K --> J[Project CLI] & L[Web UI]
 ```
 
 The [specification](agent-talk/spec-mvp.md#open-questions) lists unresolved decisions. A plan with `blocked_by` needs developer input before it or its dependents can run.
