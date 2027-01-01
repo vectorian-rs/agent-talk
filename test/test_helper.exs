@@ -1,37 +1,27 @@
-System.put_env("AGENT_TALK_BUILD", "test")
 ExUnit.start()
 
-defmodule AgentTalk.TestConfig do
-  def create(dir) do
-    # ExUnit's :tmp_dir is inside the repository. Credentials must live outside it.
-    tmp = AgentTalk.OS.realpath(System.tmp_dir!())
+defmodule Fixture do
+  def copy(root) do
+    File.cp!("agent-talk.toml", Path.join(root, "agent-talk.toml"))
+    pins = File.read!("agent-talk.toml") |> TomlElixir.decode!() |> Map.fetch!("definitions")
 
-    private = Path.join(tmp, "agent-talk-" <> Base.hex_encode32(:crypto.strong_rand_bytes(12)))
+    for {_, path} <- pins do
+      File.mkdir_p!(Path.join(root, Path.dirname(path)))
+      File.cp!(path, Path.join(root, path))
+    end
 
-    File.mkdir!(private)
-    ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(private) end)
-    File.chmod!(private, 0o700)
-    path = Path.join(private, "config.json")
+    pins
+  end
 
-    projects =
-      Map.new([{"p1", "a1", "elixir"}, {"p2", "a2", "rust"}], fn {id, profile, stack} ->
-        root = Path.join(dir, id)
-        File.mkdir!(root)
-
-        {id,
-         %{
-           "directory" => root,
-           "targets" => %{"api" => [stack]},
-           "tools" => ["rg"],
-           "profiles" => %{
-             profile => %{"executable" => "/bin/cat", "args" => [], "timeout_ms" => 5000}
-           }
-         }}
-      end)
-
-    config = %{"token" => String.duplicate("deadbeef", 8), "projects" => projects}
-    File.write!(path, JSON.encode!(config))
-    File.chmod!(path, 0o600)
-    {path, config}
+  def repin(root, path, change) do
+    old = Path.join(root, path)
+    data = change.(File.read!(old))
+    hash = :crypto.hash(:sha256, data) |> Base.encode16(case: :lower) |> String.slice(0, 12)
+    pin = String.replace(path, ~r/[a-f0-9]{12}\.toml$/, "#{hash}.toml")
+    File.rm!(old)
+    File.write!(Path.join(root, pin), data)
+    config = Path.join(root, "agent-talk.toml")
+    File.write!(config, String.replace(File.read!(config), path, pin))
+    pin
   end
 end

@@ -1,0 +1,16 @@
+[tasks.verify]
+run = ["cargo test --locked --manifest-path native/agent-talk-exec/Cargo.toml", "mix test"]
+
+[tasks.complexity]
+description = "Compare committed Elixir complexity, LOC and tests with the merge base (default: origin/main)"
+run = "bun scripts/complexity.ts"
+
+[tasks.docs-check]
+# An explicit directory avoids following symlink fixtures under tmp/ after mix test.
+run = ["bun test ./scripts/docs", "bun scripts/docs/run.ts check"]
+
+[tasks.docs-metrics]
+run = "bun scripts/docs/run.ts metrics"
+
+[tasks.docs-compare]
+run = "bun scripts/docs/run.ts compare"

@@ -1,0 +1,19 @@
+[plan]
+id = "plan-preview"
+goal = "Preview a feature plan without starting any process."
+requirements = ["RUN-01", "RUN-07", "RUN-12"]
+depends_on = ["project-status"]
+acceptance = [
+  "Reuse the project loader. Expand selected workflows to qualified task IDs, dependencies, limits, pinned prompts and recovery routes.",
+  "Resolve develop by name and expand two instances with distinct IDs. Preserve an override without losing the default retry limit. Resolve local commands only for selected workflows.",
+  "Reject unknown references, cycles, conflicting writes, escaping paths and unapproved commands. Accept a cross-phase failure route without adding a dependency.",
+  "From /status, open Execution plans, select a plan and inspect its prerequisites, blockers, checks and resolved tasks in the browser. Do not start tasks. Keep /status independent of plan files.",
+]
+
+[workflows.develop]
+files = [{ path = "agent-talk.toml" }, { path = "docs/plans.md" }, { path = "examples/user-login/execution-plan.toml" }]
+write_paths = { implement = [
+  "lib/agent_talk/plan.ex", "lib/agent_talk/server.ex", "lib/agent_talk/status.ex",
+  "lib/agent_talk/status.html.eex", "lib/agent_talk/plans.html.eex",
+  "test/plan_test.exs", "test/plans_page_test.exs", "test/fixtures/execution-plans/",
+] }

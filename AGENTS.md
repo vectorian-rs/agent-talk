@@ -1,39 +1,14 @@
 # Agent Talk
 
-## Communication
+Only do assigned work. Plans and [run snapshots](agent-talk/runs/mvp/project-status/README.md) are not assignments. Preserve changes; retry without resetting the worktree. Ask before adding tools or dependencies.
 
-Start with the result. Use short sentences and simple English.
-Use active voice. Use one term for each concept.
-Do not repeat the request, narrate routine work or restate the plan.
-Keep routine reports under 100 words.
+- **Code:** follow the [stack](agent-talk/stack.md). Run `mise run verify`. Require approval for [named command tasks](docs/concepts.md#task). Never signal descendants by bare PID.
+- **Docs:** update changed behavior. Explain problems before solutions. Follow the [review standard](docs/reference/documentation.md). Run `mise run docs-check` and `mise -C docs run verify`.
+- **Other questions:** [find the relevant source](docs/README.md#which-source-to-trust). Report skipped checks. Tests alone cannot establish browser behavior, cross-platform cleanup or comprehension.
 
-Report:
-- What changed.
-- What you checked.
-- What you skipped and any remaining risk.
+## Prompts
 
-Preserve necessary detail for specifications, research and risk analysis.
-Never hide uncertainty or failures.
-
-## Agent Talk principles
-
-- One task, one fresh session, one observable result.
-- Keep the CLI simple. Put development knowledge in prompts and tasks.
-- Keep execution authority on the server.
-- Store task definitions in Git and execution state in SQLite.
-- Use the authenticated API to access execution state.
-- Keep prompts immutable and content-addressed. Publish new versions.
-- Keep execution, verification and approval separate.
-- Never schedule, retry, approve or deploy automatically.
-- Prefer deterministic inputs and structured outputs.
-
-## Working in this repository
-
-- Read the relevant specification before changing behavior.
-- Reproduce defects before fixing them.
-- Test through the actual caller.
-- Keep documentation consistent with implemented behavior.
-- Describe features and workflows, not software installation.
-- Never expose credentials, private prompts or task contents.
-- Never change historical prompt files.
-- Keep changes small enough to review independently.
+- Only standalone Markdown in `prompts/`. Require no skills, activation commands or other prompts.
+- Start with one H1. For the slug, lowercase it, omit `a` and `an`, and hyphenate remaining words.
+- Use `<slug>-<hash>.md`: first 12 lowercase hexadecimal characters of SHA-256 over exact file bytes. Update filenames and references after every edit.
+- Record third-party sources, license notices and local modifications in [LICENSE.md](LICENSE.md).

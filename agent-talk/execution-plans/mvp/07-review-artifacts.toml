@@ -1,0 +1,15 @@
+[plan]
+id = "review-artifacts"
+goal = "Recover the approved Markdown and the findings that led to it."
+requirements = ["REV-01", "REV-02", "REV-03", "HIST-01", "HIST-02"]
+depends_on = ["workflow-runs"]
+blocked_by = ["Decide which Markdown is accepted and how final acceptance is recorded."]
+acceptance = [
+  "Leave the audience out of a draft. Capture the review question, supply the missing audience and approve a retry in the same workflow.",
+  "Keep both reports and both inputs. A failed or unapproved attempt cannot supply an approved artifact.",
+  "After changing the source and reopening SQLite, retrieve the Markdown associated with the successful approval.",
+]
+
+[workflows.develop]
+files = [{ path = "prompts/plan/review-idea-d8b1ae8f8517.md" }]
+write_paths = { implement = ["lib/agent_talk/artifact.ex", "test/artifact_test.exs", "test/idea_review_test.exs"] }

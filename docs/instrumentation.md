@@ -1,142 +1,47 @@
-# Execution measurements and traces
+# Instrumentation
 
-## Which changes improve delivery?
+Agent Talk records each [attempt](concepts.md#attempt) so developers can compare inputs, costs and outcomes. This document describes the target record. A measurement is not necessarily available for every attempt.
 
-We want to compare the cost and time of meeting the same requirements across vendors, versions and dates. A faster model can cost more if it needs extra reviews. A new harness can reduce tool failures without changing the model. A planning prompt can prevent a defect that would otherwise appear after deployment.
+For an agent, start a fresh session. Assemble **one Markdown input** in this order:
 
-To tell these effects apart, link the task and checks to the exact configuration, each attempt and the independent assessment. Change one component at a time when possible. Keep prices separate from usage. A price cut can reduce spend without changing how much work the agent does.
+1. **Instructions** — join the optional `additional_prompts` in order, then append the required `prompt`. Separate instructions with a blank line. Use strings verbatim and resolve `{ file }` to a complete, verified Markdown file. Reject blank instructions.
+2. **Assignment** — include the goal, applicable acceptance criteria and `write_paths`. State when the task is read-only.
+3. **Context** — label each selection with its path and range, then fence its exact text as data. Use a fence longer than any matching run in the text. Append the requested `context` sections in order. On correction, `previous-output` includes the most recent output of the same task in this run. Omit it on the first attempt.
+4. **Feedback** — on a retry, include the findings from the check that triggered it. Omit the previous conversation.
+5. **Result** — request `OK` or `ERR` and a one-sentence summary first. Include the selected [output contract](plans.md#candidate-format) when specified. Otherwise leave the remaining report to the prompt.
 
-See the [comparison design](research/agent-workflows.md#a-comparison-agent-talk-should-support) for repeated trials, unknown model versions and approval criteria. These are goals. The reader below measures one command, not the full project or human review time.
+Store large values once in SQLite, keyed by the SHA-256 hash of their exact bytes. Keep the plan revision, prompts, assembled input, feedback, output, tool traces and diff as separate values. Reference them by hash from each attempt.
 
-## Would a new tool save work?
+Snapshot the project configuration, pinned definitions and declared whole-file inputs for the run. Keep range selections in the attempt input. In this project, those inputs can include the idea, stack, concepts and specification. Hash each resolved workflow and task definition separately. Store revisions by content hash, not filename.
 
-The current Pi summary can tell us that a task took 20 tool calls. It cannot tell us whether the agent repeated the same search. It records the order, approved tool name, duration and outcome of observed calls up to the activity limit. Record the tool versions offered to the agent separately from the tools it used. Mark gaps as unknown. Do not retain arguments, file paths or results in these events.
+Keep an ordered manifest of input components with byte offsets and hashes. Record the ordered prompt hashes separately from the assembled input hash. Changing files or feedback does not change prompt identity.
 
-Suppose many attempts contain `search → read → search → read`. That pattern suggests a question, not a diagnosis. Reproduce the task on a test repository. Check whether the agent is looking for a definition and its callers. Compare two changes separately:
+## Measurements
 
-- Replace the search command with a faster one. Does the same sequence finish sooner?
-- Offer one lookup that returns the definition and callers. Does the agent need fewer calls and less context?
+Compare files before and after each execution, not against Git `HEAD`. Record unavailable measurements as `null`, not zero.
 
-Count failures, returned bytes where available, model usage, time to verification and reviewer effort. Include the cost of maintaining a custom tool. Reject a change that hides errors, broadens access or weakens a check. See [what to test beyond prompts](research/agent-workflows.md#what-to-test-beyond-prompts).
+Record every execution in SQLite, including failures. Link it to the project, run, task, plan snapshot and prompt versions. Record the effective `harness`, `model`, `effort`, `timeout_seconds` and `max_attempts` after applying task overrides. Use `null` for agent-only settings on command tasks. Collect these measurements automatically, not through task fields or agent estimates.
 
-## What the hub records today
+| Measurement                                   | Category   | What to record                                                                                              |
+| --------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `prompt_count`                                | Input      | One primary plus the number of additional prompts. Record role, order, source, path and hash per entry.     |
+| `prompt_bytes, prompt_lines`                  | Input      | Size of each resolved entry and of the combined instructions, including separators.                         |
+| `context_files, context_lines, context_bytes` | Input      | Distinct injected paths and total selected text. Keep path, range, source hash and size per selection.      |
+| `input_bytes, input_lines`                    | Input      | Complete assembled harness input, including formatting and retry feedback.                                  |
+| `input_tokens`                                | Input      | Input tokens reported across all model calls in this execution.                                             |
+| `loop_count` | Execution | Attempt number for this task in this plan run, starting at 1. |
+| `trigger_execution_id` | Execution | ID of the attempt that triggered the retry, or `null` for the first attempt. |
+| `worktree` | Execution | Git worktree used for this attempt. |
+| `elapsed_ms, approval_wait_ms`                | Execution  | Execution time and time awaiting approval, measured separately.                                             |
+| `tool_calls, additional_files_read`           | Execution  | Call count and trace; count distinct observed file paths read outside the supplied set.                     |
+| `cost, currency`                              | Execution  | Provider-billed total and currency. Unavailable if any turn has only a catalog estimate.                     |
+| `response_bytes, response_lines`              | Output     | Size of the final response or the command output streams, separate from file changes.                       |
+| `output_tokens`                               | Output     | Output tokens reported across all model calls in this execution.                                            |
+| `files_changed`                               | Output     | Distinct changed files, broken down by created, modified, deleted and renamed. Keep paths and change types. |
+| `lines_added, lines_deleted`                  | Output     | Text additions and deletions per file and in total.                                                         |
+| `execution_status, exit_code`                 | Result     | Completed, timed out, cancelled or failed to execute; command exit code when available.                     |
+| `verdict, reason, summary`                    | Result     | OK or ERR, reason and summary. Preserve the raw response or command stdout and stderr.                      |
+| `verification`                                | Evaluation | Link subsequent checks and review findings to the exact execution and artifact tested.                      |
+| `approval`                                    | Evaluation | Link the developer's decision and timestamp to the artifact reviewed.                                       |
 
-The hub discards plain stdout and parses only [Pi stdout](hub.md#observe-a-pi-session) as JSONL. It reads up to 16 KiB at a time without waiting for a full block or EOF. Each stream has independent backpressure. Records over 1 MiB are discarded through the next newline. If a parser dies, its pipe keeps draining and its summary is incomplete.
-
-The hub reads stderr separately for every command. The `diagnostics` field records byte and line counts, first and last observed byte times in milliseconds since the stderr reader started, completeness and fixed error categories. A final unterminated line counts. Empty streams have null times. Missing diagnostics mean no summary was saved. Categories are case-insensitive hints, not proof of failure. Neither raw stderr nor the answer is stored or exported.
-
-Use `agent-talk show ATTEMPT` to inspect the manifest, summary, process exit and assessment separately.
-A composed attempt records the configuration filename, full SHA-256, renderer ID, ordered prompt paths and composition digest.
-It also records the stage, profile and tool list.
-Plain tracking has no prompt manifest beyond its stage and digest marker. Older attempts without details have no replay evidence.
-The reader sums main assistant usage at message end. It ignores tool-internal usage, deltas and repeated turn summaries.
-The harness supplies the cost estimate. Missing costs remain null. Use only non-sensitive provider and model identifiers.
-The reader counts tool starts and reported failures. The summary includes up to 256 ordered turns and tool calls, with observed start and end times in Unix nanoseconds. These are receipt times, not provider timings. Only configured tool, model and provider names can appear. The version comes from registration. The summary excludes tool arguments and results.
-The reader sets `complete` after settlement if the last turn has an assistant completion and no records were discarded. Unmatched operations, excess activity, lost collection or a failed summary write leave it incomplete.
-Check task success and token coverage separately.
-The hub admits one attempt with independent stdout and stderr readers. The owner controls retries.
-
-The reader keeps one fingerprint of the last assistant message. It ignores identical repeated completions within that turn.
-An agent, turn or assistant message start clears the fingerprint and the answer. Earlier usage remains in the totals.
-Identical replies in distinct turns count separately. The reader cannot identify replayed turns without stable event IDs.
-
-## Trace an attempt
-
-A trace connects timed operations called spans. Use it to answer questions such as “Did a failing tool delay this attempt?” SQLite remains the execution record. Traces are optional and can be missing.
-
-1. Choose a trusted local [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/configuration/) that accepts OTLP/HTTP JSON. For a local check, use a traces pipeline with only a local debug exporter. Check that the listener belongs to you. The loopback connection does not authenticate it.
-2. In the [private hub configuration](hub.md#register-two-example-projects), add `"otlp_port": 4318` beside `token` and `projects`. Use the actual port. Restart the hub. It posts only to `http://127.0.0.1:PORT/v1/traces`. Remove the field and restart to disable export.
-3. Run the [no-model example](hub.md#run-the-hub-and-cli). Use `agent-talk show ATTEMPT` to find `trace_id`. It is the same random 128-bit value as the SQLite attempt ID. Look for an `agent_talk.attempt` span with that ID. A later assessment adds an event on a separate child span. A decision does not change the process status or imply a numeric score.
-4. Only after approval, configure the collector to [forward traces to Honeycomb](https://docs.honeycomb.io/send-data/otel-collector/). Select the account region and supply the ingest key as the collector's `x-honeycomb-team` header from its private secret store. Keep keys out of Git, the hub, command environments and logs. Review all processors and destinations. Do not enrich traces with host, user or file data.
-
-For Pi, the agent span covers stream observation. Child spans show completed turns and tools, not inferred model requests. Only matching provider and model names and approved tool names can appear. Aggregate usage appears once on the agent span. GenAI input tokens include Pi's uncached input, cache reads and cache writes. Do not add the cache counts again. Missing components leave the total unknown. The Pi cost is a reported USD estimate, not a bill. Missing fields are omitted, not converted to zero.
-
-The hub starts at most two export requests with no backlog, redirect or retry. It allows 250 ms to connect and one second per request. A full exporter drops the new trace batch. Delivery is not guaranteed, including during shutdown. Use `show` for the authoritative result. The hub never reruns a command to recover a trace.
-
-## Reader measurement
-
-The hub creates private named pipes (FIFOs) directly through the operating system. A Rust port reads each observed stream in a separate process. Each credit permits one FIFO read of at most 16 KiB. The port sends each result immediately as a length-prefixed packet, without waiting to fill the buffer or use the remaining credits. Elixir grants eight credits initially and four more after consuming four replies. That limits outstanding payload to 128 KiB per stream, excluding kernel buffers and parser state. A stalled parser slows only its own stream. On EOF the reader sends an empty packet and waits for acknowledgment so a late refill cannot race its exit.
-
-Run `elixir --erl '+S 2:2' -S mix test bench/runners_test.exs`. Add `RUNNER_STRESS=1` for the two largest sizes. The synthetic fixture calls the authenticated Plug routes with an in-memory Store. It times submission through terminal polling, including concurrent zero-filled stdout and stderr, one oversized stdout record for nonempty runs and a short Pi turn. This measures transport rather than realistic model traffic.
-
-| Bytes per stream | Trials | One credit, split writes | Eight credits, combined writes |
-| --- | ---: | ---: | ---: |
-| No bulk bytes | 21 | 22 ms | 24 ms |
-| 8 MiB | 5 | 60 ms | 42 ms |
-| 64 MiB | 3 | 282 ms | 174 ms |
-| 100 MiB | 1 | 515 ms | 246 ms |
-| 10 GiB | 1 | 39.83 s | 23.32 s |
-
-Local medians on macOS arm64, OTP 28, two schedulers, measured in separate runs. At 10 GiB per stream the optimized reader drained 878 MiB/s combined. Peak sampled VM binary allocations were 4.92 MiB. This excludes native process memory and can miss peaks.
-
-In a separate tuning trial at 128 MiB per stream, combined writes with 1, 2, 4, 8, 16 and 32 credits took 486, 384, 336, 307, 306 and 307 ms respectively (three-run medians). Eight credits reached the plateau without the additional buffering of larger windows. Split writes took 510 ms with one credit and 319 ms with eight.
-
-### Earlier measurements
-
-A synthetic single-reader trial replayed 16 KiB JSONL deltas in separate VMs with two schedulers.
-Sampling every 2 MiB gave peak sampled VM totals of 56,506,892 bytes for 100 MiB and 56,413,780 bytes for 10 GiB.
-These results cover only the reducer.
-
-Before the switch to short reads, a separate synthetic server trial suspended the Store during one command in each two-scheduler VM. The command wrote one oversized record and exited 7. After resuming the Store, both attempts showed exit 7 and one discarded record. Samples about 10 ms apart gave these peaks:
-
-| Stream | VM bytes | Binary bytes | Largest sampled mailbox | Worker time | Throughput |
-|---|---:|---:|---:|---:|---:|
-| 100 MiB | 62,513,054 | 437,600 | 1 | 176 ms | 568 MiB/s |
-| 10 GiB | 62,549,086 | 502,576 | 1 | 12,342 ms | 830 MiB/s |
-
-This tests pipe draining under delayed storage, not sustained JSON decoding or disk failure. Samples can miss peaks. No production memory or latency budget has been agreed.
-
-## Target requirements and remaining checks
-
-1. Read harness events locally. For Pi, use `pi -p --mode json`. Keep stderr separate.
-   Use the same reviewed prompt, task, model and permissions as the [manual trial](manual-trial.md).
-   Treat the session header as metadata. Count usage once per completed assistant message. Exclude deltas and repeated turn summaries.
-   Record attempt ID, harness, provider, model, selected settings, prompt digest, timing, tool counts and error categories.
-   Separate input, output, cache reads and cache writes. Record reported cost and currency only when known. Use null for missing values.
-   Keep stream completeness, child exit and human assessment independent. Apply the project retention policy to the answer.
-   Send only allowlisted metrics to Honeycomb. Exclude task text, reasoning, credentials, arguments, paths, tool payloads and answer text.
-   Raw streams can contain private content. Discard each raw record after processing.
-2. Bound runtime memory independently of stream length. Start with 16 KiB reads and a 1 MiB record limit before decoding.
-   Read on demand from a local pipe. Split bytes on LF, remove optional CR and decode only complete JSON objects.
-   Enforce the limit across chunks. Discard oversized records through the next LF without retaining their remaining bytes.
-   Keep full streams out of memory. Avoid `System.cmd/3`, unbounded line reads, event lists and per-event queues.
-   Extract bounded scalar fields immediately. Copy retained strings out of large binaries. Keep fixed counters per active attempt.
-   Limit simultaneous readers. Use synchronous writes or bounded batches with backpressure. Bound write time and retry counts.
-   On storage failure, keep draining stdout, flag incomplete metrics and preserve the child exit status. Never rerun the command.
-3. Prove the bounds before enabling collection. Use synthetic JSONL, a slow sink and an isolated VM.
-   Record peak VM memory, binary memory, reader and writer mailbox lengths, throughput and discarded records.
-   Set the concurrency cap and memory budget before testing. Reject growth proportional to total bytes or elapsed time.
-
-## Input identity
-
-The [manifest](prompts.md#replay-a-composition) identifies the public composition. The `markdown-v1` renderer joins files with one LF.
-It appends the policy for a selected profile. Assign a new renderer ID to each change in byte format.
-`show` reports `model_input: "unknown"`. The harness controls the final request.
-
-The following proposal adds private fingerprints:
-
-- Record public prompt paths in order, for example `base/8843e07b0273-ponytail.md`. Verify each against its full SHA-256 in the pinned catalog.
-- Include each effective `AGENTS.md` in load order, including nested instructions. Hash the bytes when the harness loads them.
-  Record whether context loading was disabled, observed or unknown. Never infer inclusion from a file's presence.
-- Keep the existing composition digest for pinning. Separately fingerprint exact stdin bytes, including task delimiters, newlines and task text.
-  Use project-keyed HMAC-SHA-256 for private inputs, including project instructions, task text and combined private payloads. Keep keys local.
-- If the harness exposes the final model request, fingerprint each request at dispatch, including system instructions, messages and tool definitions.
-  Associate each fingerprint with its turn and retry. Record the harness version and model. Exclude credentials and transport headers.
-  Otherwise mark model input unknown.
-- Store only fingerprints by default. Keep approved artifacts separately under the [MVP retention rules](mvp-spec.md#r3-keep-local-evidence-for-verification-and-gepa).
-
-Check that reordering prompts changes the composition digest but preserves individual hashes. Change only the task and check only downstream fingerprints change.
-Change a loaded instruction and check its fingerprint changes. Disable discovery and confirm no automatic instruction appears in the manifest.
-
-See [GEPA traceability](gepa.md) for local content resolution, evaluation and feedback. A fingerprint alone cannot recover prompt text.
-
-## Acceptance checks
-
-| Scenario | Required result |
-|---|---|
-| Framing | Split UTF-8 and CRLF across reads. Parse multiple records per chunk. Preserve Unicode separators inside strings. |
-| Accounting | Replay two turns with deltas, tool calls and repeated summaries. Match exact totals. Leave absent cost unknown. |
-| Invalid input | Feed malformed JSON, unknown events and a partial final record. Ignore unrelated event types. Count malformed records and flag data loss without logging payloads. |
-| Oversize | Send 100 MiB without LF, then LF and a valid record. Retain at most the configured record buffer and resume parsing. |
-| Sustained load | Compare 100 MiB and 10 GiB streams at the concurrency cap. Throttle writes. Confirm bounded memory and queues. |
-| Failure and privacy | Disconnect storage and exit nonzero. Preserve status, warn once and check logs, SQLite and HTML for synthetic secrets. |
+A completed review can correctly return `ERR`. Record the review's execution as completed and its verdict as `ERR`. A command that completes with exit code zero returns `OK`. A nonzero exit returns `ERR`. A timeout, malformed result or out-of-scope write forces `ERR`. The executor does not grade prose. Keep the original result even if a later check rejects the work.

@@ -1,5 +1,0 @@
-{
-  "summary": "The client derived the same checkout identity at both locations.",
-  "evidence": ["The root and nested directory matched an independently computed digest."],
-  "untested": ["Symlink refusal was not exercised."]
-}

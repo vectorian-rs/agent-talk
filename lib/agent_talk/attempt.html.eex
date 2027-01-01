@@ -1,0 +1,23 @@
+<section class="steps">
+  <div class="heading">
+    <h2>#<%= escaped(attempt.id) %> · <%= escaped(attempt.workflow <> "." <> attempt.task) %> · <%= escaped(attempt.verdict || "Running") %></h2>
+    <%= if p = attempt.plan do %>
+      <a class="back" href="<%= plan_link(p.spec, p.id) %>&amp;run=<%= p.run %>">View workflow and next task</a>
+    <% end %>
+    <a class="back" href="/attempts">Attempt history</a>
+    <a class="back" href="/status#phases">Project status</a>
+  </div>
+  <%= if attempt.trigger do %>
+    <a class="back" href="/attempts/<%= escaped(attempt.trigger) %>">Triggered by failure #<%= escaped(attempt.trigger) %></a>
+  <% end %>
+  <div class="contents"><%= render_fields.(result_fields(attempt)) %></div>
+  <h3>Evidence</h3>
+  <%= for {name, bytes, hash} <- evidence(attempt) do %>
+    <details class="task">
+      <summary><%= escaped(name) %> · <%= if bytes, do: "#{byte_size(bytes)} bytes", else: "Unavailable" %></summary>
+      <%= if hash do %><small>SHA-256: <%= escaped(hash) %></small><% end %>
+      <%= if bytes && printable(bytes) != bytes do %><p>Binary data · invalid text replaced for display only.</p><% end %>
+      <div class="evidence"><%= escaped(bytes || "Unavailable") %></div>
+    </details>
+  <% end %>
+</section>

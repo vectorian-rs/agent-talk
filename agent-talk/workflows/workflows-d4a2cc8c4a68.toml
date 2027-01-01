@@ -1,0 +1,35 @@
+phases = ["plan", "build", "deploy"]
+
+# Workflows reference tasks. The list is shorthand for a chain of prerequisites.
+[workflows.onboarding]
+phase = "plan"
+tasks = ["onboard-project"]
+
+[workflows.specify]
+phase = "plan"
+tasks = ["review-idea", "write-spec", "define-design"]
+
+[workflows.plan-features]
+phase = "plan"
+tasks = ["generate-plans", "review-plans"]
+on_failure = { review-plans = "generate-plans" }
+
+[workflows.develop]
+phase = "build"
+tasks = ["implement", "verify", "review-code"]
+on_failure = { verify = "implement", review-code = "implement" }
+
+[workflows.integrate]
+phase = "build"
+tasks = ["verify"]
+
+[workflows.investigate-env]
+phase = "deploy"
+tasks = ["inspect-env"]
+
+# Use once per environment. Rollback is never a success step.
+[workflows.deploy]
+phase = "deploy"
+tasks = ["prepare", "deploy", "smoke", "review-release"]
+recovery = ["rollback"]
+on_failure = { deploy = "rollback", smoke = "rollback" }
