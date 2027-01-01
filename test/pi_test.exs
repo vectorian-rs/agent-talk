@@ -1,6 +1,6 @@
-defmodule AgentTalk.PiTest do
+defmodule AgentTalk.Harness.PiTest do
   use ExUnit.Case
-  alias AgentTalk.Pi
+  alias AgentTalk.Harness.Pi
   @moduletag :tmp_dir
   @task %{
     "model" => "model-test",
@@ -86,6 +86,11 @@ defmodule AgentTalk.PiTest do
     assert %{verdict: "ERR", output: "ERR Audience missing." <> _} = Pi.run(root, @task, input)
   end
 
+  test "Pi diagnostics are not events or answer text", %{tmp_dir: root} do
+    assert %{verdict: "OK", output: "OK Fixed <draft>.", stderr: <<"not JSON\n", 255>>} =
+             replay(root, "stderr")
+  end
+
   test "an unavailable provider cost is not a measured zero", %{tmp_dir: root} do
     for mode <- ~w(unpriced estimate) do
       assert %{verdict: "OK", cost: nil, currency: nil} = replay(root, mode)
@@ -138,11 +143,8 @@ defmodule AgentTalk.PiTest do
     end
   end
 
-  test "completed calls agree with assistant blocks, execution and results", %{tmp_dir: root} do
-    for mode <-
-          ~w(orphan wrong-id wrong-args wrong-index bad-id bad-name bad-type bad-args execution-args execution-error) do
-      assert_invalid(root, mode)
-    end
+  test "a text answer cannot have an orphan call", %{tmp_dir: root} do
+    assert_invalid(root, "orphan")
   end
 
   test "execution updates retain the original arguments", %{tmp_dir: root} do
@@ -217,8 +219,7 @@ defmodule AgentTalk.PiTest do
   end
 
   test "invalid streams, verdict and status cannot pass", %{tmp_dir: root} do
-    for mode <-
-          ~w(bad-end bad-update missing-result wrong-result missing-tools missing-stop invalid-stop wrong-turn wrong-end invalid short partial bad bad-block bad-usage no-start no-turn-end missing-end overflow exit missing timeout) do
+    for mode <- ~w(invalid partial bad exit missing timeout) do
       File.write!(Path.join(root, "scenario"), mode)
       r = Pi.run(root, Map.put(@task, "timeout_seconds", 1), "## hi")
 

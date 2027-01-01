@@ -1,5 +1,5 @@
 defmodule AgentTalk.Command do
-  alias AgentTalk.{History, Measurements, Plan}
+  alias AgentTalk.{Harness, History, Measurements, Plan}
 
   def preview(project, workflow, name) do
     resolved = Plan.command!(project, workflow, name)
@@ -48,14 +48,9 @@ defmodule AgentTalk.Command do
       env: [{~c"MISE_OVERRIDE_CONFIG_FILENAMES", ~c"mise.toml"}]
     ]
 
-    {status, chunks} = AgentTalk.Exec.run(exe, args, opts, [], &[&2, &1])
-    output = IO.iodata_to_binary(chunks)
-
-    case status do
-      {:exit, code} -> {"completed", code, nil, output}
-      :timeout -> {"timed out", nil, "Task timed out", output}
-      {:error, reason} -> {"failed to execute", nil, reason, output}
-    end
+    result = Harness.run(exe, args, opts)
+    {status, code, reason} = Harness.outcome(result)
+    {status, code, reason, result.stdout}
   rescue
     error -> {"failed to execute", nil, Exception.message(error), ""}
   end

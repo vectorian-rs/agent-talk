@@ -50,6 +50,10 @@ A completed review can correctly return `ERR`. Record the review's execution as 
 
 Each agent attempt starts a fresh Pi session. Independent implementation branches use separate Git worktrees. A correction reuses its worktree without a reset. Git supplies the index and commit history.
 
+Concurrent attempts must not share output. Each `AgentTalk.Harness` invocation starts a separate Elixir task with its own mailbox and Port. The native helper tags stdout and stderr separately. `Harness.run/3` returns a `Harness.Result` with both byte streams, the exit, timeout or launch error, and elapsed milliseconds. This duration covers the harness invocation. Attempt timing also includes adapter setup and cleanup. History identifies attempts by their execution ID, not a runtime PID. Named mise checks explicitly merge the streams into one transcript for history.
+
+`AgentTalk.Harness.Pi` uses `Harness.stream/6` to parse only stdout as newline-delimited JSON. The Port owner validates the transcript and returns the evidence without copying the full parser state to the caller. Pi diagnostics return separately as stderr, not as assistant output or tool evidence. The parser state belongs to one invocation. A successful process exit does not override an incomplete stream or an agent verdict of `ERR`.
+
 Each Erlang Port runs one `agent-talk-exec` process. The helper supplies null stdin to the child, streams output and enforces deadlines. On cancellation, it signals the unreaped child’s group. For attached descendants in other groups, it uses macOS audit tokens or Linux pidfds, never a bare descendant PID. Linux needs readable `/proc/<pid>/stat` and `/proc/<pid>/task/<tid>/children` records. Report unavailable discovery or identity checks as cleanup errors. Detached daemons are not contained.
 
 SQLite stores bytes in `content(hash, data, size_bytes)`. An `executions` row identifies an attempt and its `loop_count`. For a plan task, `plan_attempts` links that execution to its plan run, optional `trigger_execution_id` and evidence. See the [attempt schema](schemas.md#6-attempt).

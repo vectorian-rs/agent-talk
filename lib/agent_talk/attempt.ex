@@ -1,5 +1,5 @@
 defmodule AgentTalk.Attempt do
-  alias AgentTalk.{Command, Content, History, Input, Measurements, Pi, Plan, Runs}
+  alias AgentTalk.{Command, Content, History, Input, Measurements, Harness.Pi, Plan, Runs}
 
   def blocked(preview, id) do
     task = preview.tasks[id]
