@@ -36,4 +36,4 @@ Two decisions remain open: whether discovery should list only explicitly registe
 | [PR #81](https://github.com/vectorian-rs/agent-talk/pull/81): Pi stream isolation, selected-input assembly and history query reduction | A delivery task needs the change or measurements show repeated work is material. |
 | Output bounds, snapshot memory, query counts and timing instrumentation | Measure on real runs. Promote any failure that loses evidence, exhausts resources or prevents a run immediately. |
 | Worktree, evidence and branch cleanup | Preserve SQLite history, unique findings and uncommitted work before removing reproducible artifacts or merged worktrees. |
-| [PR #49](https://github.com/vectorian-rs/agent-talk/pull/49), comparison experiments and broader optimization | Preserve useful evaluation questions separately from the required MVP export. |
+| [Controlled experiments](evaluation.md#test-one-change-on-unseen-work) and optimization | A specific change needs testing beyond the evidence available in the MVP export. |

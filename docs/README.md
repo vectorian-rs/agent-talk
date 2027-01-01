@@ -36,6 +36,8 @@ Choose the question first. The section names describe where topics belong as the
 | `assets/` | Where can I see a worked example? | [Architecture](architecture.svg), [login idea](../examples/user-login/idea.md), [candidate plan](../examples/user-login/execution-plan.toml) and [workflow diagram](agent-talk.svg) |
 | `archive/` | What did the first manual run ask agents to do? | [Procedure](../agent-talk/runs/mvp/project-status/README.md), [implementation input](../agent-talk/runs/mvp/project-status/implement.md) and [review template](../agent-talk/runs/mvp/project-status/review-code.template.md). These are snapshots, not assignments. |
 
+To decide whether a change improved delivery, see [Evaluating agent performance](evaluation.md). It explains how to count retries, failed assignments and review costs.
+
 ## Which source to trust
 
 | If you need to know… | Start here |
