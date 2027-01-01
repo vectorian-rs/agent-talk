@@ -1,6 +1,6 @@
-defmodule AgentTalk.PiTest do
+defmodule AgentTalk.Harness.PiTest do
   use ExUnit.Case
-  alias AgentTalk.Pi
+  alias AgentTalk.Harness.Pi
   @moduletag :tmp_dir
   @task %{
     "model" => "model-test",
@@ -84,6 +84,11 @@ defmodule AgentTalk.PiTest do
     assert %{verdict: "OK"} = Pi.run(root, @task, input)
     File.write!(Path.join(root, "scenario"), "negative-review")
     assert %{verdict: "ERR", output: "ERR Audience missing." <> _} = Pi.run(root, @task, input)
+  end
+
+  test "Pi diagnostics are not events or answer text", %{tmp_dir: root} do
+    assert %{verdict: "OK", output: "OK Fixed <draft>.", stderr: <<"not JSON\n", 255>>} =
+             replay(root, "stderr")
   end
 
   test "an unavailable provider cost is not a measured zero", %{tmp_dir: root} do

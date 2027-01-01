@@ -1,96 +1,8 @@
-defmodule AgentTalk.Pi do
-  @moduledoc "One ephemeral Pi process. Only completed assistant messages contribute usage."
-  @flags ~w(-p --mode json --no-session --no-approve --no-skills --no-context-files --no-extensions --no-mcp --no-prompt-templates)
-  @read "read,grep,find,ls"
-  def run(root, task, input) do
-    start = now()
-    result = launch(root, task, input, start + task["timeout_seconds"] * 1000)
-    Map.put(result, :ms, now() - start)
-  end
+defmodule AgentTalk.Harness.Pi.Protocol do
+  @moduledoc "Validate a single Pi JSON stream, independent of OS processes and chunk boundaries."
 
-  defp now, do: System.monotonic_time(:millisecond)
-
-  defp launch(root, task, input, deadline) do
-    exe = System.find_executable("pi") || raise "pi not found on PATH"
-    # No project or global settings may re-enable retries or add context.
-    tmp = Path.expand(System.tmp_dir!())
-    check_temp!(tmp, directory_id(root))
-
-    dir =
-      Path.join(
-        tmp,
-        "agent-talk-" <> Base.url_encode64(:crypto.strong_rand_bytes(18))
-      )
-
-    File.mkdir!(dir)
-
-    try do
-      File.chmod!(dir, 0o700)
-
-      settings = %{
-        retry: %{enabled: false, maxRetries: 0, provider: %{maxRetries: 0}},
-        compaction: %{enabled: false}
-      }
-
-      # Retain provider resolution and Pi's credential store without copying secrets.
-      source = Path.expand(System.get_env("PI_CODING_AGENT_DIR", "~/.pi/agent"))
-
-      for name <- ~w(auth.json models.json),
-          file = Path.join(source, name),
-          File.regular?(file),
-          do: File.ln_s!(file, Path.join(dir, name))
-
-      File.write!(Path.join(dir, "settings.json"), JSON.encode!(settings))
-      invoke(exe, root, task, input, deadline, dir)
-    after
-      File.rm_rf!(dir)
-    end
-  rescue
-    error -> %{status: "failed to execute", verdict: "ERR", reason: Exception.message(error)}
-  end
-
-  # Let the filesystem resolve each physical parent, including intermediate links.
-  defp check_temp!(path, tree) do
-    current = directory_id(path)
-    if current == tree, do: raise("Temporary storage inside worktree")
-    parent = Path.join(path, "..")
-    if directory_id(parent) != current, do: check_temp!(parent, tree)
-  end
-
-  defp directory_id(path) do
-    stat = File.stat!(path)
-    {stat.major_device, stat.inode}
-  end
-
-  defp invoke(exe, root, task, input, deadline, dir) do
-    tools = if task["write_paths"] == [], do: @read, else: @read <> ",edit,write,bash"
-    # Pi trims piped stdin. Pass one literal positional message, not @file syntax.
-    args =
-      @flags ++
-        [
-          "--agent-dir",
-          dir,
-          "--system-prompt",
-          "/dev/null",
-          "--append-system-prompt",
-          "/dev/null",
-          "--tools",
-          tools,
-          "--model",
-          task["model"],
-          "--thinking",
-          task["effort"],
-          input
-        ]
-
-    opts = [
-      cd: root,
-      stderr: :inherit,
-      timeout: deadline - now(),
-      env: [{~c"TMPDIR", String.to_charlist(dir)}]
-    ]
-
-    initial = %{
+  def new(input) do
+    %{
       phase: :new,
       input: input,
       buffer: "",
@@ -104,18 +16,9 @@ defmodule AgentTalk.Pi do
       tools: %{},
       calls: 0
     }
-
-    {status, state} =
-      AgentTalk.Exec.run(exe, args, opts, initial, fn chunk, state ->
-        lines(state.buffer <> chunk, state)
-      end)
-
-    case status do
-      {:exit, code} -> finish(state, code)
-      :timeout -> finish(state, nil)
-      {:error, reason} -> %{finish(state, nil) | status: "failed to execute", reason: reason}
-    end
   end
+
+  def push(chunk, state), do: lines(state.buffer <> chunk, state)
 
   defp lines(bytes, state) do
     case :binary.split(bytes, "\n") do
@@ -139,10 +42,65 @@ defmodule AgentTalk.Pi do
   defp event("turn_start", _, _, %{phase: :first} = s), do: %{s | phase: :input}
   defp event("turn_start", _, _, %{phase: :active} = s), do: %{s | phase: :turn}
 
+  defp event(type, %{"message" => m}, _, s) when type in ~w(message_start message_end),
+    do: message(type, m, s)
+
+  defp event(type, %{"toolName" => name, "toolCallId" => id} = event, line, s)
+       when type in ~w(tool_execution_start tool_execution_update tool_execution_end) and
+              is_binary(name) and is_binary(id) do
+    record_execution(type, id, event, line, s)
+  end
+
   defp event(
-         "message_end",
-         %{"message" => %{"role" => "assistant", "content" => parts} = m},
+         "turn_end",
+         %{"message" => message, "toolResults" => results},
          _,
+         %{messages: [message | _], phase: phase} = s
+       )
+       when phase in [:answer, :intermediate] and is_list(results) do
+    complete_turn(message, results, s)
+  end
+
+  defp event(
+         "agent_end",
+         %{"messages" => messages, "willRetry" => false},
+         _,
+         %{phase: :final} = s
+       )
+       when is_list(messages) do
+    %{s | phase: :ended, invalid: s.invalid or Enum.reverse(s.messages) != messages}
+  end
+
+  defp event("agent_settled", %{"aborted" => false}, _, %{phase: :ended} = s),
+    do: %{s | phase: :done}
+
+  defp event("queue_update", %{"steering" => [], "followUp" => []}, _, s), do: s
+  defp event("thinking_level_changed", %{"level" => level}, _, s) when is_binary(level), do: s
+
+  defp event(
+         "message_update",
+         %{
+           "usage" => usage,
+           "assistantMessageEvent" => %{"type" => type, "contentIndex" => i} = update
+         },
+         _,
+         %{phase: :turn} = s
+       )
+       when is_integer(i) and i >= 0 and is_map(usage) do
+    update(type, update, i, %{s | invalid: s.invalid or not usage?(usage)})
+  end
+
+  defp event(_, _, _, s), do: %{s | invalid: true}
+
+  defp message(type, m, %{phase: phase} = s) when phase in [:input, :declaring, :declared, :user],
+    do: input_event(type, m, s)
+
+  defp message("message_start", %{"role" => "assistant"}, %{phase: :turn} = s), do: s
+  defp message("message_start", %{"role" => "toolResult"}, %{phase: :intermediate} = s), do: s
+
+  defp message(
+         "message_end",
+         %{"role" => "assistant", "content" => parts} = m,
          %{phase: :turn} = s
        )
        when is_list(parts) do
@@ -166,24 +124,15 @@ defmodule AgentTalk.Pi do
     }
   end
 
-  defp event(type, %{"message" => m}, _, %{phase: phase} = s)
-       when type in ~w(message_start message_end) and
-              phase in [:input, :declaring, :declared, :user],
-       do: input_event(type, m, s)
-
-  defp event(
+  defp message(
          "message_end",
          %{
-           "message" =>
-             %{
-               "role" => "toolResult",
-               "toolCallId" => id,
-               "toolName" => name,
-               "content" => content,
-               "isError" => error
-             } = result
-         },
-         _,
+           "role" => "toolResult",
+           "toolCallId" => id,
+           "toolName" => name,
+           "content" => content,
+           "isError" => error
+         } = result,
          s
        ) do
     valid = s.tools[id] === {name, :ended, content, error}
@@ -196,9 +145,9 @@ defmodule AgentTalk.Pi do
     }
   end
 
-  defp event(type, %{"toolName" => name, "toolCallId" => id} = event, line, s)
-       when type in ~w(tool_execution_start tool_execution_update tool_execution_end) and
-              is_binary(name) and is_binary(id) do
+  defp message(_, _, s), do: %{s | invalid: true}
+
+  defp record_execution(type, id, event, line, s) do
     next = execution(event, s.tools[id])
 
     %{
@@ -210,13 +159,7 @@ defmodule AgentTalk.Pi do
     }
   end
 
-  defp event(
-         "turn_end",
-         %{"message" => message, "toolResults" => results},
-         _,
-         %{messages: [message | _], phase: phase} = s
-       )
-       when phase in [:answer, :intermediate] and is_list(results) do
+  defp complete_turn(message, results, %{phase: phase} = s) do
     # Executions can finish in any order, but result messages follow the assistant's calls.
     call_ids = for %{"type" => "toolCall", "id" => id} <- message["content"], do: id
 
@@ -232,48 +175,6 @@ defmodule AgentTalk.Pi do
         invalid: s.invalid or not complete
     }
   end
-
-  defp event(
-         "agent_end",
-         %{"messages" => messages, "willRetry" => false},
-         _,
-         %{phase: :final} = s
-       )
-       when is_list(messages) do
-    %{s | phase: :ended, invalid: s.invalid or Enum.reverse(s.messages) != messages}
-  end
-
-  defp event("agent_settled", %{"aborted" => false}, _, %{phase: :ended} = s),
-    do: %{s | phase: :done}
-
-  defp event("message_start", %{"message" => %{"role" => "assistant"}}, _, %{phase: :turn} = s),
-    do: s
-
-  defp event(
-         "message_start",
-         %{"message" => %{"role" => "toolResult"}},
-         _,
-         %{phase: :intermediate} = s
-       ),
-       do: s
-
-  defp event("queue_update", %{"steering" => [], "followUp" => []}, _, s), do: s
-  defp event("thinking_level_changed", %{"level" => level}, _, s) when is_binary(level), do: s
-
-  defp event(
-         "message_update",
-         %{
-           "usage" => usage,
-           "assistantMessageEvent" => %{"type" => type, "contentIndex" => i} = update
-         },
-         _,
-         %{phase: :turn} = s
-       )
-       when is_integer(i) and i >= 0 and is_map(usage) do
-    update(type, update, i, %{s | invalid: s.invalid or not usage?(usage)})
-  end
-
-  defp event(_, _, _, s), do: %{s | invalid: true}
 
   defp input_event("message_start", %{"role" => "system"} = m, %{phase: :input} = s),
     do: %{s | phase: :declaring, messages: [m], invalid: s.invalid or not declaration?(m)}
@@ -407,7 +308,13 @@ defmodule AgentTalk.Pi do
 
   defp usage?(_), do: false
 
-  defp finish(s, code) do
+  def finish(s, {:exit, code}), do: finish_result(s, code)
+  def finish(s, :timeout), do: finish_result(s, nil)
+
+  def finish(s, {:error, reason}),
+    do: %{finish_result(s, nil) | status: "failed to execute", reason: reason}
+
+  defp finish_result(s, code) do
     input = total(s.usage, ["input"])
     output = total(s.usage, ["output"])
     overflow = Enum.any?([input, output], &(is_number(&1) and &1 > 9_223_372_036_854_775_807))

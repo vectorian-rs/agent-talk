@@ -22,6 +22,8 @@ if os.getenv('PI_TEST_LOG'):
 def emit(kind, **fields):
     print(json.dumps(dict(type=kind, **fields)), flush=True)
 
+if mode == 'stderr':
+    os.write(2, b'not JSON\n\xff')
 emit('session', version=3, id=str(os.getpid()), cwd=os.getcwd())
 emit('agent_start')
 assert sys.stdin.read() == ''

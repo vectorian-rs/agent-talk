@@ -32,8 +32,8 @@ Two decisions remain open: whether discovery should list only explicitly registe
 
 | Work | Revisit when |
 | --- | --- |
-| Harness abstraction, another CLI adapter and additional stdin modes | A second supported CLI needs them. Keep one process runner; keep agent policy out of Rust. |
-| [PR #81](https://github.com/vectorian-rs/agent-talk/pull/81): Pi stream isolation, selected-input assembly and history query reduction | A delivery task needs the change or measurements show repeated work is material. |
+| Another CLI adapter and additional stdin modes | A second supported CLI needs them. Keep one process runner; keep agent policy out of Rust. |
+| [PR #81](https://github.com/vectorian-rs/agent-talk/pull/81): history query reduction | A delivery task needs the change or measurements show repeated work is material. |
 | Output bounds, snapshot memory, query counts and timing instrumentation | Measure on real runs. Promote any failure that loses evidence, exhausts resources or prevents a run immediately. |
 | Worktree, evidence and branch cleanup | Preserve SQLite history, unique findings and uncommitted work before removing reproducible artifacts or merged worktrees. |
 | [Controlled experiments](evaluation.md#test-one-change-on-unseen-work) and optimization | A specific change needs testing beyond the evidence available in the MVP export. |

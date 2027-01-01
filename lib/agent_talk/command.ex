@@ -48,8 +48,7 @@ defmodule AgentTalk.Command do
       env: [{~c"MISE_OVERRIDE_CONFIG_FILENAMES", ~c"mise.toml"}]
     ]
 
-    {status, chunks} = AgentTalk.Exec.run(exe, args, opts, [], &[&2, &1])
-    output = IO.iodata_to_binary(chunks)
+    %{status: status, stdout: output} = AgentTalk.Harness.run(exe, args, opts)
 
     case status do
       {:exit, code} -> {"completed", code, nil, output}
