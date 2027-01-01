@@ -92,10 +92,11 @@ defmodule AgentTalk.Harness.Pi do
       env: [{~c"TMPDIR", String.to_charlist(dir)}]
     ]
 
-    result = Harness.stream(exe, args, opts, Protocol.new(input), &Protocol.push/2)
+    result =
+      Harness.stream(exe, args, opts, Protocol.new(input), &Protocol.push/2, &Protocol.finish/1)
+
     {status, code, error} = Harness.outcome(result)
-    evidence = Protocol.finish(result.stdout)
-    attempt = Map.merge(evidence, %{status: status, code: code, stderr: result.stderr})
+    attempt = Map.merge(result.stdout, %{status: status, code: code, stderr: result.stderr})
 
     case code do
       0 -> attempt

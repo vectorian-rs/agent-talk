@@ -24,32 +24,30 @@ defmodule AgentTalk.Harness do
   """
   @spec run(Path.t(), [String.t()], keyword()) :: Result.t(binary())
   def run(exe, args, opts) do
-    result = stream(exe, args, opts, [], &[&2, &1])
-    %{result | stdout: IO.iodata_to_binary(result.stdout)}
+    stream(exe, args, opts, [], &[&2, &1], &IO.iodata_to_binary/1)
   end
 
-  @doc "Fold stdout chunks in the Port owner. Return the accumulator instead of raw stdout."
+  @doc "Fold stdout chunks and finalize the accumulator in the Port owner before returning it."
   @spec stream(Path.t(), [String.t()], keyword(), acc, (binary(), acc -> acc)) :: Result.t(acc)
         when acc: term()
-  def stream(exe, args, opts, initial, consume) do
-    owner = self()
+  @spec stream(Path.t(), [String.t()], keyword(), acc, (binary(), acc -> acc), (acc -> output)) ::
+          Result.t(output)
+        when acc: term(), output: term()
+  def stream(exe, args, opts, initial, consume, finish \\ &Function.identity/1) do
     start = System.monotonic_time(:millisecond)
     deadline = start + Keyword.fetch!(opts, :timeout)
 
-    task = Task.async(fn -> invoke(owner, deadline, exe, args, opts, initial, consume) end)
+    isolated(fn ref ->
+      port = open(exe, args, opts, max(0, deadline - System.monotonic_time(:millisecond)))
+      {status, out, err} = collect(port, ref, consume, initial, [], nil)
 
-    case Task.await(task, :infinity) do
-      {:raise, error, stack} ->
-        reraise error, stack
-
-      {status, out, err} ->
-        %Result{
-          status: status,
-          stdout: out,
-          stderr: err,
-          duration_ms: System.monotonic_time(:millisecond) - start
-        }
-    end
+      %Result{
+        status: status,
+        stdout: finish.(out),
+        stderr: IO.iodata_to_binary(err),
+        duration_ms: System.monotonic_time(:millisecond) - start
+      }
+    end)
   end
 
   @doc "Translate a process outcome to the execution status, exit code and failure reason used in history."
@@ -57,19 +55,23 @@ defmodule AgentTalk.Harness do
   def outcome(%Result{status: :timeout}), do: {"timed out", nil, "Task timed out"}
   def outcome(%Result{status: {:error, reason}}), do: {"failed to execute", nil, reason}
 
-  defp invoke(owner, deadline, exe, args, opts, initial, consume) do
-    ref = Process.monitor(owner)
-    timeout = max(0, deadline - System.monotonic_time(:millisecond))
-    port = open(exe, args, opts, timeout)
+  # The task owns the Port, so exiting also closes it on cancellation or parser failure.
+  defp isolated(run) do
+    owner = self()
 
-    try do
-      collect(port, ref, consume, initial, [], nil)
-    after
-      if Port.info(port), do: Port.close(port)
+    task =
+      Task.async(fn ->
+        try do
+          run.(Process.monitor(owner))
+        rescue
+          error -> {:raise, error, __STACKTRACE__}
+        end
+      end)
+
+    case Task.await(task, :infinity) do
+      {:raise, error, stack} -> reraise error, stack
+      result -> result
     end
-  rescue
-    # Keep launch and parser errors catchable by the calling adapter.
-    error -> {:raise, error, __STACKTRACE__}
   end
 
   defp open(exe, args, opts, timeout) do
@@ -89,7 +91,7 @@ defmodule AgentTalk.Harness do
   defp collect(port, ref, consume, out, err, status) do
     receive do
       {:DOWN, ^ref, :process, _, _} ->
-        :cancelled
+        exit(:normal)
 
       {^port, {:data, <<0, chunk::binary>>}} when is_nil(status) ->
         collect(port, ref, consume, consume.(chunk, out), err, nil)
@@ -102,7 +104,7 @@ defmodule AgentTalk.Harness do
 
       {^port, {:exit_status, n}} ->
         result = if n == 0 && status, do: status, else: {:error, "agent-talk-exec stopped (#{n})"}
-        {result, out, IO.iodata_to_binary(err)}
+        {result, out, err}
     end
   end
 

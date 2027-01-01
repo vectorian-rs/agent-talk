@@ -68,10 +68,14 @@ defmodule AgentTalk.HarnessTest do
               ["-c", script, key],
               opts,
               {nil, ""},
-              fold
+              fold,
+              fn {pid, bytes} ->
+                assert self() == pid
+                {pid, byte_size(bytes), bytes}
+              end
             )
 
-          assert %{status: {:exit, 0}, stdout: {pid, bytes}, stderr: err} = result
+          assert %{status: {:exit, 0}, stdout: {pid, 64, bytes}, stderr: err} = result
           assert bytes == :binary.copy(<<0>> <> key, 32)
           assert err == :binary.copy(key, 32 * 8192) <> <<255>>
           pid
@@ -80,6 +84,29 @@ defmodule AgentTalk.HarnessTest do
 
     pids = Task.await_many(jobs, 10_000)
     assert length(Enum.uniq(pids)) == 4
+  end
+
+  test "a parser failure reaches the caller and terminates the Port owner" do
+    caller = self()
+
+    consume = fn _, _ ->
+      send(caller, {:owner, self()})
+      raise ArgumentError, "bad chunk"
+    end
+
+    assert_raise ArgumentError, "bad chunk", fn ->
+      Harness.stream(
+        System.find_executable("echo"),
+        ["data"],
+        [cd: File.cwd!(), timeout: 5000],
+        nil,
+        consume
+      )
+    end
+
+    assert_receive {:owner, pid}
+    ref = Process.monitor(pid)
+    assert_receive {:DOWN, ^ref, :process, ^pid, _}, 1000
   end
 
   test "generic capture returns both streams for a failed command" do
