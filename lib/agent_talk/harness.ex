@@ -4,28 +4,58 @@ defmodule AgentTalk.Harness do
   Each invocation owns one Port. The native helper handles deadlines and process cleanup.
   """
 
+  defmodule Result do
+    @moduledoc "One process outcome. An exit code is not an agent verdict."
+    @enforce_keys [:status, :stdout, :stderr, :duration_ms]
+    defstruct @enforce_keys
+
+    @type t(output) :: %__MODULE__{
+            status: {:exit, byte()} | :timeout | {:error, String.t()},
+            stdout: output,
+            stderr: binary(),
+            duration_ms: non_neg_integer()
+          }
+  end
+
   @doc """
   Return binary stdout and stderr plus `{:exit, code}`, `:timeout` or `{:error, reason}`.
   Supply `:cd` and a `:timeout` in milliseconds. Use `stderr: :merge` only for a
   combined transcript; in that mode stderr is empty. No shell is involved.
   """
+  @spec run(Path.t(), [String.t()], keyword()) :: Result.t(binary())
   def run(exe, args, opts) do
     result = stream(exe, args, opts, [], &[&2, &1])
     %{result | stdout: IO.iodata_to_binary(result.stdout)}
   end
 
   @doc "Fold stdout chunks in the Port owner. Return the accumulator instead of raw stdout."
+  @spec stream(Path.t(), [String.t()], keyword(), acc, (binary(), acc -> acc)) :: Result.t(acc)
+        when acc: term()
   def stream(exe, args, opts, initial, consume) do
     owner = self()
-    deadline = System.monotonic_time(:millisecond) + Keyword.fetch!(opts, :timeout)
+    start = System.monotonic_time(:millisecond)
+    deadline = start + Keyword.fetch!(opts, :timeout)
 
     task = Task.async(fn -> invoke(owner, deadline, exe, args, opts, initial, consume) end)
 
     case Task.await(task, :infinity) do
-      {:raise, error, stack} -> reraise error, stack
-      result -> result
+      {:raise, error, stack} ->
+        reraise error, stack
+
+      {status, out, err} ->
+        %Result{
+          status: status,
+          stdout: out,
+          stderr: err,
+          duration_ms: System.monotonic_time(:millisecond) - start
+        }
     end
   end
+
+  @doc "Translate a process outcome to the execution status, exit code and failure reason used in history."
+  def outcome(%Result{status: {:exit, code}}), do: {"completed", code, nil}
+  def outcome(%Result{status: :timeout}), do: {"timed out", nil, "Task timed out"}
+  def outcome(%Result{status: {:error, reason}}), do: {"failed to execute", nil, reason}
 
   defp invoke(owner, deadline, exe, args, opts, initial, consume) do
     ref = Process.monitor(owner)
@@ -72,7 +102,7 @@ defmodule AgentTalk.Harness do
 
       {^port, {:exit_status, n}} ->
         result = if n == 0 && status, do: status, else: {:error, "agent-talk-exec stopped (#{n})"}
-        %{status: result, stdout: out, stderr: IO.iodata_to_binary(err)}
+        {result, out, IO.iodata_to_binary(err)}
     end
   end
 

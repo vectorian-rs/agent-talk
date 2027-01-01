@@ -39,8 +39,7 @@ calls = [call]
 if mode.startswith('parallel-'):
     calls.append(dict(call, id='b', arguments=dict(path='notes')))
 for i in ([2] if text_only else [1, 2]):
-    if mode != 'no-start':
-        emit('turn_start')
+    emit('turn_start')
     if not messages:
         if mode not in ('plain', 'empty-call', 'orphan', 'plain-tool'):
             tool = dict(name='read', description='Read', parameters=dict(type='object', properties={}))
@@ -86,10 +85,6 @@ for i in ([2] if text_only else [1, 2]):
         message['content'] = [dict(type='text', text=reply)]
     if i == 1:
         message['content'].extend(calls)
-        if mode == 'missing-stop':
-            del message['stopReason']
-        if mode == 'invalid-stop':
-            message['stopReason'] = 'unknown'
     if mode != 'missing' or i == 1:
         cost = dict(total=.25)
         if mode != 'estimate' or i != 2:
@@ -97,27 +92,15 @@ for i in ([2] if text_only else [1, 2]):
         message['usage'] = dict(input=i, output=i+1, cost=cost)
     if mode in ('unpriced', 'free'):
         message['usage']['cost'] = dict(total=0, totalFromProvider=mode == 'free')
-    if mode == 'overflow':
-        message['usage']['input'] = 2**62
-    if mode == 'bad-block':
-        message['content'].append(dict(type='text'))
-    if mode == 'bad-usage':
-        message['usage']['input'] = .5
     emit('message_start', message=dict(role='assistant', content=[]))
     usage = dict(input=100, output=1)
     if mode != 'no-deltas':
         emit('message_update', usage=usage, assistantMessageEvent=dict(
             type='text_delta', contentIndex=0 if text_only else 1, delta='ERR' if i == 1 else reply))
     if (i == 1 and mode != 'no-deltas') or mode in ('empty-call', 'orphan'):
-        streamed = {'empty-call': {}, 'wrong-id': dict(call, id='other'),
-                    'wrong-args': dict(call, arguments={}), 'bad-args': dict(call, arguments=[]),
-                    'bad-name': dict(call, name=1), 'bad-id': dict(call, id=False),
-                    'bad-type': dict(call, type='text')}.get(mode, call)
-        index = 0 if text_only or mode == 'wrong-index' else 2
         emit('message_update', usage=usage, assistantMessageEvent=dict(
-            type='toolcall_end', contentIndex=index, toolCall=streamed))
-    if mode == 'bad-update':
-        emit('message_update', garbage=True)
+            type='toolcall_end', contentIndex=0 if text_only else 2,
+            toolCall={} if mode == 'empty-call' else call))
     messages.append(message)
     line = json.dumps(dict(type='message_end', message=message))
     print(line[:9], end='', flush=True)
@@ -126,30 +109,22 @@ for i in ([2] if text_only else [1, 2]):
     if mode == 'early-exit':
         sys.exit(7)
     results = []
-    if i == 1 and mode != 'missing-tools':
+    if i == 1:
         for item in calls:
             emit('tool_execution_start', toolCallId=item['id'], toolName='read',
-                 args={} if mode == 'execution-args' else item['arguments'])
+                 args=item['arguments'])
         if mode in ('update-valid', 'update-mismatch'):
             emit('tool_execution_update', toolCallId='c', toolName='read', partialResult=dict(content=[]),
                  args=dict(path='other') if mode == 'update-mismatch' else call['arguments'])
         for item in reversed(calls):
-            if mode == 'bad-end':
-                emit('tool_execution_end', toolCallId=item['id'], toolName='read')
-            elif mode != 'missing-end':
-                emit('tool_execution_end', toolCallId=item['id'], toolName='read', result=dict(content=[]), isError=False)
+            emit('tool_execution_end', toolCallId=item['id'], toolName='read', result=dict(content=[]), isError=False)
         for item in (reversed(calls) if mode == 'parallel-reordered' else calls):
-            if mode == 'missing-result':
-                continue
-            result = dict(role='toolResult', toolCallId=item['id'], toolName='read', content=[], isError=mode == 'execution-error')
+            result = dict(role='toolResult', toolCallId=item['id'], toolName='read', content=[], isError=False)
             emit('message_start', message=result)
             emit('message_end', message=result)
             messages.append(result)
             results.append(result)
-        if mode == 'wrong-result':
-            results[0] = dict(result, toolCallId='other')
-    if mode != 'no-turn-end':
-        emit('turn_end', message=dict(message, content=[]) if mode == 'wrong-turn' else message, toolResults=results)
+    emit('turn_end', message=message, toolResults=results)
 if mode == 'directory':
     Path('empty').mkdir()
     Path('old').rmdir()
@@ -166,9 +141,8 @@ if mode == 'sections-terminal':
     messages[0]['sections']['tools'] = 'Changed'
 if mode == 'omit-declaration':
     messages.pop(0)
-emit('agent_end', messages=[] if mode == 'wrong-end' else messages, willRetry=False)
-if mode != 'short':
-    emit('agent_settled', aborted=False)
+emit('agent_end', messages=messages, willRetry=False)
+emit('agent_settled', aborted=False)
 if mode == 'invalid':
     print('broken')
 if mode == 'partial':

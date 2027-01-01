@@ -93,6 +93,14 @@ defmodule AgentTalk.Harness.Pi do
     ]
 
     result = Harness.stream(exe, args, opts, Protocol.new(input), &Protocol.push/2)
-    Protocol.finish(result.stdout, result.status) |> Map.put(:stderr, result.stderr)
+    {status, code, error} = Harness.outcome(result)
+    evidence = Protocol.finish(result.stdout)
+    attempt = Map.merge(evidence, %{status: status, code: code, stderr: result.stderr})
+
+    case code do
+      0 -> attempt
+      nil -> %{attempt | verdict: "ERR", reason: error}
+      _ -> %{attempt | verdict: "ERR", reason: "Pi exited with status #{code}"}
+    end
   end
 end

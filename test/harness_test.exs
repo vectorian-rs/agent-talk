@@ -83,13 +83,20 @@ defmodule AgentTalk.HarnessTest do
   end
 
   test "generic capture returns both streams for a failed command" do
-    assert %{stdout: "out", stderr: "diagnostic", status: {:exit, 7}} =
+    assert %Harness.Result{
+             stdout: "out",
+             stderr: "diagnostic",
+             status: {:exit, 7},
+             duration_ms: ms
+           } =
              Harness.run(
                System.find_executable("python3"),
                ["-c", ~S|import os; os.write(1,b'out'); os.write(2,b'diagnostic'); exit(7)|],
                cd: File.cwd!(),
                timeout: 5000
              )
+
+    assert is_integer(ms) and ms >= 0
   end
 
   test "timeout keeps the output already received on both pipes" do

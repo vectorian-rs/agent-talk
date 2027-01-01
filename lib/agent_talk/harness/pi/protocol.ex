@@ -39,27 +39,6 @@ defmodule AgentTalk.Harness.Pi.Protocol do
 
   defp event(_, _, _, %{phase: phase} = s) when phase in [:new, :done], do: %{s | invalid: true}
   defp event("agent_start", _, _, %{phase: :ready} = s), do: %{s | phase: :first}
-  defp event("turn_start", _, _, %{phase: :first} = s), do: %{s | phase: :input}
-  defp event("turn_start", _, _, %{phase: :active} = s), do: %{s | phase: :turn}
-
-  defp event(type, %{"message" => m}, _, s) when type in ~w(message_start message_end),
-    do: message(type, m, s)
-
-  defp event(type, %{"toolName" => name, "toolCallId" => id} = event, line, s)
-       when type in ~w(tool_execution_start tool_execution_update tool_execution_end) and
-              is_binary(name) and is_binary(id) do
-    record_execution(type, id, event, line, s)
-  end
-
-  defp event(
-         "turn_end",
-         %{"message" => message, "toolResults" => results},
-         _,
-         %{messages: [message | _], phase: phase} = s
-       )
-       when phase in [:answer, :intermediate] and is_list(results) do
-    complete_turn(message, results, s)
-  end
 
   defp event(
          "agent_end",
@@ -77,7 +56,31 @@ defmodule AgentTalk.Harness.Pi.Protocol do
   defp event("queue_update", %{"steering" => [], "followUp" => []}, _, s), do: s
   defp event("thinking_level_changed", %{"level" => level}, _, s) when is_binary(level), do: s
 
-  defp event(
+  defp event(type, event, line, s), do: turn_event(type, event, line, s)
+
+  defp turn_event("turn_start", _, _, %{phase: :first} = s), do: %{s | phase: :input}
+  defp turn_event("turn_start", _, _, %{phase: :active} = s), do: %{s | phase: :turn}
+
+  defp turn_event(type, %{"message" => m}, _, s) when type in ~w(message_start message_end),
+    do: message(type, m, s)
+
+  defp turn_event(type, %{"toolName" => name, "toolCallId" => id} = event, line, s)
+       when type in ~w(tool_execution_start tool_execution_update tool_execution_end) and
+              is_binary(name) and is_binary(id) do
+    record_execution(type, id, event, line, s)
+  end
+
+  defp turn_event(
+         "turn_end",
+         %{"message" => message, "toolResults" => results},
+         _,
+         %{messages: [message | _], phase: phase} = s
+       )
+       when phase in [:answer, :intermediate] and is_list(results) do
+    complete_turn(message, results, s)
+  end
+
+  defp turn_event(
          "message_update",
          %{
            "usage" => usage,
@@ -90,7 +93,7 @@ defmodule AgentTalk.Harness.Pi.Protocol do
     update(type, update, i, %{s | invalid: s.invalid or not usage?(usage)})
   end
 
-  defp event(_, _, _, s), do: %{s | invalid: true}
+  defp turn_event(_, _, _, s), do: %{s | invalid: true}
 
   defp message(type, m, %{phase: phase} = s) when phase in [:input, :declaring, :declared, :user],
     do: input_event(type, m, s)
@@ -308,37 +311,12 @@ defmodule AgentTalk.Harness.Pi.Protocol do
 
   defp usage?(_), do: false
 
-  def finish(s, {:exit, code}), do: finish_result(s, code)
-  def finish(s, :timeout), do: finish_result(s, nil)
-
-  def finish(s, {:error, reason}),
-    do: %{finish_result(s, nil) | status: "failed to execute", reason: reason}
-
-  defp finish_result(s, code) do
+  def finish(s) do
     input = total(s.usage, ["input"])
     output = total(s.usage, ["output"])
     overflow = Enum.any?([input, output], &(is_number(&1) and &1 > 9_223_372_036_854_775_807))
 
-    reason =
-      cond do
-        is_nil(code) ->
-          "Task timed out"
-
-        code != 0 ->
-          "Pi exited with status #{code}"
-
-        s.invalid or overflow or s.tools != %{} or s.buffer != "" or s.phase != :done ->
-          "Invalid or incomplete Pi stream"
-
-        not Regex.match?(~r/\A(?:OK|ERR)(?:[ \t]+|:[ \t]*|\r?\n)\S/u, s.output) ->
-          "Missing verdict or summary"
-
-        String.starts_with?(s.output, "ERR") ->
-          "Agent returned ERR"
-
-        true ->
-          nil
-      end
+    reason = verdict_error(s, overflow)
 
     # Pi flags billed totals explicitly. Missing or false means a catalog estimate.
     cost =
@@ -346,8 +324,6 @@ defmodule AgentTalk.Harness.Pi.Protocol do
         do: total(s.usage, ["cost", "total"])
 
     %{
-      status: if(code, do: "completed", else: "timed out"),
-      code: code,
       reason: reason,
       verdict: if(reason, do: "ERR", else: "OK"),
       output: s.output,
@@ -359,6 +335,20 @@ defmodule AgentTalk.Harness.Pi.Protocol do
       currency: if(cost, do: "USD")
     }
   end
+
+  defp verdict_error(
+         %{phase: :done, invalid: false, buffer: "", tools: tools, output: text},
+         false
+       )
+       when map_size(tools) == 0 do
+    case Regex.run(~r/\A(OK|ERR)(?:[ \t]+|:[ \t]*|\r?\n)\S/u, text, capture: :all_but_first) do
+      ["OK"] -> nil
+      ["ERR"] -> "Agent returned ERR"
+      nil -> "Missing verdict or summary"
+    end
+  end
+
+  defp verdict_error(_, _), do: "Invalid or incomplete Pi stream"
 
   defp total([], _), do: nil
 
