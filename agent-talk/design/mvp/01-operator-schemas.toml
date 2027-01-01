@@ -1,0 +1,18 @@
+# Documentation plan. Preview in an isolated copy under execution-plans/mvp/.
+# Do not add a feature to the active MVP catalog or start an agent for this work.
+[plan]
+id = "operator-schemas"
+goal = "Show a developer how to start an operator session, decide what belongs in Agent Talk and configure reproducible agent inputs. Document the contracts without changing execution."
+requirements = ["RUN-02", "RUN-11", "HIST-02", "HIST-03", "HIST-04"]
+acceptance = [
+  "Start with tooling. List actual mise tasks and describe their use, not the commands they wrap. Show how to select only the guidance a task needs.",
+  "Document project, task, workflow, execution plan, attempt and dashboard in that order. Distinguish configuration, supplied text and observed results. Label unimplemented fields and interfaces.",
+  "Compare the same assignment with and without guidance. Keep Pi capabilities fixed. Show how to distinguish no guidance, default tools and no tools.",
+  "From the README, find one standalone operator prompt. Trace a supervised workflow through preview, approval, execution and inspection. Stop on a missing API, stale approval or uncertain submission.",
+  "Trace an open research question and a human-directed workflow change through the same prompt without creating a run. Require separate authorization to publish a draft PR. Never treat a successful attempt as acceptance.",
+  "Check links, pins, TOML examples and actual mise discovery. Preview the plan in isolation. Leave the active definitions, approved artifacts and runtime unchanged.",
+]
+
+[workflows.develop]
+files = [{ path = "agent-talk.toml" }, { path = "mise.toml" }, { path = "docs/mise.toml" }]
+write_paths = { implement = ["agent-talk/tooling.md", "docs/schemas.md", "docs/README.md", "README.md", "prompts/operator/"] }

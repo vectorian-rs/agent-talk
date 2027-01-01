@@ -45,3 +45,11 @@ Record every execution in SQLite, including failures. Link it to the project, ru
 | `approval`                                    | Evaluation | Link the developer's decision and timestamp to the artifact reviewed.                                       |
 
 A completed review can correctly return `ERR`. Record the review's execution as completed and its verdict as `ERR`. A command that completes with exit code zero returns `OK`. A nonzero exit returns `ERR`. A timeout, malformed result or out-of-scope write forces `ERR`. The executor does not grade prose. Keep the original result even if a later check rejects the work.
+
+## Execution boundaries
+
+Each agent attempt starts a fresh Pi session. Independent implementation branches use separate Git worktrees. A correction reuses its worktree without a reset. Git supplies the index and commit history.
+
+Each Erlang Port runs one `agent-talk-exec` process. The helper supplies null stdin to the child, streams output and enforces deadlines. On cancellation, it signals the unreaped child’s group. For attached descendants in other groups, it uses macOS audit tokens or Linux pidfds, never a bare descendant PID. Linux needs readable `/proc/<pid>/stat` and `/proc/<pid>/task/<tid>/children` records. Report unavailable discovery or identity checks as cleanup errors. Detached daemons are not contained.
+
+SQLite stores bytes in `content(hash, data, size_bytes)`. An `executions` row identifies an attempt and its `loop_count`. For a plan task, `plan_attempts` links that execution to its plan run, optional `trigger_execution_id` and evidence. See the [attempt schema](schemas.md#6-attempt).

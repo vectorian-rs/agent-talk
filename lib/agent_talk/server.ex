@@ -28,6 +28,14 @@ defmodule AgentTalk.Server do
 
   def call(conn, _), do: send_resp(conn, 404, "Not found")
 
+  defp get(conn, "/api/version") do
+    version = to_string(Application.spec(:agent_talk, :vsn))
+
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(200, JSON.encode!(%{version: version}))
+  end
+
   defp get(conn, "/status") do
     evidence(conn, Project.load!() |> Status.html())
   rescue
