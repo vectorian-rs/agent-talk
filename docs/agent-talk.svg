@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1820" width="1480" height="1820" role="img" aria-labelledby="title desc">
   <title id="title">Agent Talk example: Plan, Build, Deploy</title>
-  <desc id="desc">Review the idea, write the spec and define the contracts. Generate and review the plan. Run independent build workflows in parallel up to the plan limit. Check the combined feature and the environment before deployment. Test the release in dev before the developer approves production. Roll back a failed release in either environment.</desc>
+  <desc id="desc">Review the idea, write the spec and review it. Return findings to the writer. Wait for developer acceptance. Generate and review the plan. Run independent build workflows in parallel up to the plan limit. Check the combined feature and the environment before deployment. Test the release in dev before the developer approves production. Roll back a failed release in either environment.</desc>
   <defs>
     <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="#353a42" /></pattern>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#dbcfa7" /></marker>
@@ -56,10 +56,10 @@
   <g transform="translate(620 190)">
     <rect class="box" width="240" height="140" rx="7" />
     <path stroke="#353a42" d="M1 38H239" />
-    <text x="14" y="25" class="label">TECHNICAL DESIGN</text>
-    <text x="14" y="71">Define contracts</text>
-    <text x="14" y="100" class="note">Specify the API, image,</text>
-    <text x="14" y="125" class="note">storage and static files.</text>
+    <text x="14" y="25" class="label">SPEC REVIEW</text>
+    <text x="14" y="71">Review the spec</text>
+    <text x="14" y="100" class="note">Return findings or ask</text>
+    <text x="14" y="125" class="note">for developer approval.</text>
   </g>
   <g transform="translate(892 190)">
     <rect class="box" width="240" height="140" rx="7" />

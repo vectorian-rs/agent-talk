@@ -1,6 +1,8 @@
 # Agent Talk concepts
 
-The project defines what the work means. Agent Talk runs it and records what happened.
+A **project** groups the configuration, knowledge, reusable definitions, execution plans and history for one body of work. The project defines what the work means and how to check the result.
+
+An **operator** is an agent in an interactive session with the developer. It can use the project API to inspect or request approved work. Research and discussion outside a workflow do not create attempts.
 
 ```text
 Input → Execution → Output + Verdict
@@ -8,7 +10,7 @@ Input → Execution → Output + Verdict
   └────── Feedback ─────┘
 ```
 
-Three definitions in TOML. One runtime record in SQLite.
+Agent Talk runs configured work through four primitives. Three are definitions in TOML. One is a runtime record in SQLite.
 
 | Primitive | Responsibility |
 | --- | --- |
@@ -24,3 +26,5 @@ An `OK` verdict can advance or complete the workflow. An `ERR` can stop it or ro
 A retry creates a new attempt linked to the failure. It never replaces the failed attempt. A successful attempt is not developer acceptance of its output.
 
 Names and phases do not determine execution. Dependencies, verdicts and policy do.
+
+**Evaluation** compares attempts against the same checks. For example, vary the guidance a task receives while keeping the tools it can use fixed. Compare verified results, retries and elapsed time. A faster response alone does not show improvement.

@@ -44,7 +44,9 @@ defmodule AgentTalk.StatusTest do
                ~r/Workflow: <strong>onboarding.*1 task.*Task: <strong>onboard-project.*Executor: agent/s
 
       assert plan =~ ~r|Type: file\nPath: prompts/plan/onboard-project-[a-f0-9]{12}\.md|
-      assert plan =~ "Type: inline\nText: Define the feature decisions"
+      assert plan =~ "Type: inline\nText: Review the latest draft"
+      assert plan =~ ~r|Type: file\nPath: prompts/plan/review-specification-[a-f0-9]{12}\.md|
+      assert plan =~ ~r/Task: <strong>review-spec.*On failure: write-spec/s
 
       assert build =~
                ~r/Phase: build.*Workflow: <strong>develop.*Input files.*AGENTS.md.*agent-talk\/spec-{name}.md/s

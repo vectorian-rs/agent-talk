@@ -1,15 +1,22 @@
 [plan]
 id = "project-cli"
-goal = "Inspect projects and operate a feature run from the CLI."
-requirements = ["VIS-01", "VIS-02", "RUN-01", "RUN-02", "RUN-03", "RUN-04", "REV-01", "REV-02", "REV-03"]
-depends_on = ["feature-planning", "review-artifacts"]
-blocked_by = ["Define project enablement and discovery."]
+goal = "Inspect the server's project and approve one displayed action from the CLI without opening its files or database."
+requirements = ["VIS-02", "VIS-03", "RUN-02", "RUN-03", "RUN-04"]
+depends_on = ["local-api"]
 acceptance = [
-  "Extend the current-project CLI to list enabled projects A and B but not C. Inspect a failed review and its blocked successor. Expose project discovery and run actions through shared application functions.",
-  "With test Pi events, generate a plan, start only one of two ready tasks, reject a blocked start, approve a retry and retrieve the approved Markdown.",
-  "Exclude live tests by default. A separate live trial requires explicit authorization, authenticated Pi access and a disposable project.",
+  "From a separate client directory compare status, plans, plan and attempt with the four HTTP views. Include an empty project and a blocked task. Keep mix agent_talk.status usable offline.",
+  "Approve a named command and a simulated plan task separately using their displayed digests. Print the attempt ID even on ERR. Inspect the failed run, approve a retry with its run ID and confirm no automatic successor.",
+  "Reject a stale preview and an out-of-order task. Report unavailable server and ambiguous timeouts without resubmitting. Verify the server recorded at most one start per explicit request.",
+  "Open the CLI-created attempt in browser history. Compare its result, evidence and next action after restart. Read a browser-created attempt by ID from the CLI.",
 ]
 
 [workflows.develop]
-files = [{ path = "docs/plans.md" }]
-write_paths = { implement = ["lib/mix/tasks/agent_talk.status.ex", "lib/agent_talk/projects.ex", "lib/agent_talk/cli.ex", "test/projects_test.exs", "test/cli_test.exs", "test/cli_review_test.exs", "test/live_review_test.exs"] }
+files = [{ path = "agent-talk/design/mvp/local-api.md" }]
+write_paths = { implement = [
+  "lib/mix/tasks/agent_talk.ex",
+  "lib/mix/tasks/agent_talk.status.ex",
+  "lib/agent_talk/cli.ex",
+  "mix.exs",
+  "test/cli_test.exs",
+  "test/cli_review_test.exs",
+] }

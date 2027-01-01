@@ -6,6 +6,12 @@ For example, run the same tasks with and without project tooling guidance. Keep 
 
 Run `mix deps.get` and `mix agent_talk.status --web` to inspect plans, run one approved task and review its evidence. Mix builds the native process helper with Rust 1.87+ and Cargo. See the [stack](agent-talk/stack.md) for prerequisites.
 
+## Work with an operator
+
+You can use the browser directly or start an interactive agent session with the [operator prompt](prompts/operator/operate-agent-talk-ddceab74a9b1.md). Give the operator a goal, not a workflow name. For example: “Find out why attempt 42 failed. Show me the evidence before proposing a retry.”
+
+The operator can also research a question or prepare a workflow change with you outside Agent Talk. Only configured executions create attempts. The [operator guide](docs/README.md#operator-session) explains the planned API and CLI and what to do when they are unavailable.
+
 ## How we use Agent Talk for feature development
 
 ```text
@@ -22,12 +28,12 @@ Pinned definitions + project overrides      Spec + stack + contracts
                    approved run → attempts → evidence
 ```
 
-[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-d4a2cc8c4a68.toml) and [tasks](agent-talk/workflows/tasks-aaf89c61943b.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
+[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-e966fbbd5a0c.toml) and [tasks](agent-talk/workflows/tasks-c657bdb5d54e.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
 
 | Phase | Workflow | Steps |
 | --- | --- | --- |
 | Plan | `onboarding` | Record the stack and configure component checks. |
-| Plan | `specify` | Review the idea → write the spec → define contracts. |
+| Plan | `specify` | Review the idea → write the spec → review the spec. Return findings to the writer. |
 | Plan | `plan-features` | Generate plans → review plans. |
 | Build | `develop` | Implement → verify → review code. |
 | Build | `integrate` | Check the combined result. |
@@ -43,7 +49,7 @@ An agent task can use [one prompt or several](docs/concepts.md#task). The execut
 Each idea has its own spec and set of execution plans. Several sets can progress in parallel with the same workflow and task definitions.
 
 ```text
-Idea + Stack + Concepts → reviewed specification → reviewed execution plans
+Idea + Stack + Concepts → reviewed draft → developer acceptance → draft plans
 ```
 
 Start with [01-project-status.toml](agent-talk/execution-plans/mvp/01-project-status.toml). The [first feature](agent-talk/design/mvp/project-status.md) shows the project configuration before any task runs. See the [manual run](agent-talk/runs/mvp/project-status/README.md).
@@ -53,13 +59,13 @@ Each [MVP execution plan](agent-talk/execution-plans/mvp/) proposes one PR. The 
 ```mermaid
 flowchart TD
   S[Project status] --> A[Plan preview]
-  A --> B[Attempt history] & C[Agent input]
-  B --> D[Named checks] & E[Comparison export]
-  C & D --> F[Pi attempts]
-  F --> G[Workflow runs]
-  G --> H[Feature planning] & I[Review artifacts]
-  H & I --> J[Project CLI]
-  J --> K[Local API] --> L[Web UI]
+  A --> D[Named checks] & C[Agent input]
+  D --> B[Attempt history]
+  B --> E[Comparison export]
+  C & B --> F[Pi attempts]
+  F --> P[Plan prerequisites] & G[Workflow runs]
+  G --> H[Feature planning] & I[Review artifacts] & K[Local API]
+  K --> J[Project CLI] & L[Web UI]
 ```
 
 The [specification](agent-talk/spec-mvp.md#open-questions) lists unresolved decisions. A plan with `blocked_by` needs developer input before it or its dependents can run.
@@ -67,6 +73,7 @@ The [specification](agent-talk/spec-mvp.md#open-questions) lists unresolved deci
 ## Reference
 
 - [Documentation index](docs/README.md) · [MVP idea](agent-talk/idea-mvp.md) · [Project stack](agent-talk/stack.md)
+- [Configuration and evidence schemas](docs/schemas.md) · [Project tooling](agent-talk/tooling.md)
 - [Plan format and controls](docs/plans.md) · [Instrumentation](docs/instrumentation.md)
 - [Login workflow diagram](docs/agent-talk.svg) · [Architecture](docs/architecture.svg)
 

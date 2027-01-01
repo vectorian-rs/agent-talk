@@ -23,7 +23,7 @@ A task produces an output and a verdict. The workflow uses the verdict to contin
 
 ## Where definitions live
 
-[Project configuration](../agent-talk.toml) selects the [task](../agent-talk/workflows/tasks-aaf89c61943b.toml) and [workflow](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) definitions and supplies defaults and overrides.
+[Project configuration](../agent-talk.toml) selects the [task](../agent-talk/workflows/tasks-c657bdb5d54e.toml) and [workflow](../agent-talk/workflows/workflows-e966fbbd5a0c.toml) definitions and supplies defaults and overrides.
 Each pin includes the first 12 hexadecimal characters of the file’s SHA-256 hash. Update the pin when the file changes.
 
 Our project groups workflows into phases for display. Dependencies determine what can start, not phase names.
