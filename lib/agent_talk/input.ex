@@ -1,6 +1,6 @@
 defmodule AgentTalk.Input do
   @moduledoc "Assemble one fresh attempt from a resolved plan without running or recording it."
-  alias AgentTalk.Plan
+  alias AgentTalk.Project
 
   def preview(plan, id, opts \\ []) do
     {:ok, assemble!(plan, id, opts)}
@@ -46,7 +46,7 @@ defmodule AgentTalk.Input do
 
   defp instruction!(root, prompt, role, i) do
     path = prompt["file"]
-    bytes = if path, do: Plan.input_file!(root, path), else: prompt["text"]
+    bytes = if path, do: Project.input_file!(root, path), else: prompt["text"]
     digest = hash(bytes)
 
     if digest != prompt["sha256"] or
@@ -76,7 +76,7 @@ defmodule AgentTalk.Input do
 
   defp selection!(root, file) do
     path = file["path"]
-    bytes = Plan.input_file!(root, path)
+    bytes = Project.input_file!(root, path)
     meta = %{path: path, source_sha256: hash(bytes)}
 
     if map_size(file) == 1 do

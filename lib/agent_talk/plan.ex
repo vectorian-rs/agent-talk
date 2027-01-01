@@ -1,5 +1,6 @@
 defmodule AgentTalk.Plan do
-  alias AgentTalk.Project
+  alias AgentTalk.{Completion, Project}
+  import AgentTalk.Project, only: [safe!: 2]
 
   defp approved!(project) do
     unless project.settings["execution"]["approved_commands"] == ["mise"],
@@ -31,7 +32,7 @@ defmodule AgentTalk.Plan do
     directory = safe!(root, Map.get(settings, "directory", "."))
     [{_, _, _, details} | _] = steps
     limits!(details)
-    task = resolve!("command", details, root, %{directory: directory, args: []})
+    task = resolve_task!("command", details, root, %{directory: directory, args: []})
 
     definition = %{
       phase: phase,
@@ -47,6 +48,19 @@ defmodule AgentTalk.Plan do
   def preview!(root \\ File.cwd!(), spec, id), do: preview!(root, spec, id, root)
 
   def preview!(root, spec, id, store) do
+    preview = resolve!(root, spec, id, store)
+
+    inputs =
+      for id <- preview.order,
+          preview.tasks[id]["executor"] == "agent",
+          into: %{},
+          do: {id, AgentTalk.Input.preview(preview, id)}
+
+    Map.put(preview, :inputs, inputs)
+  end
+
+  @doc "Validate and snapshot the whole plan without assembling agent inputs."
+  def resolve!(root, spec, id, store) do
     project = Project.load!(root) |> approved!()
     limit!(project.settings["execution"], "max_concurrent_tasks")
     plans = feature!(root, spec, id)
@@ -74,12 +88,12 @@ defmodule AgentTalk.Plan do
 
     order = validate!(tasks)
 
-    preview = %{
+    %{
       root: Path.expand(root),
       spec: spec,
       plan: plan,
       revision: revision,
-      prerequisites: AgentTalk.Prerequisites.status(store, root, spec, plan["depends_on"], plans),
+      prerequisites: Completion.status(store, root, spec, plan["depends_on"], plans),
       files: snapshots(root, project.settings, tasks),
       workflows: resolved_workflows(instances, tasks, order),
       settings: project.settings,
@@ -87,14 +101,6 @@ defmodule AgentTalk.Plan do
       order: order,
       definitions: %{workflows: definitions, tasks: project.task_catalog}
     }
-
-    inputs =
-      for id <- order,
-          tasks[id]["executor"] == "agent",
-          into: %{},
-          do: {id, AgentTalk.Input.preview(preview, id)}
-
-    Map.put(preview, :inputs, inputs)
   rescue
     error in [ArgumentError, File.Error] ->
       raise ArgumentError, "#{spec}/#{id}: #{Exception.message(error)}"
@@ -231,7 +237,7 @@ defmodule AgentTalk.Plan do
         strings!(paths, "write_paths")
 
         task =
-          Map.merge(resolve!(executor, details, root, inputs), %{
+          Map.merge(resolve_task!(executor, details, root, inputs), %{
             "phase" => phase,
             "workflow" => instance,
             "uses" => uses,
@@ -251,7 +257,7 @@ defmodule AgentTalk.Plan do
 
   @common ~w(harness model effort timeout_seconds max_attempts write_paths)
 
-  defp resolve!("agent", details, root, inputs) do
+  defp resolve_task!("agent", details, root, inputs) do
     keys!(details, @common ++ ~w(prompt additional_prompts files context output))
     context = Map.get(details, "context", [])
     strings!(context, "context")
@@ -269,12 +275,12 @@ defmodule AgentTalk.Plan do
     |> Map.put("prompts", Enum.map(prompts ++ [details["prompt"]], &prompt!(root, &1)))
   end
 
-  defp resolve!("command", details, root, inputs) do
+  defp resolve_task!("command", details, root, inputs) do
     keys!(details, @common ++ ["command"])
     Map.put(details, "command", command!(root, inputs.directory, details["command"], inputs.args))
   end
 
-  defp resolve!(executor, _, _, _),
+  defp resolve_task!(executor, _, _, _),
     do: raise(ArgumentError, "unknown executor #{inspect(executor)}")
 
   defp files!(root, spec, files) do
@@ -355,27 +361,12 @@ defmodule AgentTalk.Plan do
   defp prompt!(_, _), do: raise(ArgumentError, "invalid prompt")
   defp hash(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
 
-  @doc "Check containment again at read time, including symlinks changed since resolution."
-  def input_file!(root, path) do
-    file = Path.join(root, safe!(root, path))
-    unless File.regular?(file), do: raise(ArgumentError, "missing input #{path}")
-    File.read!(file)
-  end
+  defdelegate input_file!(root, path), to: Project
 
   defp scope!(root, spec, path) do
     relative = safe!(root, String.replace(path, "{name}", spec))
     if relative == "", do: raise(ArgumentError, "invalid write scope #{path}")
     if String.ends_with?(path, "/"), do: relative <> "/", else: relative
-  end
-
-  defp safe!(root, path) do
-    if not is_binary(path) or path == "" or String.contains?(path, <<0>>),
-      do: raise(ArgumentError, "invalid path #{inspect(path)}")
-
-    case Path.safe_relative(path, root) do
-      {:ok, relative} -> relative
-      :error -> raise ArgumentError, "#{path}: outside project"
-    end
   end
 
   defp toml!(root, path) do

@@ -59,7 +59,7 @@ defmodule AgentTalk.Attempt do
     tree = Keyword.get(opts, :worktree, root)
 
     History.exclusive(tree, fn ->
-      preview = Plan.preview!(tree, spec, plan, root) |> Runs.attach!(opts[:plan_run])
+      preview = Plan.resolve!(tree, spec, plan, root) |> Runs.attach!(opts[:plan_run])
       if reason = blocked(preview, id), do: raise(ArgumentError, reason)
       task = preview.tasks[id]
       opts = options(preview, task, opts)
