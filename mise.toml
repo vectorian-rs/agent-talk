@@ -6,7 +6,8 @@ description = "Compare committed Elixir complexity, LOC and tests with the merge
 run = "bun scripts/complexity.ts"
 
 [tasks.docs-check]
-run = ["bun test scripts/docs", "bun scripts/docs/run.ts check"]
+# An explicit directory avoids following symlink fixtures under tmp/ after mix test.
+run = ["bun test ./scripts/docs", "bun scripts/docs/run.ts check"]
 
 [tasks.docs-metrics]
 run = "bun scripts/docs/run.ts metrics"
