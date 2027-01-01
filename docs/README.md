@@ -32,7 +32,7 @@ Choose the question first. The section names describe where topics belong as the
 | `explanation/` | How do tasks, workflows, plans and attempts fit together? | [Concepts](concepts.md), [why project status comes first](../agent-talk/design/mvp/project-status.md), [optional optimization with GEPA](gepa.md) |
 | `reference/` | Which rules apply to plans, measurements and reviews? | [Plan format](plans.md#candidate-format), [instrumentation](instrumentation.md), [documentation review](reference/documentation.md) |
 | `evidence/` | What did we measure, and under what conditions? | [Documentation baseline](evidence/documentation-baseline.md) |
-| `roadmap/` | What problem does the MVP address, and what remains undecided? | [Idea](../agent-talk/idea-mvp.md), [specification](../agent-talk/spec-mvp.md), [feature plans](../agent-talk/execution-plans/mvp/) |
+| `roadmap/` | What problem does the MVP address, and what remains undecided? | [Idea](../agent-talk/idea-mvp.md), [specification](../agent-talk/spec-mvp.md), [feature plans](../agent-talk/execution-plans/mvp/), [MVP delivery and correction loop](mvp-delivery.md) |
 | `assets/` | Where can I see a worked example? | [Architecture](architecture.svg), [login idea](../examples/user-login/idea.md), [candidate plan](../examples/user-login/execution-plan.toml) and [workflow diagram](agent-talk.svg) |
 | `archive/` | What did the first manual run ask agents to do? | [Procedure](../agent-talk/runs/mvp/project-status/README.md), [implementation input](../agent-talk/runs/mvp/project-status/implement.md) and [review template](../agent-talk/runs/mvp/project-status/review-code.template.md). These are snapshots, not assignments. |
 
