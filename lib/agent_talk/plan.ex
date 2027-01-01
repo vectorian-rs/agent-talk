@@ -80,7 +80,7 @@ defmodule AgentTalk.Plan do
       plan: plan,
       revision: revision,
       prerequisites: AgentTalk.Prerequisites.status(store, root, spec, plan["depends_on"], plans),
-      files: snapshots(root, project.settings, spec, tasks),
+      files: snapshots(root, project.settings, tasks),
       workflows: resolved_workflows(instances, tasks, order),
       settings: project.settings,
       tasks: tasks,
@@ -132,7 +132,7 @@ defmodule AgentTalk.Plan do
         do: path
   end
 
-  defp snapshots(root, settings, spec, tasks) do
+  defp snapshots(root, settings, tasks) do
     mise =
       for {_, %{"executor" => "command"} = task} <- tasks,
           path <- mise_files(root, task),
@@ -140,12 +140,11 @@ defmodule AgentTalk.Plan do
           do: path
 
     required = ["agent-talk.toml" | Map.values(settings["definitions"]) ++ mise]
-    docs = ["agent-talk/stack.md", "agent-talk/idea-#{spec}.md", "agent-talk/spec-#{spec}.md"]
+    # Keep ranged selections in the attempt input, not a copy of the unselected lines.
+    files =
+      for {_, task} <- tasks, file <- task["files"] || [], map_size(file) == 1, do: file["path"]
 
-    for path <- required ++ docs,
-        path in required or File.regular?(Path.join(root, path)),
-        into: %{},
-        do: {path, input_file!(root, path)}
+    Map.new(Enum.uniq(required ++ files), &{&1, input_file!(root, &1)})
   end
 
   defp resolved_workflows(instances, tasks, order) do
@@ -258,7 +257,7 @@ defmodule AgentTalk.Plan do
     strings!(context, "context")
 
     for source <- context,
-        source not in ~w(workflows tasks evidence),
+        source not in ~w(workflows tasks evidence previous-output),
         do: raise(ArgumentError, "unknown context #{source}")
 
     prompts = Map.get(details, "additional_prompts", [])

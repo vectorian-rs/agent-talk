@@ -2,15 +2,6 @@ defmodule AgentTalk.Input do
   @moduledoc "Assemble one fresh attempt from a resolved plan without running or recording it."
   alias AgentTalk.Plan
 
-  @external_resource Path.expand("../../docs/plans.md", __DIR__)
-  @contract @external_resource
-            |> File.read!()
-            |> String.split("## Candidate format\n")
-            |> Enum.fetch!(1)
-            |> String.split("\n## ")
-            |> hd()
-            |> String.trim()
-
   def preview(plan, id, opts \\ []) do
     {:ok, assemble!(plan, id, opts)}
   rescue
@@ -34,8 +25,9 @@ defmodule AgentTalk.Input do
     files = Enum.map(task["files"], &selection!(preview.root, &1))
 
     named =
-      for name <- Map.get(task, "context", []) do
-        data("Context", name, context!(name, preview.definitions, opts))
+      for name <- Map.get(task, "context", []),
+          bytes <- List.wrap(context!(name, preview.definitions, opts)) do
+        data("Context", name, bytes)
       end
 
     feedback =
@@ -108,6 +100,8 @@ defmodule AgentTalk.Input do
     end
   end
 
+  defp context!("previous-output", _, opts), do: opts[:previous_output]
+
   defp context!("evidence", _, opts) do
     unless is_binary(opts[:evidence]) and String.trim(opts[:evidence]) != "",
       do: raise(ArgumentError, "Requested evidence is unavailable.")
@@ -156,15 +150,13 @@ defmodule AgentTalk.Input do
   end
 
   defp result(output) do
-    contract =
-      case output do
-        nil -> ""
-        "execution-plans" -> "\n\n" <> @contract
-        _ -> raise ArgumentError, "unknown result contract"
-      end
+    unless is_nil(output) or (is_binary(output) and String.trim(output) != ""),
+      do: raise(ArgumentError, "expected output instructions")
 
-    {"## Result\n\n", "Return OK or ERR and a one-sentence summary first." <> contract, "",
-     %{kind: "Result", source: output || "default"}}
+    summary = "Return OK or ERR and a one-sentence summary first."
+
+    {"## Result\n\n", if(output, do: summary <> "\n\n" <> output, else: summary), "",
+     %{kind: "Result", source: if(output, do: "task", else: "default")}}
   end
 
   # Offsets address payloads only, excluding Markdown labels, separators and fences.

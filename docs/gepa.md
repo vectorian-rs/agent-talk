@@ -4,6 +4,8 @@ GEPA uses LLM-based reflection and Pareto-efficient evolutionary search to optim
 
 ## Relevance to Agent Talk
 
+GEPA is an optional use of attempt history, outside the MVP. Agent Talk does not need an optimizer to execute a workflow.
+
 Skills and prompts (natural-language instructions and best practices for working with a specific codebase) are text artifacts too. GEPA can optimize them: the evaluator runs a coding agent on real tasks from the repository and scores whether it resolves them; the optimized skills must generalize to unseen tasks.
 
 ## Actionable Side Information (ASI)

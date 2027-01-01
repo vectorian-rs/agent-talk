@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1820" width="1480" height="1820" role="img" aria-labelledby="title desc">
-  <title id="title">Agent Talk: Plan, Build, Deploy</title>
+  <title id="title">Agent Talk example: Plan, Build, Deploy</title>
   <desc id="desc">Review the idea, write the spec and define the contracts. Generate and review the plan. Run independent build workflows in parallel up to the plan limit. Check the combined feature and the environment before deployment. Test the release in dev before the developer approves production. Roll back a failed release in either environment.</desc>
   <defs>
     <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="#353a42" /></pattern>
@@ -21,7 +21,7 @@
     </style>
   </defs>
   <rect width="1480" height="1820" fill="#121416" />
-  <text x="44" y="46" class="label">AGENT TALK / WORKFLOWS</text>
+  <text x="44" y="46" class="label">AGENT TALK / EXAMPLE WORKFLOWS</text>
   <text x="42" y="101" style="font-size:46px">From idea to production</text>
   <rect class="stage" x="40" y="132" width="1400" height="254" rx="12" />
   <rect x="41" y="133" width="1398" height="252" rx="12" fill="url(#dots)" />
@@ -48,10 +48,10 @@
   <g transform="translate(348 190)">
     <rect class="box" width="240" height="140" rx="7" />
     <path stroke="#353a42" d="M1 38H239" />
-    <text x="14" y="25" class="label">SPEC / spec.toml</text>
+    <text x="14" y="25" class="label">SPEC / spec.md</text>
     <text x="14" y="71">Write the spec</text>
-    <text x="14" y="100" class="note">Define requirements</text>
-    <text x="14" y="125" class="note">and acceptance tests.</text>
+    <text x="14" y="100" class="note">Use the idea, stack</text>
+    <text x="14" y="125" class="note">and concepts.</text>
   </g>
   <g transform="translate(620 190)">
     <rect class="box" width="240" height="140" rx="7" />

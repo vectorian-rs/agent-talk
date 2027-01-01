@@ -1,25 +1,30 @@
 # Execution plans
 
-A feature plan records decisions that differ between features. The executor expands it into a complete, reviewable task graph. The agent and the developer use the same plan format.
+An [execution plan](concepts.md#execution-plan) selects workflows and binds inputs, dependencies and policies. In this project we write one plan per feature and deliver it in one pull request. That is our convention, not a rule for every project.
 
 ## From project to feature
 
 ```text
-First setup       onboarding → project stack and local mise tasks
-New work          specify → reviewed idea, spec, design and contracts
-Existing spec     plan-features → draft plans → review → developer approval
-Each feature      approved revision → tasks → attempts and evidence
+Idea + stack + concepts → draft specification → developer review
+Approved specification + stack + workflow and task definitions → draft plans
+Reviewed plan → developer approval → attempts and evidence
 ```
 
-Select a name for each idea, for example `mvp`. The executor binds `{name}` in project file selections and write paths to that name for this run only. `idea-mvp.md` leads to `spec-mvp.md` and `execution-plans/mvp/` under `agent-talk/`. Multiple specs can progress in parallel.
+Select a name for each idea, for example `mvp`. The executor binds `{name}` in project file selections and write paths to that name for this run only. `idea-mvp.md` leads to `spec-mvp.md` and `execution-plans/mvp/` under `agent-talk/`. Each name has its own set of plans.
 
-Start a planning workflow directly from the project definitions. Supply the assignment, files and approved write paths as for any workflow instance. For onboarding, include the stack and each intended mise file. The executor records this run before any feature plan exists.
+For a new specification, give the writer the [idea](../agent-talk/idea-mvp.md), [stack](../agent-talk/stack.md) and [concepts](../agent-talk/concepts.md) as files. Review findings supplement these files; they do not replace them. Keep the existing specification and plans out of an independent generation trial.
 
-Pass the approved spec, design and contracts to `plan-features` as files. Skip completed work: an existing spec does not need another idea review. A feature plan does not generate itself.
+For an existing approved specification, start with `plan-features`. Include relevant design decisions and contracts. Review the drafts before replacing any active plan.
+
+**Current scope:** Agent workflows need an execution plan to start. Use separate plans for `specify` and `plan-features`. The plans returned by the agent are drafts, not instructions to run them.
+
+Our writer returns the draft as Markdown in the attempt output. It does not write to the worktree. After the workflow ends, review the draft and save only the approved Markdown to `agent-talk/spec-mvp.md`. Start `plan-features` with that file. An `OK` verdict does not approve the document.
+
+If review fails, inspect the proposed retry. Our generator requests `previous-output` in its context, so it receives its last draft with the review findings. Approve the correction, then review the replacement set.
 
 ## Candidate format
 
-For `output = "execution-plans"`, the executor supplies this contract with the input. Return `OK` and a summary, followed by one fenced `toml` block per feature. On `ERR`, report the affected feature and missing inputs. Never replace an approved revision with an unreviewed output.
+The `generate-plans` task defines its expected result in `output`. Return `OK` and a summary, followed by one fenced `toml` block per feature. On `ERR`, report the affected feature and missing inputs. Never replace an approved revision with an unreviewed output.
 
 Each block represents one feature. Use `[plan]` for the first four rows and `[workflows.<id>]` for each instance. See [project status](../agent-talk/execution-plans/mvp/01-project-status.toml) for one workflow and [user login](../examples/user-login/execution-plan.toml) for several.
 
@@ -38,7 +43,7 @@ Each block represents one feature. Use `[plan]` for the first four rows and `[wo
 
 ## Execution plan filenames
 
-After validating the dependencies, the executor names each file `agent-talk/execution-plans/<name>/<level>-<id>.toml`. Start at `01` for plans without prerequisites. Otherwise add one to the highest prerequisite level. Recalculate levels when dependencies change.
+In this project, check dependencies and name each file `agent-talk/execution-plans/<name>/<level>-<id>.toml`. Start at `01` for plans without prerequisites. Otherwise add one to the highest prerequisite level. Recalculate levels when dependencies change.
 
 Numbers help readers find a starting point. They are not execution barriers. `05-pi-attempts` needs `03-agent-input` and `04-attempt-history`, not `05-comparison-export`. Refer to plans by spec name and stable ID, never by number or file hash.
 
@@ -49,22 +54,10 @@ Numbers help readers find a starting point. They are not execution barriers. `05
 3. Resolve prompt pins, files, scopes, command arrays and limits. Check paths stay in the worktree. Reject missing local tasks, unapproved commands, `mise exec` and attempts to add another command. Report missing inputs against the affected plan.
 4. Present the expanded graph for review. Store the approved revision with its resolved definitions and prompt hashes. Do not fetch newer defaults during a run. At attempt start, capture the current file selections and feedback separately.
 
-A failure route never adds a start dependency. A `recovery` task is available only through a failed check and developer approval. A rollback ends the failed branch; it cannot turn a failed deployment into a pass.
+A failure route is not a prerequisite. It can return work to an earlier task. The current browser asks for approval before each attempt, including a retry. Our deployment workflow also declares a recovery-only task. Its intended effect is to roll back a failed deployment, not turn that failure into a pass.
 
 ## One view for the CLI, API and UI
 
-```text
-project → spec → plan → run → phase → workflow → task → attempt
-                              build   backend    verify   2
-```
+The browser shows the current project, plan previews and attempt history. For an active workflow, open the latest attempt and select **View workflow and next task**.
 
-Use the same project, spec, plan, run and task IDs in each interface. Group tasks by phase and workflow for display. Show prerequisites, current state, blocking reason, permitted actions and the latest attempt. Open an attempt to see its input, result, findings and changes.
-
-| Operation | CLI example | Local HTTP API | UI |
-| --- | --- | --- | --- |
-| Inspect a run | `run show R` | `GET /runs/R` | Phase and workflow tree |
-| Inspect a task | `task show R backend.verify` | `GET /runs/R/tasks/backend.verify` | Task and attempt history |
-| Request a start | `task start R backend.verify` | `POST /runs/R/tasks/backend.verify/start` | Start action |
-| Request a retry | `task retry R backend.implement` | `POST /runs/R/tasks/backend.implement/retry` | Retry with findings |
-
-These are proposed interfaces. The same application logic checks approvals, dependencies and limits for every request. The [spec](../agent-talk/spec-mvp.md#open-questions) keeps unresolved approval decisions explicit.
+The planned CLI and web UI use the same application API. Both must show the same prerequisites, blocking reasons, permitted actions and attempt IDs. Neither client decides what can run.

@@ -109,7 +109,7 @@ defmodule AgentTalk.InputTest do
       additional_prompts = ["  α  ", {file = "#{extra}"}]
       files = [{path="data",start=2,end=3}, {path="data", start=4}]
       context = ["tasks", "evidence", "workflows"]
-      output = "execution-plans"
+      output = "Return one fenced CSV table."
       """)
 
     assert_raise ArgumentError, ~r/evidence/, fn -> Input.assemble!(preview, @id) end
@@ -122,8 +122,7 @@ defmodule AgentTalk.InputTest do
     assert input.prompt_hashes == Enum.map(["  α  ", "second\n", @prompt], &hash/1)
     assert input.markdown =~ "  α  \n\nsecond\n\n\n" <> @prompt
     assert input.markdown =~ "`````\n中\r\n````\r\n`````"
-    assert input.markdown =~ "one fenced"
-    assert input.markdown =~ "blocked_by"
+    assert String.ends_with?(input.markdown, "Return one fenced CSV table.")
 
     assert Enum.map(input.manifest, & &1.offset) ==
              Enum.sort(Enum.map(input.manifest, & &1.offset))
@@ -187,6 +186,18 @@ defmodule AgentTalk.InputTest do
     assert next.prompt_hashes == input.prompt_hashes
   end
 
+  test "previous output is opt-in and fenced separately from retry findings", %{
+    root: root,
+    path: path
+  } do
+    opts = [previous_output: "old ``` draft", feedback: "fix this"]
+    original = File.read!(Path.join(root, "agent-talk.toml"))
+    refute Input.assemble!(resolve(root, path), @id, opts).markdown =~ "old ``` draft"
+    File.write!(Path.join(root, "agent-talk.toml"), original)
+    plan = resolve(root, path, "context = ['previous-output']")
+    assert Input.assemble!(plan, @id, opts).markdown =~ "````\nold ``` draft\n````\n\n## Feedback"
+  end
+
   test "invalid pins, paths and blank instructions fail closed", %{root: root, path: path} do
     config = Path.join(root, "agent-talk.toml")
     original = File.read!(config)
@@ -194,6 +205,8 @@ defmodule AgentTalk.InputTest do
     File.write!(Path.join(root, "bad-000000000000.md"), "bad")
 
     for {name, options} <- [
+          {path, "output = 42"},
+          {path, "output = ' '"},
           {"bad.md", ""},
           {"bad-000000000000.md", ""},
           {"../outside", ""},
