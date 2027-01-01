@@ -1,8 +1,11 @@
 # Agent Talk documentation
 
-When work stops, a developer needs to know which task failed, what the agent received and what to retry. Agent Talk groups small tasks into workflows and records each attempt so the developer can trace the failure.
+Agent Talk runs the work you define in TOML and records each attempt in SQLite. You can see what went in, what came out and whether the feedback helped.
 
-[Get started](../README.md) · [Understand the concepts](concepts.md) · [Inspect a plan](plans.md) · [Interpret attempt evidence](instrumentation.md) · [Check the stack](../agent-talk/stack.md)
+Start with [Concepts](concepts.md): **task, workflow, execution plan and attempt**.
+
+- [Execution plans](plans.md) bind workflows to specific inputs and dependencies.
+- [Instrumentation](instrumentation.md) describes the evidence to collect for each attempt.
 
 ## Where to look
 
@@ -10,7 +13,7 @@ Choose the question first. The section names describe where topics belong as the
 
 | Section | Reader's question | Current answers |
 | --- | --- | --- |
-| `explanation/` | How do tasks, workflows and phases fit together? | [Concepts](concepts.md), [why project status comes first](../agent-talk/design/mvp/project-status.md), [optional optimization with GEPA](gepa.md) |
+| `explanation/` | How do tasks, workflows, plans and attempts fit together? | [Concepts](concepts.md), [why project status comes first](../agent-talk/design/mvp/project-status.md), [optional optimization with GEPA](gepa.md) |
 | `reference/` | Which rules apply to plans, measurements and reviews? | [Plan format](plans.md#candidate-format), [instrumentation](instrumentation.md), [documentation review](reference/documentation.md) |
 | `evidence/` | What did we measure, and under what conditions? | [Documentation baseline](evidence/documentation-baseline.md) |
 | `roadmap/` | What problem does the MVP address, and what remains undecided? | [Idea](../agent-talk/idea-mvp.md), [specification](../agent-talk/spec-mvp.md), [feature plans](../agent-talk/execution-plans/mvp/) |
@@ -22,18 +25,22 @@ Choose the question first. The section names describe where topics belong as the
 | If you need to know… | Start here |
 | --- | --- |
 | What a feature must deliver | Match the [specification](../agent-talk/spec-mvp.md) to the feature plan's requirements and acceptance checks. A plan describes intent, not completion. |
-| What the project is configured to run | Read [project configuration](../agent-talk.toml) for limits, overrides and pins. Follow those pins to [workflows](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) for order and failure routes, or [tasks](../agent-talk/workflows/tasks-aff02e27857f.toml) for prompts and commands. |
+| What the project is configured to run | Read [project configuration](../agent-talk.toml) for limits, overrides and pins. Follow those pins to [workflows](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) for order and failure routes, or [tasks](../agent-talk/workflows/tasks-aaf89c61943b.toml) for prompts and commands. |
 | What an agent receives | Start with the [selected prompts and context](concepts.md#task). For a specific attempt, inspect its recorded input, not today's [prompt library](../prompts/). |
-| What currently works | Check the relevant [implementation](../lib/agent_talk/) and [tests](../test/) at the revision in question. The [CLI and API examples](plans.md#one-view-for-the-cli-api-and-ui) are proposals. |
+| What currently works | Check the relevant [implementation](../lib/agent_talk/) and [tests](../test/) at the revision in question. Distinguish [current browser behavior](concepts.md#how-we-use-the-loop) from the [planned interfaces](plans.md#one-view-for-the-cli-api-and-ui). |
 | What actually happened | Inspect the attempt's input, result and findings. [Instrumentation](instrumentation.md) explains the measurements; it cannot tell you whether a particular check passed. |
 
-## Project setup
+## How we use Agent Talk
 
-Use [onboarding](../prompts/plan/onboard-project-1dc4d2441847.md) when setting up a project or changing its stack. Record the stack and define mise checks per component. Here the [root tasks](../mise.toml) and [documentation tasks](mise.toml) define the checks.
+We group our workflows into [Plan, Build and Deploy](concepts.md#how-we-use-the-loop). These are our engineering practices, not required phases.
 
-The [planning process](plans.md#from-project-to-feature) selects workflows for each feature. We use one plan and one pull request per feature. A specification describes behavior and measurable constraints. For example, listing enabled projects is a functional requirement. Returning 100 projects within one second would be a performance requirement, not a measured result.
+We use three planning inputs to describe the product we want to build:
 
-Keep each task to one result. Aim for a few minutes of work and give the agent [only the context it needs](../prompts/build/precise-context-ecd7395515b3.md). The [develop example](concepts.md#workflow) shows how a failed check routes findings back to the right implementation task. The [project defaults](../agent-talk.toml) limit attempts per task.
+- [Idea](../agent-talk/idea-mvp.md) — who needs it, why and what success looks like.
+- [Stack](../agent-talk/stack.md) — technical constraints.
+- [Concepts for the specification](../agent-talk/concepts.md) — what the four primitives mean.
+
+Our [planning process](plans.md#from-project-to-feature) turns these inputs into a specification. We review the specification before requesting execution plans, one per feature and pull request.
 
 ## Repository root
 

@@ -12,7 +12,7 @@ A reader needs to know whether a statement describes a requirement, a configured
 
 1. Name the reader, their main question and what they already know. Choose the [section](../README.md#where-to-look) by purpose, not by filename.
 2. Record the starting revision and affected sections. List the required facts, relationships, steps and exceptions. Verify each against its [source](../README.md#which-source-to-trust). Record corrections separately.
-3. Set questions and expected answers before editing. For example, use the [develop workflow](../concepts.md#workflow): Which task follows implementation? Why does a failed backend check return to the backend rather than the frontend? Which task should the developer inspect before approving a retry in the [login example](../../examples/user-login/execution-plan.toml)?
+3. Set questions and expected answers before editing. For example, use the [develop workflow](../concepts.md#how-we-use-the-loop): Which task follows implementation? Why does a failed backend check return to the backend rather than the frontend? Which task should the developer inspect before approving a retry in the [login example](../../examples/user-login/execution-plan.toml)?
 4. Include a question the evidence cannot answer: Did this retry actually pass? A failure route is not an attempt record. Report missing evidence as unknown. Review the original first, across all affected pages. Use the same questions and expected answers for both versions. Identify unrelated changes and count transferred material at its destination.
 
 ## Write in increasing depth

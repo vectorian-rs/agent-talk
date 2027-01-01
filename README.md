@@ -1,10 +1,12 @@
 # Agent Talk
 
-Agent Talk coordinates development tasks and records what happened on each attempt. A developer can see which check failed, what the agent received and whether a retry helped.
+Agent Talk runs project-defined workflows and records each attempt’s inputs, outputs, verdict and execution time. You can use these records to investigate failures and test which changes improve agent performance.
+
+For example, run the same tasks with and without project tooling guidance. Keep the starting revision, model, available tools and acceptance checks fixed. Compare how often the first attempt passes, how many retries are needed and how long it takes to pass verification.
 
 Run `mix deps.get` and `mix agent_talk.status --web` to inspect plans, run one approved task and review its evidence. Mix builds the native process helper with Rust 1.87+ and Cargo. See the [stack](agent-talk/stack.md) for prerequisites.
 
-## Define once, use per feature
+## How we use Agent Talk for feature development
 
 ```text
 Pinned definitions + project overrides      Spec + stack + contracts
@@ -20,7 +22,7 @@ Pinned definitions + project overrides      Spec + stack + contracts
                    approved run → attempts → evidence
 ```
 
-[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-d4a2cc8c4a68.toml) and [tasks](agent-talk/workflows/tasks-aff02e27857f.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
+[agent-talk.toml](agent-talk.toml) selects the active [workflows](agent-talk/workflows/workflows-d4a2cc8c4a68.toml) and [tasks](agent-talk/workflows/tasks-aaf89c61943b.toml) by hash. It also sets limits and project overrides. The [login example](examples/user-login/execution-plan.toml) uses the same `develop` workflow for three components.
 
 | Phase | Workflow | Steps |
 | --- | --- | --- |
@@ -41,7 +43,7 @@ An agent task can use [one prompt or several](docs/concepts.md#task). The execut
 Each idea has its own spec and set of execution plans. Several sets can progress in parallel with the same workflow and task definitions.
 
 ```text
-agent-talk/idea-mvp.md → agent-talk/spec-mvp.md → agent-talk/execution-plans/mvp/
+Idea + Stack + Concepts → reviewed specification → reviewed execution plans
 ```
 
 Start with [01-project-status.toml](agent-talk/execution-plans/mvp/01-project-status.toml). The [first feature](agent-talk/design/mvp/project-status.md) shows the project configuration before any task runs. See the [manual run](agent-talk/runs/mvp/project-status/README.md).

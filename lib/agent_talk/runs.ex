@@ -55,7 +55,8 @@ defmodule AgentTalk.Runs do
         next: next,
         status: status,
         trigger: if(previous, do: Enum.find(recent, &(&1.verdict == "ERR")).id),
-        feedback: if(last.verdict == "ERR", do: findings(last))
+        feedback: if(last.verdict == "ERR", do: findings(last)),
+        previous_output: previous && previous.output
       }
     end
   end
@@ -93,6 +94,11 @@ defmodule AgentTalk.Runs do
         end)
       end
 
-    [trigger: p.trigger, feedback: p.feedback, evidence: evidence]
+    [
+      trigger: p.trigger,
+      feedback: p.feedback,
+      evidence: evidence,
+      previous_output: p.previous_output
+    ]
   end
 end

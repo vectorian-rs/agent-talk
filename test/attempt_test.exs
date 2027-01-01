@@ -265,10 +265,10 @@ defmodule AgentTalk.AttemptTest do
 
   @progress "/plans?spec=demo&plan=demo&run=1"
 
-  defp next_form(task) do
-    page = get(@progress)
+  defp next_form(task, run \\ 1) do
+    page = get("/plans?spec=demo&plan=demo&run=#{run}")
     assert page.status == 200
-    assert page.resp_body =~ "Workflow run #1"
+    assert page.resp_body =~ "Workflow run ##{run}"
     [form] = Regex.scan(~r/<form .*?<\/form>/s, page.resp_body) |> List.flatten()
 
     params =
@@ -278,6 +278,77 @@ defmodule AgentTalk.AttemptTest do
 
     assert params["task"] == task
     params
+  end
+
+  test "our configured workflows preserve the specification and retry the rejected draft", %{
+    tmp_dir: root
+  } do
+    File.cp_r!("prompts", Path.join(root, "prompts"))
+
+    File.cd!(root, fn ->
+      File.write!("agent-talk/concepts.md", "<concepts>")
+      File.write!("agent-talk/stack.md", "<stack>")
+      File.rm!("agent-talk/spec-demo.md")
+
+      plan = fn workflow ->
+        File.write!(@plan, """
+        [plan]
+        id="demo"
+        goal="Draft and review"
+        requirements=[]
+        acceptance=["Show the audience"]
+        [workflows.#{workflow}]
+        """)
+      end
+
+      plan.("specify")
+      assert post(params("specify.review-idea")).status == 303
+      File.write!("scenario", "specification")
+      assert post(next_form("specify.write-spec")).status == 303
+      writer = History.get(root, 2)
+      for source <- ~w(<idea> <stack> <concepts>), do: assert(writer.assembled =~ source)
+      assert writer.changes == "" and writer.verdict == "OK"
+      refute File.exists?("agent-talk/spec-demo.md")
+      File.write!("scenario", "normal")
+      design = next_form("specify.define-design")
+      File.write!("agent-talk/concepts.md", "changed")
+      assert post(design).status == 422
+      File.write!("agent-talk/concepts.md", "<concepts>")
+      assert post(design).status == 303
+      assert History.get(root, 3).assembled =~ writer.output
+      assert get(@progress).resp_body =~ "Workflow complete"
+
+      # Simulate the developer selecting the Markdown, not the verdict line.
+      [_, spec] = String.split(writer.output, "\n\n", parts: 2)
+      File.write!("agent-talk/spec-demo.md", spec)
+      plan.("plan-features")
+      generate = "plan-features.generate-plans"
+      review = "plan-features.review-plans"
+      File.write!("scenario", "draft-plans")
+      assert post(params(generate)).status == 303
+      draft = History.get(root, 4)
+      assert draft.assembled =~ spec and draft.assembled =~ "blocked_by"
+      refute draft.assembled =~ "## Context: previous-output"
+      File.write!("scenario", "negative-review")
+      assert post(next_form(review, 2)).status == 303
+      failure = History.get(root, 5)
+      assert failure.verdict == "ERR" and failure.assembled =~ draft.output
+      File.write!("scenario", "revised-plans")
+      assert post(next_form(generate, 2)).status == 303
+      retry = History.get(root, 6)
+      assert retry.trigger == 5 and retry.feedback == failure.output
+      assert retry.assembled =~ draft.output and retry.assembled =~ failure.output
+      assert retry.assembled =~ "## Context: previous-output (data)"
+      refute retry.assembled =~ writer.output
+      File.write!("scenario", "normal")
+      assert post(next_form(review, 2)).status == 303
+      assert History.get(root, 7).assembled =~ retry.output
+      assert get("/plans?spec=demo&plan=demo&run=2").resp_body =~ "Workflow complete"
+      assert File.read!("agent-talk/spec-demo.md") == spec
+      [_, toml, _] = String.split(retry.output, ["```toml\n", "```"])
+      File.write!("agent-talk/execution-plans/demo/01-show.toml", toml)
+      assert Plan.preview!("demo", "show").plan["goal"] == "Show solo developer"
+    end)
   end
 
   test "one approved workflow carries failed checks and review findings through fresh attempts",

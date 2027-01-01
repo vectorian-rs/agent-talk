@@ -63,8 +63,8 @@
   <text x="382" y="393" class="h">Git repository</text>
   <path class="rule" d="M362 413H666"/>
   <text x="382" y="442" class="code">agent-talk.toml</text>
-  <text x="382" y="465" class="code">agent-talk/stack.md</text>
-  <text x="382" y="497" class="code">idea.md, spec.toml</text>
+  <text x="382" y="465" class="code">stack.md, concepts.md</text>
+  <text x="382" y="497" class="code">idea.md, spec.md</text>
   <text x="382" y="520" class="code">design.md, contracts/</text>
   <text x="382" y="552" class="code">execution-plan.toml</text>
   <text x="382" y="575">Workflows, tasks and limits</text>

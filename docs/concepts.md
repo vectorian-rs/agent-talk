@@ -1,27 +1,111 @@
 # Concepts
 
-A specification can describe several features. Each feature has one execution plan, one tracking issue and one pull request. Each requirement has an ID and an acceptance scenario.
+Agent Talk is a configuration-driven execution engine. The project defines what the work means. Agent Talk runs it and records what happened.
+
+```text
+Input → Execution → Output + Verdict
+  ↑                     │
+  └────── Feedback ─────┘
+```
+
+A task produces an output and a verdict. The workflow uses the verdict to continue, send findings back as feedback or stop. Execution policies limit which attempts can run.
+
+## Definition and execution
+
+**Three declarative primitives in TOML. One runtime primitive in SQLite.**
+
+| Primitive | Responsibility |
+| --- | --- |
+| Task | Define a unit of work: inputs, executor and expected outputs. |
+| Workflow | Compose tasks and define transitions based on verdicts. |
+| Execution plan | Instantiate workflows with concrete inputs, dependencies and execution policies. |
+| Attempt | Record one task execution, its inputs, outputs, verdict and instrumentation. |
 
 ## Where definitions live
 
-| Source | Defines |
-| --- | --- |
-| [Project configuration](../agent-talk.toml) | Active definition files, defaults, limits, command policy and project overrides. |
-| [Workflows](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) | Phases, task order, recovery tasks and failure routes. |
-| [Tasks](../agent-talk/workflows/tasks-aff02e27857f.toml) | Reusable agent and command definitions. |
-| [Project stack](../agent-talk/stack.md) | Shared tools, versions, component directories and checks. A feature design describes only new decisions and contracts. |
-| [Prompts](../prompts/) | Standalone instructions. A prompt does not load configuration or call another prompt. |
-| [Execution plan](../agent-talk/execution-plans/mvp/01-project-status.toml) | A goal, requirements, checks and specific uses of workflows. |
+[Project configuration](../agent-talk.toml) selects the [task](../agent-talk/workflows/tasks-aaf89c61943b.toml) and [workflow](../agent-talk/workflows/workflows-d4a2cc8c4a68.toml) definitions and supplies defaults and overrides.
+Each pin includes the first 12 hexadecimal characters of the file’s SHA-256 hash. Update the pin when the file changes.
 
-Onboarding starts with bundled definitions. The project pins both files in `[definitions]`. Workflow, task and prompt filenames end in the first 12 lowercase hexadecimal characters of SHA-256 over the exact bytes. To change a definition, save the new version and update its pin.
+Our project groups workflows into phases for display. Dependencies determine what can start, not phase names.
 
-## Phase
+A task can appear in more than one workflow. Our project uses `verify` in both `develop` and `integrate`.
+The workflow defines the order of its tasks, where to send failures and which tasks run only after a failure.
 
-A phase groups workflows for display. The default order is Plan, Build, Deploy. A project can change the groups. Only dependencies determine what can start.
+An [execution plan](../agent-talk/execution-plans/mvp/01-project-status.toml) selects the workflows and supplies inputs for a specific run.
+
+## Task
+
+A task defines **what should happen**.
+
+```text
+Task
+├── Executor (agent | command)
+├── Inputs
+│   ├── Prompts
+│   ├── Files
+│   ├── Artifacts
+│   └── Feedback
+└── Expected outputs
+```
+
+An agent receives one or more prompts and the selected inputs in one fresh session. A command task runs an approved command.
+
+An artifact is an output another task can use, such as a Markdown report. The task describes the expected output. The attempt records the actual result.
+
+For agents, `output` is plain text describing the expected result, not a built-in format name. Use `context = ["previous-output"]` to include the last result from the same task in this run. The first attempt has no previous output.
 
 ## Workflow
 
-A workflow defines reusable steps for one result. The workflow file defines `develop` once:
+A workflow defines **how work progresses**.
+
+```text
+Workflow
+├── Tasks
+└── Transitions
+    ├── OK  → next task or complete
+    └── ERR → another task, retry or stop
+```
+
+## Execution plan
+
+An [execution plan](plans.md) defines **what work to execute**.
+
+```text
+Execution plan
+├── Workflow instances
+├── Input bindings
+├── Dependencies
+└── Execution policies
+```
+
+For example, the [login plan](../examples/user-login/execution-plan.toml) uses the same `develop` workflow for different components. Each instance has its own directory and write scope.
+
+## Attempt
+
+An attempt records **what actually happened**.
+
+```text
+Attempt
+├── Resolved inputs
+├── Actual outputs
+├── Verdict (OK | ERR)
+├── Instrumentation
+└── Triggering attempt (optional)
+```
+
+A retry never replaces the failed attempt. We can compare their inputs, outputs and [timing](instrumentation.md).
+
+## How we use the loop
+
+Plan, Build and Deploy are our project’s choices, not built-in steps.
+
+| Phase | Workflow | Normal sequence | Failure route |
+| --- | --- | --- | --- |
+| Plan | `plan-features` | Generate plans → review plans | Send review findings back to generation. |
+| Build | `develop` | Implement → verify → review code | Send verification or review findings back to implementation. |
+| Deploy | `deploy` | Prepare → deploy → smoke test → review release | If deployment or the smoke test fails, route to rollback and stop. |
+
+For example, we define this workflow in TOML:
 
 ```toml
 [workflows.develop]
@@ -30,87 +114,9 @@ tasks = ["implement", "verify", "review-code"]
 on_failure = { verify = "implement", review-code = "implement" }
 ```
 
-The executor turns this list into two dependencies. It resolves each name in `[tasks]`. A task definition can be reused. Each resulting task belongs to one workflow instance.
+The task list defines the normal order. If verification or review fails, the findings go back to `implement`.
+A retry uses the same worktree and repeats verification before review.
 
-The [MVP plans](../agent-talk/execution-plans/mvp/) select it with `[workflows.develop]`. The [login plan](../examples/user-login/execution-plan.toml) needs three instances, so it names each one and sets `uses`:
+The same verdict can lead to different actions. A failed check can mean **try again** in one workflow and **roll back and stop** in another. The project defines that choice in TOML.
 
-```toml
-[workflows.backend]
-uses = "develop"
-directory = "backend"
-goal = "Implement the API and session checks against the agreed contracts."
-write_paths = { implement = ["backend/"] }
-```
-
-This produces `backend.implement → backend.verify → backend.review-code`. A failed check offers a retry of `backend.implement`, never `frontend.implement`.
-
-## Task
-
-A task is the smallest action the executor can run and check separately. An `agent` gets one assembled input. A `command` runs one named mise task. Developer decisions are not tasks.
-
-### One prompt
-
-```toml
-[tasks.review-idea]
-executor = "agent"
-prompt = { file = "prompts/plan/review-idea-d8b1ae8f8517.md" }
-additional_prompts = []
-```
-
-The empty list is optional. This task gets one instruction file. The project supplies the idea as data in `files`, not as another instruction.
-
-### Several prompts, one session
-
-The project adds a writing convention to the bundled spec writer. The effective task includes:
-
-```toml
-[tasks.write-spec]
-executor = "agent"
-additional_prompts = [{ file = "prompts/docs/write-documentation-ste-9ea55ac35402.md" }]
-prompt = { file = "prompts/plan/create-specification-from-idea-4e7a59441591.md" }
-context = ["evidence"]
-write_paths = ["agent-talk/spec-{name}.md"]
-```
-
-The executor appends the primary prompt after the additional prompts in list order. This is one attempt, not a series of agent calls. Use separate tasks when an intermediate result needs its own check, approval or retry.
-
-### One prompt with selected context
-
-```toml
-[tasks.generate-plans]
-executor = "agent"
-prompt = { file = "prompts/plan/translate-spec-to-execution-plans-e95eef238452.md" }
-context = ["workflows", "tasks"]
-output = "execution-plans"
-```
-
-The project supplies the stack and spec once on `workflows.plan-features`. The executor replaces `{name}` with the [selected spec name](plans.md#from-project-to-feature). Both generation and review use them. The generic planner selects workflows. It does not merge configuration, look up prompts or choose executables.
-
-| Agent field | Meaning |
-| --- | --- |
-| `prompt` | One inline string or `{ file = "…" }` with a SHA-256 prefix in the filename. |
-| `additional_prompts` | Optional instructions in the same format. Omitted means `[]`. |
-| `files` | Ordered `{ path = "…" }` selections, optionally with inclusive `start` and `end` lines. Workflow files precede task files. |
-| `context` | Optional ordered data: `workflows` and `tasks` select effective definitions; `evidence` selects relevant prerequisite inputs, results, changes and decisions. No prior conversation. |
-| `output` | Result format. Default: verdict and report. `execution-plans` adds the [plan contract](plans.md). |
-| `write_paths` | Allowed project-relative files or directories ending in `/`. Default: read-only. |
-
-Assignment, scope, files, context, feedback and output format are not reusable prompt text. [Instrumentation](instrumentation.md) records each part separately.
-
-### Command
-
-```toml
-[tasks.verify]
-executor = "command"
-command = ["mise", "run", "verify"]
-```
-
-The only approved executable is `mise`. The executor inserts `-C backend` for the backend instance. It checks that `backend/mise.toml` defines `verify` and runs the argument array from the assigned worktree without a shell. A project cannot widen the allowlist. The status form binds approval to the resolved command and project `mise.toml` files from the root to the selected directory. If they change, reload and review before running. Review the mise files: the allowlist does not sandbox their contents.
-
-## Run
-
-A run records one execution of a plan. The CLI, UI and agents using the API share the same operations. A developer approves each transition, including retries. Ready tasks can run in parallel up to `max_concurrent_tasks`.
-
-Each independent implementation branch has a persistent Git worktree. A retry starts a fresh Pi session there with the failed check's findings. It preserves prior changes. Recheck affected downstream tasks in dependency order.
-
-`timeout_seconds` limits one attempt. `max_attempts` counts the first attempt and retries per task and run. Stop the affected branch at the limit. Each attempt records the plan revision in effect when it starts.
+**Current scope:** The browser runs one ordered workflow with approval for each attempt. The deployment example describes a configured recovery route, not automatic rollback. Approving a plan for unattended execution is a goal, not current behavior.
