@@ -30,6 +30,7 @@ Each row describes one documented path, not every mode. Product links pin the so
 | [OpenAI Symphony](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md) | Tracker issue | Service polls for eligible issues | Repository workflow prompt with issue details | Per issue |
 | [Orchestrator.inc](https://github.com/OrchestratorInc/agent-orchestrator/blob/0c725ff94ce46afe10ced45e41a9569b4d5eb96c/README.md) | Worker task | Main agent splits work and starts workers | Unknown | Branch and worktree per task |
 | [Vibe Kanban](https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/README.md) | Board issue | Developer creates a workspace | Inline review comments reach the agent | Branch, terminal and dev server per workspace |
+| [Paseo](https://github.com/getpaseo/paseo/blob/2336ddad4e7aef0c21d727e698ccf48deb291c78/README.md) | Task in a workspace | Developer or agent starts other agents | Handoff transfers the task and context across providers | Optional Git worktree per task |
 | [Harbor](https://github.com/harbor-framework/harbor/blob/47efc985451cfd9f2a8708ad6162c3f999cecc41/docs-mintlify/core-concepts/index.mdx) | Trial of one agent on one task | Job launches trials in parallel | Task instructions | Sandbox defined by the task |
 
 ### What happens when work needs another pass?
@@ -42,6 +43,7 @@ Each row describes one documented path, not every mode. Product links pin the so
 | OpenAI Symphony | Tracker state controls scheduling, not code acceptance | Back off and retry transient failures | Operational logs; acceptance evidence unknown |
 | Orchestrator.inc | CI checks and PR review | Route failures and comments to the branch owner | PR checks and review comments |
 | Vibe Kanban | Developer reviews the diff and app preview | Send inline feedback to the agent | Diff and comments; earlier attempt snapshots unknown |
+| Paseo | Developer reviews changes before merging | Send a message to the working agent or hand off to another | Diff and PR; per-attempt history unknown |
 | Harbor | Verifier assigns a reward | Unknown | Trial reward and agent action history |
 
 ## A comparison to run next
