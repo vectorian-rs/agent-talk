@@ -124,7 +124,10 @@ defmodule AgentTalk.API do
 
     {pid, ref} =
       spawn_monitor(fn ->
-        started = fn uuid, id -> send(caller, {self(), uuid, id}) end
+        started = fn uuid, id ->
+          History.watch_submission(File.cwd!(), uuid)
+          send(caller, {self(), uuid, id})
+        end
 
         try do
           case execute(fields, started) do

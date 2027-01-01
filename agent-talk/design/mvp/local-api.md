@@ -42,7 +42,7 @@ A task can outlast an HTTP request. Send one approval with `Content-Type: applic
 
 Read `GET /api/run/:uuid` every two seconds while the response is `{"status":"NotYet"}`. On `{"status":"Done","attempt_id":42}`, stop polling and read `GET /api/attempts/42`. Done means evidence recording has finished, not that the task passed. Unknown handles return 404. If the approval response is lost, inspect history. Never resubmit automatically.
 
-The browser redirects to the attempt as soon as it is recorded and refreshes the page while it is running. After a server restart, completed handles still resolve. If no worker holds the worktree lock, the server marks unfinished submissions interrupted with verdict `ERR`, without replaying them.
+The browser redirects to the attempt as soon as it is recorded and refreshes the page while it is running. If the worker dies before recording a result, a monitor marks only that attempt interrupted. After a server restart, completed handles still resolve. If no worker holds the worktree lock, the server marks unfinished submissions interrupted with verdict `ERR`, without replaying them.
 
 ## Deferred acceptance
 

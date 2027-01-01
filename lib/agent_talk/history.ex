@@ -283,21 +283,24 @@ defmodule AgentTalk.History do
   # Only the lock owner may conclude that a previous server stopped mid-attempt.
   def recover(root) do
     if File.regular?(Path.join(root, @filename)) do
-      exclusive(root, fn ->
-        database(root, fn db ->
-          if table?(db, "submissions") do
-            query(
-              db,
-              """
-              UPDATE executions SET execution_status='interrupted', verdict='ERR', reason='Server interrupted'
-              WHERE execution_status='running' AND id IN (SELECT execution_id FROM submissions)
-              """,
-              []
-            )
-          end
-        end)
-      end)
+      exclusive(root, fn -> interrupt(root, nil, "Server interrupted") end)
     end
+  end
+
+  defp interrupt(root, uuid, reason) do
+    database(root, fn db ->
+      if table?(db, "submissions") do
+        query(
+          db,
+          """
+          UPDATE executions SET execution_status='interrupted', verdict='ERR', reason=?
+          WHERE execution_status='running' AND id IN
+            (SELECT execution_id FROM submissions WHERE ? IS NULL OR uuid=?)
+          """,
+          [reason, uuid, uuid]
+        )
+      end
+    end)
   end
 
   defp uuid do
@@ -322,12 +325,29 @@ defmodule AgentTalk.History do
         end
 
       :ok = DB.execute(db, "COMMIT")
+
       if started, do: started.(uuid, id)
+
       result = if started, do: execute_submission(execute), else: execute.()
       :ok = DB.execute(db, "BEGIN IMMEDIATE")
       finish(db, id, result)
       :ok = DB.execute(db, "COMMIT")
       id
+    end)
+  end
+
+  # A linked process can kill the worker without running its catch/after clauses.
+  # Only repair its own unfinished row, never a later job in the same worktree.
+  def watch_submission(root, uuid) when is_binary(uuid) do
+    worker = self()
+
+    spawn(fn ->
+      ref = Process.monitor(worker)
+
+      receive do
+        {:DOWN, ^ref, :process, ^worker, :normal} -> :ok
+        {:DOWN, ^ref, :process, ^worker, _} -> interrupt(root, uuid, "Worker interrupted")
+      end
     end)
   end
 

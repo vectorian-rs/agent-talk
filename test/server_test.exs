@@ -150,6 +150,34 @@ defmodule AgentTalk.ServerTest do
     end)
   end
 
+  test "a killed worker reaches Done without a server restart or a replay", %{tmp_dir: root} do
+    Fixture.copy(root)
+    File.write!(Path.join(root, "mise.toml"), "[tasks.verify]\nrun='false'")
+    {definition, task} = AgentTalk.Plan.command!(root, "integrate", "verify")
+    caller = self()
+
+    {worker, ref} =
+      spawn_monitor(fn ->
+        started = fn uuid, id ->
+          AgentTalk.History.watch_submission(root, uuid)
+          send(caller, {uuid, id})
+        end
+
+        AgentTalk.History.record!(root, "integrate", "verify", definition, task, started, fn ->
+          Process.exit(self(), :kill)
+        end)
+      end)
+
+    assert_receive {uuid, 1}, 2000
+    assert_receive {:DOWN, ^ref, :process, ^worker, :killed}, 2000
+
+    Fixture.eventually(fn ->
+      AgentTalk.History.poll(root, uuid) == %{status: "Done", attempt_id: 1}
+    end)
+
+    assert [%{verdict: "ERR", status: "interrupted"}] = AgentTalk.History.list(root)
+  end
+
   test "reject nonlocal, ambiguous and extended approvals before execution", %{tmp_dir: root} do
     File.cd!(root, fn ->
       body = ~s({"workflow":"integrate","task":"verify","preview":"digest"})
