@@ -66,8 +66,8 @@ The [specification](agent-talk/spec-mvp.md#open-questions) lists unresolved deci
 
 ## Reference
 
-- [Product overview](docs/README.md) · [MVP idea](agent-talk/idea-mvp.md) · [Project stack](agent-talk/stack.md)
+- [Documentation index](docs/README.md) · [MVP idea](agent-talk/idea-mvp.md) · [Project stack](agent-talk/stack.md)
 - [Plan format and controls](docs/plans.md) · [Instrumentation](docs/instrumentation.md)
 - [Login workflow diagram](docs/agent-talk.svg) · [Architecture](docs/architecture.svg)
 
-Run `mise -C docs run verify` to check documentation whitespace and SVG syntax. The root `mise run verify` requires the Mix project from the first feature.
+Run `mise run verify` for Cargo and ExUnit tests. For documentation, run `mise run docs-check` and `mise -C docs run verify`. See [what the checks cover and what to inspect manually](docs/reference/documentation.md#measure-the-change).
