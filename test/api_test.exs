@@ -1,7 +1,7 @@
 defmodule AgentTalk.APITest do
   use ExUnit.Case
   alias AgentTalk.{History, Server}
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
   @plan "/api/plans/demo/sample"
 
   defp get(path) do

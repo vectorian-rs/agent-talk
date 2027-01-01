@@ -1,5 +1,6 @@
 defmodule AgentTalk.HarnessTest do
   use ExUnit.Case
+  setup {Fixture, :scratch}
   alias AgentTalk.Harness
 
   test "runtime process boundaries are explicit" do
@@ -160,7 +161,6 @@ defmodule AgentTalk.HarnessTest do
     assert :gen_tcp.recv(socket, 0, 2000) in [{:error, :closed}, {:error, :econnreset}]
   end
 
-  @tag :tmp_dir
   test "zero remaining time never launches the child", %{tmp_dir: root} do
     assert %{status: :timeout, stdout: "", stderr: ""} =
              Harness.run(System.find_executable("elixir"), ["-e", ~S|File.touch!("started")|],
@@ -171,14 +171,12 @@ defmodule AgentTalk.HarnessTest do
     refute File.exists?(Path.join(root, "started"))
   end
 
-  @tag :tmp_dir
   test "an undrained pipe cannot prevent deadline or owner cleanup", %{tmp_dir: root} do
     script = Path.expand("test/fixtures/backpressure.py")
     helper = Application.app_dir(:agent_talk, "priv/agent-talk-exec")
     assert {"", 0} = System.cmd("python3", [script, helper], cd: root, stderr_to_stdout: true)
   end
 
-  @tag :tmp_dir
   test "an executable without a shebang never falls back to a shell", %{tmp_dir: root} do
     file = Path.join(root, "invalid")
     File.write!(file, "echo executed > unexpected\n")

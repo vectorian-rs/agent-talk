@@ -2,7 +2,7 @@ defmodule AgentTalk.ServerTest do
   use ExUnit.Case
   import Plug.Conn
   alias AgentTalk.Server
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
 
   defp listen do
     opts = [plug: Server, ip: {127, 0, 0, 1}, port: 0, startup_log: false]

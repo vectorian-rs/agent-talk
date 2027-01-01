@@ -1,8 +1,8 @@
 defmodule AgentTalk.VersionTest do
   use ExUnit.Case
+  setup {Fixture, :scratch}
   alias AgentTalk.Server
 
-  @tag :tmp_dir
   test "API and settings show the running version without creating history", %{tmp_dir: root} do
     Fixture.copy(root)
     version = to_string(Application.spec(:agent_talk, :vsn))

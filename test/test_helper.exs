@@ -1,6 +1,18 @@
 ExUnit.start()
 
 defmodule Fixture do
+  # ExUnit's :tmp_dir tag writes to ./tmp even when TMPDIR is external.
+  # Resolve symlinks once before concurrent tests; approvals bind to File.cwd!().
+  @scratch_root File.cd!(System.tmp_dir!(), &File.cwd!/0)
+
+  def scratch(_) do
+    name = "agent-talk-test-" <> Base.url_encode64(:crypto.strong_rand_bytes(12))
+    root = Path.join(@scratch_root, name)
+    File.mkdir!(root)
+    ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(root) end)
+    %{tmp_dir: root}
+  end
+
   def eventually(fun) do
     Enum.find_value(1..500, fn _ ->
       fun.() ||
