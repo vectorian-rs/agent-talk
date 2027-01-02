@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-labelledby="title desc">
+  <title id="title">Eight ways to compare agent workflows</title>
+  <desc id="desc">The left branches describe how to set up work. The right branches describe how to judge results, correct work, recover from interruptions and inspect the record. Examples are not rankings.</desc>
+  <rect width="1200" height="780" rx="18" fill="#f5f7fb"/>
+  <g fill="none" stroke-width="4">
+    <path stroke="#18736d" d="M600 390 C600 100 558 100 480 100"/>
+    <path stroke="#95603a" d="M600 390 C600 100 642 100 720 100"/>
+    <path stroke="#18736d" d="M600 390 C600 292 558 292 480 292"/>
+    <path stroke="#95603a" d="M600 390 C600 292 642 292 720 292"/>
+    <path stroke="#18736d" d="M600 390 C600 484 558 484 480 484"/>
+    <path stroke="#95603a" d="M600 390 C600 484 642 484 720 484"/>
+    <path stroke="#18736d" d="M600 390 C600 676 558 676 480 676"/>
+    <path stroke="#95603a" d="M600 390 C600 676 642 676 720 676"/>
+  </g>
+  <g font-family="Arial, sans-serif" fill="#182c44">
+    <rect x="502" y="338" width="196" height="104" rx="28" fill="#182c44"/>
+    <text x="600" y="382" text-anchor="middle" font-size="26" font-weight="bold" fill="white">Agent</text>
+    <text x="600" y="414" text-anchor="middle" font-size="26" font-weight="bold" fill="white">workflows</text>
+    <g transform="translate(20 16)">
+      <rect width="460" height="168" rx="16" fill="white" stroke="#a2cec8" stroke-width="2"/>
+      <text x="18" y="36" font-size="25" font-weight="bold" fill="#08645e">Work unit</text>
+      <text x="18" y="73" font-size="18" font-weight="bold">Spec Kit</text>
+      <text x="180" y="73" font-size="18">Feature → plan → tasks</text>
+      <text x="18" y="108" font-size="18" font-weight="bold">GSD Core</text>
+      <text x="180" y="108" font-size="18">Milestone → phases → plans</text>
+      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
+      <text x="180" y="143" font-size="18">Workflow → task → attempt</text>
+    </g>
+    <g transform="translate(720 16)">
+      <rect width="460" height="168" rx="16" fill="white" stroke="#dbc1ac" stroke-width="2"/>
+      <text x="18" y="36" font-size="25" font-weight="bold" fill="#87421a">Decision</text>
+      <text x="18" y="73" font-size="18" font-weight="bold">Harbor</text>
+      <text x="180" y="73" font-size="18">Verifier assigns a reward</text>
+      <text x="18" y="108" font-size="18" font-weight="bold">Vibe Kanban</text>
+      <text x="180" y="108" font-size="18">Developer reviews a diff</text>
+      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
+      <text x="180" y="143" font-size="18">Verdict selects the next step</text>
+    </g>
+    <g transform="translate(20 208)">
+      <rect width="460" height="168" rx="16" fill="white" stroke="#a2cec8" stroke-width="2"/>
+      <text x="18" y="36" font-size="25" font-weight="bold" fill="#08645e">Dispatch</text>
+      <text x="18" y="73" font-size="18" font-weight="bold">Symphony</text>
+      <text x="180" y="73" font-size="18">Poll for eligible issues</text>
+      <text x="18" y="108" font-size="18" font-weight="bold">Inngest</text>
+      <text x="180" y="108" font-size="18">Start a function on an event</text>
+      <text x="18" y="143" font-size="18" font-weight="bold">Hatchet</text>
+      <text x="180" y="143" font-size="18">Queue tasks for workers</text>
+    </g>
+    <g transform="translate(720 208)">
+      <rect width="460" height="168" rx="16" fill="white" stroke="#dbc1ac" stroke-width="2"/>
+      <text x="18" y="36" font-size="25" font-weight="bold" fill="#87421a">Correction</text>
+      <text x="18" y="73" font-size="18" font-weight="bold">Orchestrator.inc</text>
+      <text x="180" y="73" font-size="18">Route CI failures to the owner</text>
+      <text x="18" y="108" font-size="18" font-weight="bold">Spec Kit</text>
+      <text x="180" y="108" font-size="18">Repeat until checks converge</text>
+      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
+      <text x="180" y="143" font-size="18">Return findings for a retry</text>
+    </g>
+    <g transform="translate(20 400)">
+      <rect width="460" height="168" rx="16" fill="white" stroke="#a2cec8" stroke-width="2"/>
+      <text x="18" y="36" font-size="25" font-weight="bold" fill="#08645e">Context</text>
+      <text x="18" y="73" font-size="18" font-weight="bold">GSD Core</text>
+      <text x="180" y="73" font-size="18">Start with a fresh session</text>
+      <text x="18" y="108" font-size="18" font-weight="bold">Paseo</text>
+      <text x="180" y="108" font-size="18">Hand off work across agents</text>
+      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
+      <text x="180" y="143" font-size="18">Include the previous output</text>
+    </g>
+    <g transform="translate(720 400)">
+      <rect width="460" height="168" rx="16" fill="white" stroke="#dbc1ac" stroke-width="2"/>
+      <text x="18" y="36" font-size="25" font-weight="bold" fill="#87421a">Recovery</text>
+      <text x="18" y="73" font-size="18" font-weight="bold">Restate</text>
+      <text x="180" y="73" font-size="18">Reuse recorded step results</text>
+      <text x="18" y="108" font-size="18" font-weight="bold">Temporal</text>
+      <text x="180" y="108" font-size="18">Replay workflow events</text>
+      <text x="18" y="143" font-size="18" font-weight="bold">DBOS</text>
+      <text x="180" y="143" font-size="18">Resume from checkpoints</text>
+    </g>
+    <g transform="translate(20 592)">
+      <rect width="460" height="168" rx="16" fill="white" stroke="#a2cec8" stroke-width="2"/>
+      <text x="18" y="36" font-size="25" font-weight="bold" fill="#08645e">Workspace</text>
+      <text x="18" y="73" font-size="18" font-weight="bold">Paseo</text>
+      <text x="180" y="73" font-size="18">Create a Git worktree</text>
+      <text x="18" y="108" font-size="18" font-weight="bold">Vibe Kanban</text>
+      <text x="180" y="108" font-size="18">Provide a branch and terminal</text>
+      <text x="18" y="143" font-size="18" font-weight="bold">Harbor</text>
+      <text x="180" y="143" font-size="18">Run a trial in a sandbox</text>
+    </g>
+    <g transform="translate(720 592)">
+      <rect width="460" height="168" rx="16" fill="white" stroke="#dbc1ac" stroke-width="2"/>
+      <text x="18" y="36" font-size="25" font-weight="bold" fill="#87421a">Evidence</text>
+      <text x="18" y="73" font-size="18" font-weight="bold">Trigger.dev</text>
+      <text x="180" y="73" font-size="18">Run traces and logs</text>
+      <text x="18" y="108" font-size="18" font-weight="bold">LangGraph</text>
+      <text x="180" y="108" font-size="18">Inspectable agent state</text>
+      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
+      <text x="180" y="143" font-size="18">Inputs, verdicts and timing</text>
+    </g>
+  </g>
+</svg>

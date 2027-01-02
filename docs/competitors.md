@@ -4,7 +4,15 @@
 
 Start with **GSD Core** for the path from planning to a verified change. For the question “did different instructions improve results?”, compare **Harbor** instead. It treats an attempt as an evaluation trial, while Agent Talk records attempts during project work.
 
-## Comparison labels
+## Feature mind map
+
+The same word, *retry*, can mean two different things. If a check rejects a patch, the agent needs feedback to **correct the work**. If the worker crashes, the runtime needs saved state to **recover progress**. A workflow may need both.
+
+![Eight branches of agent workflows: work unit, dispatch, context, workspace, decision, correction, recovery and evidence.](competitors.svg)
+
+[Open the full-size map](competitors.svg). Each branch shows three examples, not an exhaustive list. The tables below link to the sources for all 15 projects.
+
+### Comparison labels
 
 Use these labels to describe behavior, not to count features. For example, a fresh conversation resets agent context. A separate worktree separates file changes. Neither implies the other.
 
@@ -15,7 +23,8 @@ Use these labels to describe behavior, not to count features. For example, a fre
 | Context | Which instructions and prior results reach the agent? |
 | Workspace | Which files or runtime does the unit share with other work? |
 | Decision | Who or what decides whether the result is acceptable? |
-| Recovery | Where does a failure or review comment go? |
+| Correction | Who gets the failed check or review comment, and what changes next? |
+| Recovery | After an interruption, which work resumes and which work repeats? |
 | Evidence | What can a reviewer inspect after the next attempt? |
 
 ## Where the tools overlap
@@ -35,7 +44,7 @@ Each row describes one documented path, not every mode. Product links pin the so
 
 ### What happens when work needs another pass?
 
-| Product | Decision | Recovery | Evidence to inspect |
+| Product | Decision | Correction or recovery | Evidence to inspect |
 | --- | --- | --- | --- |
 | Agent Talk | Task verdict determines the workflow route | Send findings back, retry or stop; another attempt needs approval | Both attempts’ inputs, outputs, verdicts and timing |
 | GSD Core | Walk through the built feature before shipping | Diagnose and fix within the phase | Phase archive; per-attempt history unknown |
@@ -48,7 +57,7 @@ Each row describes one documented path, not every mode. Product links pin the so
 
 ## Durable execution: what survives an interruption?
 
-A worker crashes after generating a patch but before verification. Can another worker continue without generating the patch again? That’s a different problem from a failed check that sends the patch back for correction.
+A worker crashes after generating a patch but before verification. Can another worker continue without generating the patch again?
 
 Compare these runtimes on **work unit**, **recovery** and **evidence**. Agent Talk [records separate attempts](concepts.md#attempt) and requires approval for another attempt. Those records alone don’t establish that a worker can resume midway through a task.
 
