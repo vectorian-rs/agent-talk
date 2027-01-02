@@ -82,8 +82,15 @@ end %>
   .steps > .task > summary small { margin-left: auto; white-space: nowrap }
   .steps > h3 { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line) }
   .result-summary, .steps > .blocked { display: block; margin: .75rem 0 1.25rem; font-size: 1rem; color: inherit; max-height: 12rem; overflow: auto }
-  .phases { margin-top: .75rem; display: grid; gap: 2rem; align-items: start }
-  article { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
+  #settings .heading { margin-bottom: .35rem }
+  .cards { margin-top: .75rem; display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr) }
+  .phases { align-items: start }
+  .cards > * { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
+  #settings .cards { margin-top: 1rem; row-gap: 1rem }
+  #settings .cards > div { padding: .9rem 1rem }
+  #settings h3 { margin-bottom: .75rem }
+  #settings .fields > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+  #settings .definitions .fields > div { grid-template-columns: minmax(0, 1fr); gap: .125rem }
   article + article::before { content: ""; position: absolute; height: 2rem; width: 1px; background: var(--edge); bottom: 100%; left: 2rem }
   .phase-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem }
   .phase-title, .workflow > summary { padding: .9rem 1rem }
@@ -141,7 +148,7 @@ end %>
   .steps h3 { margin: .5rem 0 }
   .steps .task > details > summary { font-weight: 600; color: light-dark(#174c98, #a5c9ff) }
   @media (min-width: 62rem) {
-    .phases:not(:has(article:nth-child(4))) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
+    .cards:not(:has(> :nth-child(4))) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
     .phases:not(:has(article:nth-child(4))) article + article::before { width: 2rem; height: 1px; inset: 2rem 100% auto auto }
   }
   @media (max-width: 54rem) {
@@ -248,12 +255,12 @@ end %>
 <section id="settings">
   <div class="heading">
     <h2>Project settings</h2>
-    <p>Version: <%= escaped(Application.spec(:agent_talk, :vsn)) %></p>
-    <p>Config: <code><%= escaped(Path.expand("agent-talk.toml", project.root)) %></code></p>
+    <p>Agent Talk Version: <%= escaped(Application.spec(:agent_talk, :vsn)) %></p>
   </div>
-  <div class="groups">
+  <p>Config: <code><%= escaped(Path.expand("agent-talk.toml", project.root)) %></code></p>
+  <div class="cards">
     <%= for group <- ~w(defaults execution definitions), values = project.settings[group] do %>
-      <div class="<%= if group == "definitions", do: "full" %>">
+      <div class="<%= group %>">
         <h3><%= String.capitalize(group) %></h3>
         <%= render_fields.(values) %>
       </div>
@@ -266,7 +273,7 @@ end %>
     <p><%= html_escape(project.counts) %></p>
   </div>
   <p>Expand a workflow to inspect its tasks and available commands.</p>
-  <div class="phases">
+  <div class="cards phases">
     <%= for {phase, workflows} <- project.phases do %>
       <article>
         <div class="phase-title">
