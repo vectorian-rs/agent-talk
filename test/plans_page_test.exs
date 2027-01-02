@@ -74,7 +74,9 @@ defmodule AgentTalk.PlansPageTest do
       page = get(url)
       assert page == get(url)
       [_, agent, command, review] = String.split(page, "Task: <strong>")
-      assert agent =~ "Preview input"
+      assert agent =~ ~r/Awaiting approval.*Run task.*Task details.*Preview input/s
+      refute command =~ "Run task"
+      refute review =~ "Run task"
       assert agent =~ "Input manifest"
       assert agent =~ ~r/<pre.*&lt;script&gt;.*## Assignment.*## Result.*<\/pre>/s
       refute page =~ "<script>"

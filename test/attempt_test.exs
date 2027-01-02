@@ -456,6 +456,13 @@ defmodule AgentTalk.AttemptTest do
       refute catalog =~ "<form"
       page = get(@progress).resp_body
       assert page =~ "Retry with findings" and page =~ "Missing &lt;version&gt;"
+      assert page =~ ~r/Plan run #1.*Correction ready.*Findings from attempt #2.*Tasks</s
+
+      assert page =~
+               ~r/id="next" data-ready="true".*Awaiting approval.*Retry with findings.*Task details/s
+
+      assert page =~ ~r/Task: <strong>build.verify.*Attempt #2 · ERR.*Failed/s
+      assert length(Regex.scan(~r/ data-ready="true"/, page)) == 1
       assert post(next_form(@id)).status == 303
       correction = History.get(root, 3)
       assert correction.trigger == 2 and correction.feedback == failure.output
@@ -478,6 +485,7 @@ defmodule AgentTalk.AttemptTest do
       assert post(next_form("build.review-code")).status == 303
       done = get(@progress).resp_body
       assert done =~ "Workflow complete"
+      refute done =~ "Awaiting approval"
       refute done =~ "<form"
       attempts = Enum.map(1..8, &History.get(root, &1))
       assert Enum.map(attempts, & &1.count) == [1, 1, 2, 2, 1, 3, 3, 2]

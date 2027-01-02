@@ -165,6 +165,14 @@ defmodule AgentTalk.Status do
   defp plan_link(spec, id),
     do: html_escape("/ui/plans?" <> URI.encode_query(spec: spec, plan: id))
 
+  defp task_state(_, %{verdict: nil}, _), do: "Running"
+  defp task_state(_, %{verdict: "ERR"}, _), do: "Failed"
+  defp task_state(_, %{verdict: "OK"}, _), do: "Last attempt passed"
+  defp task_state(_, _, %{"recovery" => true}), do: "Recovery only"
+  defp task_state(%{status: "Running"}, _, _), do: "Waiting"
+  defp task_state(%{next: nil}, _, _), do: "Not run"
+  defp task_state(_, _, _), do: "Blocked"
+
   defp plan_fields(task) do
     fields = Map.drop(task, ~w(phase workflow executor recovery depends_on on_failure))
     fields = if task["uses"] == task["workflow"], do: Map.delete(fields, "uses"), else: fields

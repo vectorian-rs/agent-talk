@@ -148,8 +148,33 @@ end %>
   .preview .blocked { margin-top: 1rem; padding: .65rem .85rem }
   .checks { margin-top: 1rem; font-size: .92rem }
   .checks li + li { margin-top: .5rem }
-  .steps .contents .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)) }
-  .steps .contents { padding-inline: 0 }
+  .run p, .plan-tasks p, .run .checks, .plan-tasks pre { font-size: 1rem }
+  .run .heading { margin: .4rem 0 .35rem }
+  .plan-tasks .heading { margin-bottom: .5rem }
+  .step-line > span:first-child { font-size: 1rem }
+  .step-line > span:first-child strong { font-size: 1.125rem }
+  .step .fields dt { font-size: 1rem }
+  .latest { margin-top: .6rem; color: inherit }
+  .findings summary, .run .checks { margin-top: .5rem; font-weight: 600 }
+  .state { padding: .2rem .6rem; border-radius: .3rem; background: light-dark(#f1f2f4, #232730) }
+  .run .state[data-status="Running"], .step[data-ready="true"] .state { background: light-dark(#174c98, #a5c9ff); color: light-dark(white, #112344) }
+  .run .state[data-status="Correction ready"], .step[data-ready="true"] { background: light-dark(#fff2d6, #392e1b) }
+  .step { padding: .75rem; min-width: 0; scroll-margin-top: 1rem }
+  .step[data-ready="true"] { border-inline-start: .25rem solid light-dark(#784a02, #ffdb9c) }
+  .step-line { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: .4rem 1rem }
+  .step-line strong { font-size: 1.0625rem }
+  .step-line .state { grid-column: 4; justify-self: end; font-size: 1rem }
+  .step a { color: inherit; text-underline-offset: .2em }
+  .step form { background: none; border: 0; padding: 0; margin-bottom: 0 }
+  .step form p { color: inherit }
+  .step > .blocked { display: inline-block; margin-top: .4rem }
+  .step .fields { margin: .75rem 0; gap: .35rem }
+  .step .fields > div { grid-template-columns: min(30%, 12rem) minmax(0, 1fr) }
+  .step > details:not([open]) > summary { padding-bottom: 0 }
+  @media (max-width: 54rem) {
+    .step-line { display: flex; flex-wrap: wrap }
+    .step-line > :first-child { flex-basis: 100% }
+  }
   .default-commit { display: none }
   .steps h3 { margin: .5rem 0 }
   .steps .task > details > summary { font-weight: 600; color: light-dark(#174c98, #a5c9ff) }
