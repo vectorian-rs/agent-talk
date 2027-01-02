@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="708" viewBox="0 0 1200 708" role="img" aria-labelledby="title desc">
+  <title id="title">One verification attempt, two reasons for ERR</title>
+  <desc id="desc">In the develop workflow, a failed check calls for a correction. If the worker dies, first establish what actually ran. Neither path automatically repeats a command.</desc>
+  <rect width="1200" height="708" rx="18" fill="#f5f7fb"/>
+  <g font-family="Arial, sans-serif" fill="#182c44">
+    <rect x="258" y="24" width="684" height="88" rx="16" fill="#182c44"/>
+    <text x="600" y="61" text-anchor="middle" font-size="26" font-weight="bold" fill="white">The developer approves verification</text>
+    <text x="600" y="91" text-anchor="middle" font-size="20" fill="#d5e4f6">Example: the develop workflow, after implementation</text>
+    <path d="M600 112 V138 H306 V167 M600 138 H894 V167" fill="none" stroke="#526782" stroke-width="3"/>
+    <path d="M297 159 h18 l-9 12 Z M885 159 h18 l-9 12 Z" fill="#526782"/>
+    <g transform="translate(30 176)">
+      <rect width="552" height="425" rx="16" fill="white" stroke="#d4f3e7" stroke-width="3"/>
+      <rect width="552" height="63" rx="14" fill="#d4f3e7"/>
+      <text x="276" y="40" text-anchor="middle" font-size="25" font-weight="bold" fill="#075c4b">The check rejects the patch</text>
+      <path d="M36 100 V332" stroke="#075c4b" stroke-width="2"/>
+      <circle cx="36" cy="100" r="10" fill="#075c4b"/>
+      <text x="63" y="107" font-size="23" font-weight="bold">The check finishes</text>
+      <text x="63" y="137" font-size="20">It reports a failing test and returns a nonzero</text>
+      <text x="63" y="163" font-size="20">exit code. Agent Talk records ERR.</text>
+      <circle cx="36" cy="216" r="10" fill="#075c4b"/>
+      <text x="63" y="223" font-size="23" font-weight="bold">Read the findings</text>
+      <text x="63" y="253" font-size="20">The failure route points back to implement.</text>
+      <text x="63" y="279" font-size="20">The correction input includes the test output.</text>
+      <circle cx="36" cy="332" r="10" fill="#075c4b"/>
+      <text x="63" y="339" font-size="23" font-weight="bold">Approve the correction</text>
+      <text x="63" y="369" font-size="20">If implementation succeeds, verification comes</text>
+      <text x="63" y="395" font-size="20">next. A passing check leads back to review.</text>
+    </g>
+    <g transform="translate(618 176)">
+      <rect width="552" height="425" rx="16" fill="white" stroke="#ffebc5" stroke-width="3"/>
+      <rect width="552" height="63" rx="14" fill="#ffebc5"/>
+      <text x="276" y="40" text-anchor="middle" font-size="25" font-weight="bold" fill="#7c4500">The worker dies during the check</text>
+      <path d="M36 100 V332" stroke="#7c4500" stroke-width="2"/>
+      <circle cx="36" cy="100" r="10" fill="#7c4500"/>
+      <text x="63" y="107" font-size="23" font-weight="bold">The result never arrives</text>
+      <text x="63" y="137" font-size="20">The worker monitor marks the attempt</text>
+      <text x="63" y="163" font-size="20">interrupted and records ERR.</text>
+      <circle cx="36" cy="216" r="10" fill="#7c4500"/>
+      <text x="63" y="223" font-size="23" font-weight="bold">Inspect the worktree first</text>
+      <text x="63" y="253" font-size="20">The same route can offer implement. An</text>
+      <text x="63" y="279" font-size="20">interruption alone does not prove a code defect.</text>
+      <circle cx="36" cy="332" r="10" fill="#7c4500"/>
+      <text x="63" y="339" font-size="23" font-weight="bold">Decide whether to retry</text>
+      <text x="63" y="369" font-size="20">Polling reads the existing attempt. A retry needs</text>
+      <text x="63" y="395" font-size="20">new approval and starts a new attempt.</text>
+    </g>
+    <text x="600" y="646" text-anchor="middle" font-size="26" font-weight="bold">The verdict selects a route. The evidence explains the failure.</text>
+    <text x="600" y="679" text-anchor="middle" font-size="21">Every next attempt needs approval and must stay within the task’s attempt limit.</text>
+  </g>
+</svg>

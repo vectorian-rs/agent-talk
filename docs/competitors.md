@@ -16,51 +16,69 @@ The same word, *retry*, can mean two different things. If a check rejects a patc
 
 Agent Talk runs **one approved attempt at a time in a worktree**. It can send a rejected change back for correction. It does not resume a crashed agent halfway through its task.
 
-The middle column describes supervised execution in the browser or [local API](../agent-talk/design/mvp/local-api.md#poll-an-approved-task). The last column distinguishes project choices and manual work from executor behavior.
+![Agent Talk feature coverage: 17 implemented, 13 partial and 3 absent. Each tile corresponds to a row below.](feature-coverage.svg)
 
-| Feature | What Agent Talk does today | Example or limit |
-| --- | --- | --- |
-| **1. Work unit** | **What are we doing?** | [Definitions](concepts.md#definition-and-execution) |
-| Specifications and requirements | Includes the goal and acceptance criteria in agent input. | The project supplies the spec and criteria. |
-| Plans, phases and tasks | Resolves a TOML plan into workflow instances and tasks. | Phases group work for display, not scheduling. |
-| Workflows and steps | Follows ordered tasks and configured failure routes. | This project defines `develop` as implement → verify → review. |
-| Attempts and trials | Records each task execution as a separate attempt. | A retry belongs to the same run, not a new experimental trial. |
-| **2. Dispatch** | **When and how does work start?** | [Eligibility](../lib/agent_talk/attempt.ex) and [run order](../lib/agent_talk/runs.ex) |
-| Dependencies and scheduling | Checks blockers, prerequisites and the next eligible task. | Eligibility does not start execution. |
-| Event-driven execution | A verdict determines which task to offer next. | No unattended launch from a webhook or queue. |
-| Parallelism and concurrency | Rejects a second execution in a busy worktree. | The browser follows one ordered workflow, not parallel waves. |
-| Human approval | Requires approval for each attempt, including commands and retries. | A changed preview requires a fresh review. |
-| **3. Context** | **What does the agent know?** | [Input assembly](../lib/agent_talk/input.ex) |
-| Prompt composition | Combines additional prompts and the primary prompt in order. | One Markdown input goes to one fresh Pi session. |
-| Context selection | Includes selected files or ranges and the declared write scope. | Selecting context does not grant tool access. |
-| Agent handoffs | Can pass prior findings and diffs through the `evidence` selection. | The next agent does not inherit the conversation. |
-| Previous results and feedback | Supplies failure findings to the correction task. | Optional `previous-output` adds that task’s last output in this run. |
-| **4. Workspace** | **Where does work happen?** | [Pi launch](../lib/agent_talk/harness/pi.ex) and [scope checks](../lib/agent_talk/attempt.ex) |
-| Git branches and worktrees | Continues a run in its original worktree. | The developer supplies the checkout, not a new branch per attempt. |
-| Sandboxes | Runs locally and checks agent file changes afterward. | Rejecting out-of-scope changes does not prevent or undo them. |
-| Execution environments | Runs Pi or an approved named mise task. | Both use the project environment. |
-| Resource isolation | Applies timeouts and restricts tools for read-only Pi tasks. | These controls are not CPU or memory quotas. |
-| **5. Decision** | **Is the result acceptable?** | [Project tasks](../agent-talk/workflows/tasks-c657bdb5d54e.toml) |
-| Automated verification | Records the result of an approved check. | This project’s `verify` task runs the named mise check. |
-| Human review | Shows the preview and attempt evidence for inspection. | Permission to run is not acceptance of the result. |
-| Agent review | Runs a configured review prompt as an agent task. | In `develop`, code review follows verification. |
-| Verdicts and rewards | Routes completed attempts by `OK` or `ERR`. | A verdict is not a numeric reward. |
-| **6. Correction** | **How does rejected work improve?** | [Project routes](../agent-talk/workflows/workflows-e966fbbd5a0c.toml) |
-| Feedback routing | Offers the configured correction task with findings. | Verification and review failures return to implementation in `develop`. |
-| Replanning | Can route failed plan review back to plan generation. | This revises a draft, not the active run’s approved plan. |
-| Corrective retries | Offers another attempt up to the task limit. | The original failure stays linked to the retry. |
-| Reverification | Continues in order after a successful correction. | A corrected implementation goes through verification again before review. |
-| **7. Recovery** | **What survives interruption?** | [Stored progress](../lib/agent_talk/history.ex) and [continuation](../lib/agent_talk/runs.ex) |
-| Durable execution | Keeps accepted attempts available for polling by UUID across server restarts. | Polling reads the existing attempt; it does not restart the task. |
-| Checkpoints | Saves the plan snapshot and attempt evidence. | Neither restores a live process or the worktree contents. |
-| Event replay | After restart, marks unfinished submissions interrupted (`ERR`) when the worktree lock is free. | The server does not replay those submissions. |
-| Failure retries | A recorded `ERR` can offer a configured retry or stop the workflow. | A retry needs new approval and gets a new attempt ID. |
-| **8. Evidence** | **What actually happened?** | [History](../lib/agent_talk/history.ex), [Pi measurements](../lib/agent_talk/harness/pi/protocol.ex) and [evaluation](evaluation.md) |
-| Execution history | Stores runs and attempts in SQLite. | A retry does not overwrite the failed attempt. |
-| Inputs and outputs | Retains assembled agent input, feedback and available results. | Compare what each agent received with what it returned. |
-| Logs and traces | Captures command output and available Pi traces and diffs. | A trace is evidence, not a replay mechanism. |
-| Performance measurements | Records elapsed time and available tool, token and cost data. | Missing usage is unknown, not zero. |
-| Evaluation and comparison | Provides records for comparing attempts. | A developer designs the comparison and separates first passes from corrections. |
+[Open the coverage map](feature-coverage.svg). Agent Talk defines the work and records the result. The developer still supplies the workspace, approves each attempt and decides whether a change improved delivery.
+
+### Why two failures need different responses
+
+In this project’s `develop` workflow, a failed test and a lost worker can both send verification back to implementation. Before approving a correction, check whether the test actually reported a defect.
+
+![A completed check gives the agent findings to correct. An interrupted worker leaves the result uncertain, so inspect the worktree before retrying.](verification-outcomes.svg)
+
+[Open the two failure paths](verification-outcomes.svg). The example illustrates the configured route, not a measured run. If a server restart interrupts work, the [polling contract](../agent-talk/design/mvp/local-api.md#poll-an-approved-task) explains how the server marks unfinished submissions without replaying them.
+
+### Coverage by feature
+
+These ratings describe the current supervised browser and local API, not reliability or product maturity. Each feature counts once.
+
+- **Implemented (17):** the executor or a configured workflow performs the named behavior.
+- **Partial (13):** only part of the feature is available, or a developer must supply a missing step.
+- **Absent (3):** the current executor does not provide event-triggered launches, sandboxing or event replay.
+
+| Feature | Coverage | What Agent Talk does today | Example or limit |
+| --- | --- | --- | --- |
+| **1. Work unit** |  | **What are we doing?** | [Definitions](concepts.md#definition-and-execution) |
+| Specifications and requirements | Implemented | Includes the goal and acceptance criteria in agent input. | The project supplies the spec and criteria. |
+| Plans, phases and tasks | Implemented | Resolves a TOML plan into workflow instances and tasks. | Phases group work for display, not scheduling. |
+| Workflows and steps | Implemented | Follows ordered tasks and configured failure routes. | This project defines `develop` as implement → verify → review. |
+| Attempts and trials | Implemented | Records each task execution as a separate attempt. | A retry belongs to the same run, not a new experimental trial. |
+| **2. Dispatch** |  | **When and how does work start?** | [Eligibility](../lib/agent_talk/attempt.ex) and [run order](../lib/agent_talk/runs.ex) |
+| Dependencies and scheduling | Partial | Checks blockers, prerequisites and the next eligible task. | Eligibility does not start execution. |
+| Event-driven execution | Absent | A verdict determines which task to offer next. | No unattended launch from a webhook or queue. |
+| Parallelism and concurrency | Partial | Rejects a second execution in a busy worktree. | The browser follows one ordered workflow, not parallel waves. |
+| Human approval | Implemented | Requires approval for each attempt, including commands and retries. | A changed preview requires a fresh review. |
+| **3. Context** |  | **What does the agent know?** | [Input assembly](../lib/agent_talk/input.ex) |
+| Prompt composition | Implemented | Combines additional prompts and the primary prompt in order. | One Markdown input goes to one fresh Pi session. |
+| Context selection | Implemented | Includes selected files or ranges and the declared write scope. | Selecting context does not grant tool access. |
+| Agent handoffs | Partial | Can pass prior findings and diffs through the `evidence` selection. | The next agent does not inherit the conversation. |
+| Previous results and feedback | Implemented | Supplies failure findings to the correction task. | Optional `previous-output` adds that task’s last output in this run. |
+| **4. Workspace** |  | **Where does work happen?** | [Pi launch](../lib/agent_talk/harness/pi.ex) and [scope checks](../lib/agent_talk/attempt.ex) |
+| Git branches and worktrees | Partial | Continues a run in its original worktree. | The developer supplies the checkout, not a new branch per attempt. |
+| Sandboxes | Absent | Runs locally and checks agent file changes afterward. | Rejecting out-of-scope changes does not prevent or undo them. |
+| Execution environments | Partial | Runs Pi or an approved named mise task. | Both use the project environment. |
+| Resource isolation | Partial | Applies timeouts and restricts tools for read-only Pi tasks. | These controls are not CPU or memory quotas. |
+| **5. Decision** |  | **Is the result acceptable?** | [Project tasks](../agent-talk/workflows/tasks-c657bdb5d54e.toml) |
+| Automated verification | Implemented | Records the result of an approved check. | This project’s `verify` task runs the named mise check. |
+| Human review | Partial | Shows the preview and attempt evidence for inspection. | Permission to run is not acceptance of the result. |
+| Agent review | Implemented | Runs a configured review prompt as an agent task. | In `develop`, code review follows verification. |
+| Verdicts and rewards | Partial | Routes completed attempts by `OK` or `ERR`. | A verdict is not a numeric reward. |
+| **6. Correction** |  | **How does rejected work improve?** | [Project routes](../agent-talk/workflows/workflows-e966fbbd5a0c.toml) |
+| Feedback routing | Implemented | Offers the configured correction task with findings. | Verification and review failures return to implementation in `develop`. |
+| Replanning | Partial | Can route failed plan review back to plan generation. | This revises a draft, not the active run’s approved plan. |
+| Corrective retries | Implemented | Offers another attempt up to the task limit. | The original failure stays linked to the retry. |
+| Reverification | Implemented | Continues in order after a successful correction. | A corrected implementation goes through verification again before review. |
+| **7. Recovery** |  | **What survives interruption?** | [Stored progress](../lib/agent_talk/history.ex) and [continuation](../lib/agent_talk/runs.ex) |
+| Durable execution | Partial | Keeps accepted attempts available for polling by UUID across server restarts. | Polling reads the existing attempt; it does not restart the task. |
+| Checkpoints | Partial | Saves the plan snapshot and attempt evidence. | Neither restores a live process or the worktree contents. |
+| Event replay | Absent | After restart, marks unfinished submissions interrupted (`ERR`) when the worktree lock is free. | The server does not replay those submissions. |
+| Failure retries | Partial | A recorded `ERR` can offer a configured retry or stop the workflow. | A retry needs new approval and gets a new attempt ID. |
+| **8. Evidence** |  | **What actually happened?** | [History](../lib/agent_talk/history.ex), [Pi measurements](../lib/agent_talk/harness/pi/protocol.ex) and [evaluation](evaluation.md) |
+| Execution history | Implemented | Stores runs and attempts in SQLite. | A retry does not overwrite the failed attempt. |
+| Inputs and outputs | Implemented | Retains assembled agent input, feedback and available results. | Compare what each agent received with what it returned. |
+| Logs and traces | Implemented | Captures command output and available Pi traces and diffs. | A trace is evidence, not a replay mechanism. |
+| Performance measurements | Implemented | Records elapsed time and available tool, token and cost data. | Missing usage is unknown, not zero. |
+| Evaluation and comparison | Partial | Provides records for comparing attempts. | A developer designs the comparison and separates first passes from corrections. |
 
 ## Where the tools overlap
 

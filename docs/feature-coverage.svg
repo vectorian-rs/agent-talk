@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="882" viewBox="0 0 1200 882" role="img" aria-labelledby="title desc">
+  <title id="title">Agent Talk coverage across 33 features</title>
+  <desc id="desc">Definition: work unit and context. Execution: dispatch, workspace and recovery. Improvement: decision, correction and evidence. Each tile names one feature and its status.</desc>
+  <rect width="1200" height="882" rx="18" fill="#f5f7fb"/>
+  <g font-family="Arial, sans-serif" fill="#182c44">
+    <text x="34" y="51" font-size="32" font-weight="bold">Agent Talk today</text>
+    <text x="1166" y="50" text-anchor="end" font-size="24">17 implemented   ·   13 partial   ·   3 absent</text>
+    <text x="34" y="101" font-size="23" font-weight="bold">Definition</text>
+    <text x="228" y="101" font-size="21" fill="#465b73">What should happen?</text>
+    <g transform="translate(0 116)">
+      <text x="34" y="42" font-size="22" font-weight="bold">1. Work unit</text>
+      <rect x="228" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="318" y="27" text-anchor="middle" font-size="20" font-weight="bold">Requirements</text>
+      <text x="318" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="418" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="508" y="27" text-anchor="middle" font-size="20" font-weight="bold">Plans</text>
+      <text x="508" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="608" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="698" y="27" text-anchor="middle" font-size="20" font-weight="bold">Workflows</text>
+      <text x="698" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="798" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="888" y="27" text-anchor="middle" font-size="20" font-weight="bold">Attempts</text>
+      <text x="888" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+    </g>
+    <g transform="translate(0 194)">
+      <text x="34" y="42" font-size="22" font-weight="bold">3. Context</text>
+      <rect x="228" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="318" y="27" text-anchor="middle" font-size="20" font-weight="bold">Prompts</text>
+      <text x="318" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="418" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="508" y="27" text-anchor="middle" font-size="20" font-weight="bold">Selection</text>
+      <text x="508" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="608" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="698" y="27" text-anchor="middle" font-size="20" font-weight="bold">Handoffs</text>
+      <text x="698" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="798" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="888" y="27" text-anchor="middle" font-size="20" font-weight="bold">Feedback</text>
+      <text x="888" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+    </g>
+    <text x="34" y="312" font-size="23" font-weight="bold">Execution</text>
+    <text x="228" y="312" font-size="21" fill="#465b73">How does the work run and survive interruptions?</text>
+    <g transform="translate(0 327)">
+      <text x="34" y="42" font-size="22" font-weight="bold">2. Dispatch</text>
+      <rect x="228" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="318" y="27" text-anchor="middle" font-size="20" font-weight="bold">Scheduling</text>
+      <text x="318" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="418" width="180" height="68" rx="9" fill="#e6e9f1"/>
+      <text x="508" y="27" text-anchor="middle" font-size="20" font-weight="bold">Event launch</text>
+      <text x="508" y="52" text-anchor="middle" font-size="18" fill="#414b65">Absent</text>
+      <rect x="608" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="698" y="27" text-anchor="middle" font-size="20" font-weight="bold">Parallelism</text>
+      <text x="698" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="798" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="888" y="27" text-anchor="middle" font-size="20" font-weight="bold">Approval</text>
+      <text x="888" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+    </g>
+    <g transform="translate(0 405)">
+      <text x="34" y="42" font-size="22" font-weight="bold">4. Workspace</text>
+      <rect x="228" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="318" y="27" text-anchor="middle" font-size="20" font-weight="bold">Worktrees</text>
+      <text x="318" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="418" width="180" height="68" rx="9" fill="#e6e9f1"/>
+      <text x="508" y="27" text-anchor="middle" font-size="20" font-weight="bold">Sandboxes</text>
+      <text x="508" y="52" text-anchor="middle" font-size="18" fill="#414b65">Absent</text>
+      <rect x="608" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="698" y="27" text-anchor="middle" font-size="20" font-weight="bold">Environments</text>
+      <text x="698" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="798" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="888" y="27" text-anchor="middle" font-size="20" font-weight="bold">Isolation</text>
+      <text x="888" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+    </g>
+    <g transform="translate(0 483)">
+      <text x="34" y="42" font-size="22" font-weight="bold">7. Recovery</text>
+      <rect x="228" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="318" y="27" text-anchor="middle" font-size="20" font-weight="bold">Durability</text>
+      <text x="318" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="418" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="508" y="27" text-anchor="middle" font-size="20" font-weight="bold">Checkpoints</text>
+      <text x="508" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="608" width="180" height="68" rx="9" fill="#e6e9f1"/>
+      <text x="698" y="27" text-anchor="middle" font-size="20" font-weight="bold">Event replay</text>
+      <text x="698" y="52" text-anchor="middle" font-size="18" fill="#414b65">Absent</text>
+      <rect x="798" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="888" y="27" text-anchor="middle" font-size="20" font-weight="bold">Failure retries</text>
+      <text x="888" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+    </g>
+    <text x="34" y="601" font-size="23" font-weight="bold">Improvement</text>
+    <text x="228" y="601" font-size="21" fill="#465b73">How do we judge results and correct mistakes?</text>
+    <g transform="translate(0 616)">
+      <text x="34" y="42" font-size="22" font-weight="bold">5. Decision</text>
+      <rect x="228" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="318" y="27" text-anchor="middle" font-size="20" font-weight="bold">Checks</text>
+      <text x="318" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="418" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="508" y="27" text-anchor="middle" font-size="20" font-weight="bold">Human review</text>
+      <text x="508" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="608" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="698" y="27" text-anchor="middle" font-size="20" font-weight="bold">Agent review</text>
+      <text x="698" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="798" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="888" y="27" text-anchor="middle" font-size="20" font-weight="bold">Rewards</text>
+      <text x="888" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+    </g>
+    <g transform="translate(0 694)">
+      <text x="34" y="42" font-size="22" font-weight="bold">6. Correction</text>
+      <rect x="228" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="318" y="27" text-anchor="middle" font-size="20" font-weight="bold">Routing</text>
+      <text x="318" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="418" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="508" y="27" text-anchor="middle" font-size="20" font-weight="bold">Replanning</text>
+      <text x="508" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+      <rect x="608" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="698" y="27" text-anchor="middle" font-size="20" font-weight="bold">Retries</text>
+      <text x="698" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="798" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="888" y="27" text-anchor="middle" font-size="20" font-weight="bold">Rechecks</text>
+      <text x="888" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+    </g>
+    <g transform="translate(0 772)">
+      <text x="34" y="42" font-size="22" font-weight="bold">8. Evidence</text>
+      <rect x="228" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="318" y="27" text-anchor="middle" font-size="20" font-weight="bold">History</text>
+      <text x="318" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="418" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="508" y="27" text-anchor="middle" font-size="20" font-weight="bold">Inputs / outputs</text>
+      <text x="508" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="608" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="698" y="27" text-anchor="middle" font-size="20" font-weight="bold">Logs / traces</text>
+      <text x="698" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="798" width="180" height="68" rx="9" fill="#d4f3e7"/>
+      <text x="888" y="27" text-anchor="middle" font-size="20" font-weight="bold">Metrics</text>
+      <text x="888" y="52" text-anchor="middle" font-size="18" fill="#075c4b">Implemented</text>
+      <rect x="988" width="180" height="68" rx="9" fill="#ffebc5"/>
+      <text x="1078" y="27" text-anchor="middle" font-size="20" font-weight="bold">Evaluation</text>
+      <text x="1078" y="52" text-anchor="middle" font-size="18" fill="#7c4500">Partial</text>
+    </g>
+  </g>
+</svg>
