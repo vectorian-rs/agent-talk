@@ -48,13 +48,19 @@ end %>
   svg { flex: none }
   nav a, nav .project, .theme { padding: .5rem .85rem; border: 1px solid transparent; border-radius: .4rem; color: inherit; text-decoration: none }
   nav a:hover, nav .project, .theme { border-color: var(--line); background: var(--surface) }
-  nav .project { margin: 0 auto 0 0; min-width: 0; max-width: 40%; font-weight: 500; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+  nav .project { display: flex; align-items: center; gap: .5rem; margin: 0 auto 0 0; min-width: 0; max-width: 40%; font-weight: 500; anchor-name: --project }
+  .project span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+  .project::after { content: "▾" }
   nav .project:hover { filter: none; border-color: var(--edge) }
   #project-menu { position: fixed; inset: 4rem auto auto max(3%, 50% - 39rem); margin: 0; box-sizing: border-box;
-    width: min(94%, 29rem); padding: 1rem; color: inherit; border: 1px solid var(--line); border-radius: .5rem;
+    max-width: 94%; padding: .65rem .85rem; color: inherit; border: 1px solid var(--line); border-radius: .5rem;
     background: var(--surface); box-shadow: 0 8px 26px #0002 }
-  #project-menu a { display: inline-block; margin-top: .5rem; text-decoration: underline }
-  #project-menu code { display: block; margin: .25rem 0 .75rem }
+  @supports (top: anchor(bottom)) {
+    #project-menu { position-anchor: --project; top: calc(anchor(bottom) + .25rem); left: anchor(left); max-width: calc(97vw - anchor(left)); min-width: anchor-size(width) }
+    @media (max-width: 30rem) {
+      #project-menu { left: auto; right: anchor(right); max-width: 94vw }
+    }
+  }
   nav a[aria-current] { background: var(--selected); color: #16181d; border-color: #f2e6ab }
   .subnav { padding: .4rem 0; border-top: 1px solid var(--line); font-size: .95rem }
   .subnav a[aria-current] { background: none; color: inherit; border-color: transparent; font-weight: 650; text-decoration: underline; text-underline-offset: .4em }
@@ -181,13 +187,9 @@ end %>
         <path d="M1 3h19v12H9l-5 5v-5H1zM22 9h5v12h-3v5l-5-5h-8v-4h11z"/>
       </svg>Agent Talk
     </a></h1>
-    <button class="project" popovertarget="project-menu" aria-label="Project: <%= escaped(Path.basename(project.root)) %>">▾ <%= escaped(Path.basename(project.root)) %></button>
-    <div id="project-menu" popover>
-      <strong>Current project</strong>
-      <code><%= escaped(project.root) %></code>
-      <p>This server shows one worktree. To switch projects, open the server for the other worktree.</p>
-      <a href="/ui#phases">Phases and workflows</a>
-    </div>
+    <% project_name = escaped(Path.basename(project.root)) %>
+    <button class="project" popovertarget="project-menu" title="<%= escaped(project.root) %>" aria-label="Project: <%= project_name %>"><span><%= project_name %></span></button>
+    <div id="project-menu" popover><span aria-current="true"><span aria-hidden="true">✓</span> <%= project_name %></span></div>
     <a href="/ui/plans"<%= unless settings, do: ~s( aria-current="page") %>>Progress</a>
     <a href="/ui"<%= if settings, do: ~s( aria-current="page") %>>Settings</a>
     <label class="theme" title="Switch light or dark theme">

@@ -53,7 +53,13 @@ defmodule AgentTalk.StatusTest do
       assert html =~ ~s(<input type="checkbox" aria-label="Override system theme">)
       assert html =~ ~s(<svg class="light")
       assert html =~ ~s(<svg class="dark")
-      assert html =~ ~s(popovertarget="project-menu")
+      assert html =~ ~s(popovertarget="project-menu" title="#{root}")
+
+      assert html =~
+               ~s(aria-label="Project: #{Path.basename(root)}"><span>#{Path.basename(root)}</span>)
+
+      assert html =~ ~s(aria-hidden="true">✓</span> #{Path.basename(root)}</span></div>)
+      refute html =~ "This server shows one worktree"
       assert html =~ ~s(href="/ui" aria-current="page">Settings)
       assert length(Regex.scan(~r/<article>/, html)) == 3
       assert length(Regex.scan(~r/<details class="workflow">/, html)) == 7
