@@ -29,7 +29,7 @@ Choose the question first. The section names describe where topics belong as the
 
 | Section | Reader's question | Current answers |
 | --- | --- | --- |
-| `explanation/` | How do tasks, workflows, plans and attempts fit together? | [Concepts](concepts.md), [why project status comes first](../agent-talk/design/mvp/project-status.md), [optional optimization with GEPA](gepa.md) |
+| `explanation/` | How do tasks, workflows, plans and attempts fit together? | [Concepts](concepts.md), [competitors by feature](competitors.md), [why project status comes first](../agent-talk/design/mvp/project-status.md), [optional optimization with GEPA](gepa.md) |
 | `reference/` | Which rules apply to plans, measurements and reviews? | [Plan format](plans.md#candidate-format), [instrumentation](instrumentation.md), [documentation review](reference/documentation.md) |
 | `evidence/` | What did we measure, and under what conditions? | [Documentation baseline](evidence/documentation-baseline.md) |
 | `roadmap/` | What problem does the MVP address, and what remains undecided? | [Idea](../agent-talk/idea-mvp.md), [specification](../agent-talk/spec-mvp.md), [feature plans](../agent-talk/execution-plans/mvp/), [MVP delivery and correction loop](mvp-delivery.md) |
