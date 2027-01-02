@@ -1,0 +1,20 @@
+[plan]
+id = "project-discovery"
+goal = "Use the CLI to discover an unfamiliar repository in one read-only attempt before configuring its build or writing a specification."
+requirements = ["RUN-14", "RUN-02", "RUN-03", "RUN-13", "HIST-02", "HIST-03"]
+depends_on = ["project-cli"]
+acceptance = [
+  "Stage a minimal example in a disposable non-Elixir checkout: one Plan phase, one onboarding workflow and one discover-project agent task with no write paths. Copy the generic discovery prompt into agent-talk/prompts/plan/ and pin that local copy, limit the assignment to discovery and stop at questions. Do not copy the technical onboarding task's permissions or require a target mix.exs.",
+  "From the checkout, use an external Agent Talk installation or build. Check the server's project identity and preview the discovery plan through the CLI. Confirm only read tools are available, no product documents are required and inspection starts no attempt.",
+  "With a simulated agent, approve the displayed task once and retrieve its attempt by ID. Check the recorded prompt, output, tool calls, elapsed time and available usage. Compare the prepared checkout before and after, excluding only Agent Talk's own history and locks. No agent commands, project changes, retries or successors are allowed.",
+  "For manual acceptance, obtain separate approval for one live attempt in a clean Hiko worktree at a recorded revision. Supply no Hiko-specific answers. Check cited files against claims about purpose, intended users, components and existing checks. Distinguish facts from inferences and collect at most five unresolved questions. Record errors and omissions before proposing any prompt revision. Stop without generating project documents or implementing language features.",
+]
+
+[workflows.develop]
+goal = "Provide a reusable manual bootstrap example and a simulated discovery test. Document how to point an external build at the target. Do not add an installer, change the existing onboarding workflow or run the live trial."
+files = [
+  { path = "docs/onboarding.md" },
+  { path = "prompts/plan/discover-project-e6cc731989cb.md" },
+  { path = "agent-talk/design/mvp/local-api.md" },
+]
+write_paths = { implement = ["examples/project-discovery/", "test/project_discovery_test.exs", "docs/onboarding.md"] }

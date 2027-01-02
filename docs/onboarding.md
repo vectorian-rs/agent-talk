@@ -39,6 +39,40 @@ clean environment and meeting a latency target can be separate plans. If the
 workload or target is unknown, record that decision as a blocker. Do not invent
 a threshold to make the plan look complete.
 
+## Keep a project-owned starter kit
+
+Existing repositories may already use `prompts/` for other work. Leave those files
+alone. Agent Talk publishes the following starter set in its own root `prompts/`,
+versioned with the code and workflow definitions. The interactive introduction
+above is a separate entry point. Copy only the listed set, not every prompt used
+to develop Agent Talk itself.
+
+| Folder | Starter prompts |
+| --- | --- |
+| `plan/` | [discover project](../prompts/plan/discover-project-e6cc731989cb.md), [define idea](../prompts/plan/define-idea-cbb7f910614b.md), [review idea](../prompts/plan/review-idea-d8b1ae8f8517.md), [write specification](../prompts/plan/write-specification-b8b1b2d3f71a.md), [review specification](../prompts/plan/review-specification-04ec45e0f3f2.md), [generate plans](../prompts/plan/generate-plans-8edbda4e2526.md), [review plans](../prompts/plan/review-plans-78ab96a9ae16.md) |
+| `build/` | [implement code](../prompts/build/implement-code-a6db41373d03.md), [review code](../prompts/build/review-code-c3165d7bd6a4.md) |
+| `docs/` | [write documentation](../prompts/docs/write-documentation-44a22e518528.md), [review documentation](../prompts/docs/review-documentation-bb67ecdd0faa.md) |
+| `operator/` | [operate agent talk](../prompts/operator/operate-agent-talk-d7d5e18f8bf7.md) |
+
+For managed onboarding, use one Agent Talk revision and record it in the target
+project's initial commit. Preserve the paths below `prompts/` when copying into
+`agent-talk/prompts/`. Put the project's task and workflow definitions under
+`agent-talk/workflows/`. Point tasks at the local copies, recompute changed TOML
+pins and inspect the resolved inputs before running anything. The current loader
+still reads `agent-talk.toml` at the project root.
+
+The project owns these copies. To customize a prompt, edit it locally, update its
+filename with the first 12 hexadecimal characters of its SHA-256, then update the
+task reference and definition pin together. Keep the project's changes in its
+own Git history. An upgrade must not replace them. Adopt upstream changes by
+explicit choice. Prefer new task inputs over new prompts when only the scope
+changes, such as planning one feature rather than the whole specification.
+
+Use `docs/` as a documentation convention, not a required location. Select the
+project's actual paths in task inputs. If an authoritative stack guide already
+exists, reference it instead of creating another copy. Selecting a source does
+not grant write access to it or to its directory.
+
 ## Move from conversation to execution
 
 The conversation creates no Agent Talk attempt. Without project definitions,
@@ -81,14 +115,8 @@ each round. These are evaluation instructions, not completed trial results.
 
 ## Proposed installation experience
 
-A future `mix agent_talk.init` could initialize the target folder without making it
-an Elixir application. It would provide project configuration, pinned definitions
-and one editable onboarding prompt. The installation would supply the other
-default prompts locally. Projects could copy out individual defaults to customize
-and version them. Repeating initialization should show differences and preserve
-local changes. An execution must still identify the exact prompt it used.
-
-This command and bundled prompt resolution are not available today. Before choosing
-Hex or a standalone release, test how the distribution supplies the native process
-helper and database dependencies in a non-Elixir project. Use the two trials above
-to decide what initialization actually needs to automate.
+A future `mix agent_talk.init` would copy the starter set and matching definitions
+into `agent-talk/`, configure project-specific source paths and report conflicts
+without overwriting local work. No installer is available today. Test the manual
+setup first, including how an external build supplies the native helper and
+database dependencies without turning the target into an Elixir application.
