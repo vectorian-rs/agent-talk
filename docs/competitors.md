@@ -46,6 +46,24 @@ Each row describes one documented path, not every mode. Product links pin the so
 | Paseo | Developer reviews changes before merging | Send a message to the working agent or hand off to another | Diff and PR; per-attempt history unknown |
 | Harbor | Verifier assigns a reward | Unknown | Trial reward and agent action history |
 
+## Durable execution: what survives an interruption?
+
+A worker crashes after generating a patch but before verification. Can another worker continue without generating the patch again? That’s a different problem from a failed check that sends the patch back for correction.
+
+Compare these runtimes on **work unit**, **recovery** and **evidence**. Agent Talk [records separate attempts](concepts.md#attempt) and requires approval for another attempt. Those records alone don’t establish that a worker can resume midway through a task.
+
+| Product | Work unit | Recovery | Evidence to inspect |
+| --- | --- | --- | --- |
+| [Restate](https://github.com/restatedev/restate/blob/04914aede5427db099ccb8adbad7601b5c077e5c/README.md) | Agent or service invocation | Retry the invocation without repeating recorded steps | Invocation state and traces between handlers |
+| [Inngest](https://github.com/inngest/inngest/blob/3a78027130fcbbae10912fefe67e229709cd474c/README.md) | Event-triggered function with steps | Retry failed steps using stored run state | Triggering events, step outputs and errors, run history |
+| [Temporal](https://github.com/temporalio/documentation/blob/97e95f8ad64a376fe170a08a38f7f3ebab699354/docs/encyclopedia/event-history/event-history.mdx) | Workflow execution | A worker replays workflow code against recorded events to rebuild state after a crash | Event history, including activity and timer events |
+| [DBOS](https://github.com/dbos-inc/dbos-transact-py/blob/92efdb3172cfb81fc9c83e313e062642dda1b11a/README.md) | Workflow and steps in application code | Resume from checkpoints in Postgres | Workflow and step checkpoints |
+| [Hatchet](https://github.com/hatchet-dev/hatchet/blob/68e5b9e4d087c11985bddfa13291988cc96a3962/README.md) | Queued task or workflow | Automatically retry failed tasks | Logs and execution history within the retention period |
+| [Trigger.dev](https://github.com/triggerdotdev/trigger.dev/blob/33ff850594f22d5bb0303c45cc9a5be500c6e039/README.md) | Long-running TypeScript task or AI workflow | Retry failed task runs | Per-run traces and logs |
+| [LangGraph](https://github.com/langchain-ai/langgraph/blob/b6a2199f0176d8bf6fca9cda604f6a9ef47ba3de/README.md) | Stateful agent graph | Resume from persisted graph state | Agent state a human can inspect and edit |
+
+For the patch example, check whether the runtime saved the patch itself, a reference to it or only a completion event. Then check whether the next worker can access the same files. A successful retry alone answers neither question.
+
 ## A comparison to run next
 
 Can a reviewer tell **what changed between a failure and a pass**? Start with Agent Talk and GSD Core. Give each the same small feature and a check that exposes a missing edge case. Keep the revision, model, tools and check fixed.
