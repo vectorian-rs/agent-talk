@@ -205,7 +205,7 @@ end %>
   <% end %>
 </header>
 <main>
-<% render_fields = fn values -> %>
+<% fields = fn values, group -> %>
   <dl class="fields">
     <%= for {key, value} <- if(is_map(values), do: Enum.sort(values), else: values) do %>
       <% name = to_string(key) %>
@@ -214,6 +214,8 @@ end %>
         <%= cond do %>
         <% is_nil(value) -> %>
           <dd><span title="Unavailable" aria-label="Unavailable">—</span></dd>
+        <% group == "definitions" and is_binary(value) -> %>
+          <dd><span title="<%= escaped(value) %>"><%= escaped(Path.basename(value)) %></span></dd>
         <% key == :elapsed -> %>
           <dd><span title="<%= value %> ms"><%= duration(value) %></span></dd>
         <% true -> %>
@@ -223,6 +225,7 @@ end %>
     <% end %>
   </dl>
 <% end %>
+<% render_fields = fn values -> fields.(values, nil) end %>
 <%= case view do %>
 <% {:history, attempts} -> %>
   <%= history_view(attempts) %>
@@ -262,7 +265,7 @@ end %>
     <%= for group <- ~w(defaults execution definitions), values = project.settings[group] do %>
       <div class="<%= group %>">
         <h3><%= String.capitalize(group) %></h3>
-        <%= render_fields.(values) %>
+        <%= fields.(values, group) %>
       </div>
     <% end %>
   </div>

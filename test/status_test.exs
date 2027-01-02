@@ -61,8 +61,10 @@ defmodule AgentTalk.StatusTest do
       assert visible =~ "<h2>Project settings</h2>"
       assert visible =~ "<dd>gpt-6.3-astra</dd>"
       assert visible =~ ~r/<dt>Max concurrent tasks<\/dt>\s*<dd>3<\/dd>/
-      assert visible =~ pins["workflows"]
-      assert visible =~ pins["tasks"]
+
+      for path <- [pins["workflows"], pins["tasks"]] do
+        assert visible =~ ~s(<span title="#{path}">#{Path.basename(path)}</span>)
+      end
 
       cli = text()
       assert cli =~ "max_concurrent_tasks = 3"
