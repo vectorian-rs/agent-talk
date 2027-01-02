@@ -21,6 +21,7 @@ defmodule AgentTalk.StatusTest do
       home = get.("/ui").resp_body
       assert home =~ ~s(href="/" aria-label="Agent Talk: Project Status")
       assert home =~ "Project settings"
+      assert home =~ "Config: <code>#{Path.join(root, "agent-talk.toml")}</code>"
       assert home == get.("/status").resp_body
       assert length(Regex.scan(~r/<details class="workflow">/, home)) == 7
       assert home =~ ~r/Phase: build.*Workflow: <strong>develop.*Workflow: <strong>integrate/s

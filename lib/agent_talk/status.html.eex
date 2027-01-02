@@ -249,7 +249,7 @@ end %>
   <div class="heading">
     <h2>Project settings</h2>
     <p>Version: <%= escaped(Application.spec(:agent_talk, :vsn)) %></p>
-    <p><%= html_escape(project.root) %></p>
+    <p>Config: <code><%= escaped(Path.expand("agent-talk.toml", project.root)) %></code></p>
   </div>
   <div class="groups">
     <%= for group <- ~w(defaults execution definitions), values = project.settings[group] do %>
