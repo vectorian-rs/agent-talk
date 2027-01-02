@@ -21,7 +21,9 @@ Open the [operator prompt](../prompts/operator/operate-agent-talk-d7d5e18f8bf7.m
 
 ## Configure a project
 
-Start with the [seven schemas](schemas.md). During onboarding, record the stack and [project procedures](../agent-talk/tooling.md). Select relevant guidance for each task. Keep tool access separate so you can test different guidance without changing what the agent can do.
+[Onboard a new or existing project](onboarding.md) with one prompt before you have an execution plan.
+
+For managed work, start with the [seven schemas](schemas.md). During onboarding, record the stack and [project procedures](../agent-talk/tooling.md). Select relevant guidance for each task. Keep tool access separate so you can test different guidance without changing what the agent can do.
 
 ## Where to look
 

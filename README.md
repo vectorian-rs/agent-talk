@@ -6,6 +6,10 @@ For example, run the same tasks with and without project tooling guidance. Keep 
 
 Run `mix deps.get` and `mix agent_talk.status --web` to inspect plans, run one approved task and review its evidence. Mix builds the native process helper with Rust 1.87+ and Cargo. See the [stack](agent-talk/stack.md) for prerequisites.
 
+## Start a new or existing project
+
+[Onboard a project](docs/onboarding.md) with [one standalone prompt](prompts/plan/start-or-revisit-project-a5433d077dac.md). Define the idea, record the stack and turn an accepted specification into feature proposals. No Agent Talk installation is needed for this conversation.
+
 ## Work with an operator
 
 You can use the browser directly or start an interactive agent session with the [operator prompt](prompts/operator/operate-agent-talk-d7d5e18f8bf7.md). Give the operator a goal, not a workflow name. For example: “Find out why attempt 42 failed. Show me the evidence before proposing a retry.”
