@@ -8,7 +8,7 @@ defmodule AgentTalk.StatusTest do
     Plug.Test.conn(:get, "http://localhost/status") |> Server.call([])
   end
 
-  test "project home drills into a phase and one workflow without starting a task", %{
+  test "project home lists collapsed workflows by phase without starting a task", %{
     tmp_dir: root
   } do
     Fixture.copy(root)
@@ -20,9 +20,12 @@ defmodule AgentTalk.StatusTest do
       assert Plug.Conn.get_resp_header(redirect, "location") == ["/ui"]
       home = get.("/ui").resp_body
       assert home =~ ~s(href="/" aria-label="Agent Talk: Project Status")
-      assert home =~ ~s(href="/ui/phases?phase=build")
       assert home =~ "Project settings"
-      refute home =~ "<form"
+      assert home == get.("/status").resp_body
+      assert length(Regex.scan(~r/<details class="workflow">/, home)) == 7
+      assert home =~ ~r/Phase: build.*Workflow: <strong>develop.*Workflow: <strong>integrate/s
+      refute home =~ ~s(href="/ui/phases?)
+      refute home =~ ~s(<details class="workflow" open)
       phase = get.("/ui/phases?phase=build").resp_body
       assert phase =~ "phase=build&amp;workflow=integrate"
       refute phase =~ "<form"

@@ -25,7 +25,7 @@ defmodule AgentTalk.Status do
   def history(root, attempts), do: page(%{root: root}, {:history, attempts})
   def attempt(root, attempt), do: page(%{root: root}, {:attempt, attempt})
   def html(project, selection \\ :all)
-  def html(project, mode) when mode in [:overview, :all], do: page(project, {:settings, mode})
+  def html(project, :all), do: page(project, {:settings, :all})
 
   def html(project, {phase, name}) do
     with {_, workflows} <- List.keyfind(project.phases, phase, 0),

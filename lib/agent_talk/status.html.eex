@@ -85,7 +85,8 @@ end %>
   .phases { margin-top: .75rem; display: grid; gap: 2rem; align-items: start }
   article { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
   article + article::before { content: ""; position: absolute; height: 2rem; width: 1px; background: var(--edge); bottom: 100%; left: 2rem }
-  .workflow > summary { padding: .9rem 1rem }
+  .phase-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem }
+  .phase-title, .workflow > summary { padding: .9rem 1rem }
   small { font-size: .9375rem; color: var(--muted) }
   .workflow, .task { border-top: 1px solid var(--line) }
   summary { display: flex; align-items: baseline; gap: .5rem; cursor: pointer }
@@ -243,7 +244,7 @@ end %>
       <% end %>
     <% end %>
   </section>
-<% {:settings, mode} -> %>
+<% {:settings, :all} -> %>
 <section id="settings">
   <div class="heading">
     <h2>Project settings</h2>
@@ -264,24 +265,22 @@ end %>
     <h2>Phases</h2>
     <p><%= html_escape(project.counts) %></p>
   </div>
-  <p>Select a phase to inspect its workflows, tasks and available commands.</p>
+  <p>Expand a workflow to inspect its tasks and available commands.</p>
   <div class="phases">
     <%= for {phase, workflows} <- project.phases do %>
       <article>
-        <a class="drill" href="<%= phase_link(phase) %>">
+        <div class="phase-title">
           <h3>Phase: <%= html_escape(phase) %></h3>
           <small><%= length(workflows) %> <%= if length(workflows) == 1, do: "workflow", else: "workflows" %></small>
-        </a>
-        <%= if mode == :all do %>
-          <%= for {name, _, steps, recovery} = workflow <- workflows do %>
-            <details class="workflow">
-              <summary>
-                <span>Workflow: <strong><%= html_escape(name) %></strong></span>
-                <small><%= length(steps) %> <%= if length(steps) == 1, do: "task", else: "tasks" %><%= if recovery != [], do: " + #{length(recovery)} recovery" %></small>
-              </summary>
-              <%= workflow_view(project, workflow, render_fields) %>
-            </details>
-          <% end %>
+        </div>
+        <%= for {name, _, steps, recovery} = workflow <- workflows do %>
+          <details class="workflow">
+            <summary>
+              <span>Workflow: <strong><%= html_escape(name) %></strong></span>
+              <small><%= length(steps) %> <%= if length(steps) == 1, do: "task", else: "tasks" %><%= if recovery != [], do: " + #{length(recovery)} recovery" %></small>
+            </summary>
+            <%= workflow_view(project, workflow, render_fields) %>
+          </details>
         <% end %>
       </article>
     <% end %>

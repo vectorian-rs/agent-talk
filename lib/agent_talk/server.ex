@@ -83,7 +83,7 @@ defmodule AgentTalk.Server do
     conn |> put_resp_header("location", "/ui") |> send_resp(302, "")
   end
 
-  defp get(conn, "/ui"), do: project(conn, :overview)
+  defp get(conn, path) when path in ["/ui", "/status"], do: project(conn, :all)
 
   defp get(conn, "/ui/phases") do
     case fetch_query_params(conn).query_params do
@@ -97,8 +97,6 @@ defmodule AgentTalk.Server do
         send_resp(conn, 404, "Not found")
     end
   end
-
-  defp get(conn, "/status"), do: project(conn, :all)
 
   defp get(conn, path) when path in ["/plans", "/ui/plans"] do
     root = File.cwd!()
