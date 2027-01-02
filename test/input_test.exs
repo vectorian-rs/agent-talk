@@ -1,7 +1,7 @@
 defmodule AgentTalk.InputTest do
   use ExUnit.Case, async: true
   alias AgentTalk.{Input, Plan}
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
   @id "demo.onboard-project"
   @prompt "  π\r\nfinish  \r\n"
 

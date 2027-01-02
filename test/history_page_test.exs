@@ -1,7 +1,7 @@
 defmodule AgentTalk.HistoryPageTest do
   use ExUnit.Case
   alias AgentTalk.{History, Server}
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
   defp request(path), do: Plug.Test.conn(:get, "http://localhost" <> path)
   defp get(path), do: Server.call(request(path), [])
 

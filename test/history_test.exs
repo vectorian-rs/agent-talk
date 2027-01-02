@@ -2,7 +2,7 @@ defmodule AgentTalk.HistoryTest do
   use ExUnit.Case, async: true
   alias AgentTalk.History
   alias Exqlite.Sqlite3, as: DB
-  @moduletag :tmp_dir
+  setup {Fixture, :scratch}
 
   test "merged command records survive reads and repeated schema initialization", %{tmp_dir: root} do
     {:ok, db} = DB.open(Path.join(root, ".agent-talk.sqlite3"))

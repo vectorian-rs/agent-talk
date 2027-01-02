@@ -65,6 +65,6 @@ A failure route is not a prerequisite. It can return work to an earlier task. Th
 
 The browser shows the current project, plan previews and attempt history. For an active workflow, open the latest attempt and select **View workflow and next task**.
 
-The [local API design](../agent-talk/design/mvp/local-api.md) defines four read views and one action to approve a task. The CLI and operator will use HTTP and JSON. The web UI will call the same application functions directly. All three must show the same prerequisites, blocking reasons, permitted actions and attempt IDs. No client decides what can run.
+Long tasks can outlast an HTTP request. The browser redirects to the recorded attempt and refreshes it every two seconds while it runs. The [local API](../agent-talk/design/mvp/local-api.md#poll-an-approved-task) returns a UUID so clients can poll without resubmitting. A finished task can still have an `ERR` verdict.
 
-Implement the local API after workflow runs. The CLI and web UI can then integrate independently.
+The browser and JSON routes call the same application functions for prerequisites, blockers, permitted actions and attempt IDs. The CLI can build on these decisions without implementing workflow rules.

@@ -1,5 +1,6 @@
 defmodule AgentTalk.PlansPageTest do
   use ExUnit.Case
+  setup {Fixture, :scratch}
   alias AgentTalk.Server
 
   defp get(path, status \\ 200) do
@@ -42,7 +43,6 @@ defmodule AgentTalk.PlansPageTest do
     assert Server.call(Plug.Test.conn(:post, "/plans"), []).status == 404
   end
 
-  @tag :tmp_dir
   test "only agents offer escaped input; no execution or history on refresh", %{tmp_dir: root} do
     Fixture.copy(root)
     File.cp_r!("prompts", Path.join(root, "prompts"))
@@ -83,7 +83,6 @@ defmodule AgentTalk.PlansPageTest do
     end)
   end
 
-  @tag :tmp_dir
   test "missing plans, escaped metadata and resolution errors do not break status", %{
     tmp_dir: root
   } do

@@ -1,5 +1,6 @@
 defmodule AgentTalk.StatusTest do
   use ExUnit.Case
+  setup {Fixture, :scratch}
   import ExUnit.CaptureIO
   alias AgentTalk.Server
 
@@ -9,7 +10,6 @@ defmodule AgentTalk.StatusTest do
 
   defp text, do: capture_io(fn -> Mix.Tasks.AgentTalk.Status.run([]) end)
 
-  @tag :tmp_dir
   test "both views reload just the three TOMLs and escape configuration in HTML", %{tmp_dir: root} do
     pins = Fixture.copy(root)
 
@@ -81,7 +81,6 @@ defmodule AgentTalk.StatusTest do
     end)
   end
 
-  @tag :tmp_dir
   test "configuration errors reach both interfaces as text", %{tmp_dir: root} do
     File.cd!(root, fn ->
       assert_raise Mix.Error, ~r/agent-talk.toml/, fn -> text() end

@@ -1,43 +1,84 @@
 defmodule AgentTalk.Server do
   @behaviour Plug
   import Plug.Conn
-  alias AgentTalk.{Command, History, Plan, Project, Status}
+  alias AgentTalk.{API, History, Status}
 
-  def init(opts), do: opts
+  def init(opts) do
+    History.recover(File.cwd!())
+    opts
+  end
 
   def call(%{method: "GET"} = conn, _) do
     if local?(conn), do: get(conn, conn.request_path), else: send_resp(conn, 404, "Not found")
   end
 
-  def call(%{method: "POST", request_path: "/run"} = conn, _) do
+  def call(%{method: "POST", request_path: path} = conn, _) when path in ["/run", "/api/run"] do
     with true <- local?(conn) and get_req_header(conn, "origin") == ["http://" <> authority(conn)],
          "" <- conn.query_string,
-         ["application/x-www-form-urlencoded"] <- get_req_header(conn, "content-type"),
-         {:ok, body, conn} <- read_body(conn, length: 4096),
-         location when is_binary(location) <- submit(Enum.sort(URI.query_decoder(body))) do
-      conn |> put_resp_header("location", location) |> send_resp(303, "")
+         [type] <- get_req_header(conn, "content-type"),
+         {:ok, body, conn} <- read_body(conn, length: 4096) do
+      case submit(path, type, body) do
+        :busy ->
+          error(conn, 409, "A task is already running in this worktree.")
+
+        :invalid ->
+          error(conn, 400, "Invalid approval")
+
+        {:accepted, uuid, _} ->
+          conn |> put_resp_header("location", "/api/run/" <> uuid) |> json(202, %{uuid: uuid})
+
+        location ->
+          conn |> put_resp_header("location", location) |> send_resp(303, "")
+      end
     else
-      :busy -> send_resp(conn, 409, "A task is already running in this worktree.")
-      false -> send_resp(conn, 403, "Forbidden")
-      _ -> send_resp(conn, 400, "Expected a workflow and task")
+      false -> error(conn, 403, "Forbidden")
+      _ -> error(conn, 400, "Invalid approval")
     end
   rescue
-    error in [ArgumentError, File.Error] ->
-      conn |> put_resp_content_type("text/plain") |> send_resp(422, Exception.message(error))
+    error in [ArgumentError, File.Error] -> error(conn, 422, Exception.message(error))
   end
 
   def call(conn, _), do: send_resp(conn, 404, "Not found")
 
-  defp get(conn, "/api/version") do
-    version = to_string(Application.spec(:agent_talk, :vsn))
+  defp get(conn, "/api/" <> path) do
+    result =
+      case {String.split(path, "/"), URI.query_decoder(conn.query_string) |> Enum.to_list()} do
+        {["version"], []} ->
+          %{version: to_string(Application.spec(:agent_talk, :vsn))}
 
-    conn
-    |> put_resp_content_type("application/json")
-    |> send_resp(200, JSON.encode!(%{version: version}))
+        {["project"], []} ->
+          API.project!() |> API.project_view()
+
+        {["plans"], []} ->
+          API.catalog!() |> API.catalog_view()
+
+        {["plans", spec, plan], query} ->
+          run =
+            case query do
+              [] -> nil
+              [{"plan_run_id", run}] when is_binary(run) -> run
+              _ -> raise ArgumentError, "Expected one plan_run_id"
+            end
+
+          API.plan!(URI.decode(spec), URI.decode(plan), run) |> API.plan_view()
+
+        {["run", uuid], []} ->
+          API.poll(uuid)
+
+        {["attempts", id], []} ->
+          if attempt = API.attempt(id), do: API.attempt_view(attempt)
+
+        _ ->
+          nil
+      end
+
+    if result, do: json(conn, 200, result), else: json(conn, 404, %{error: "Not found"})
+  rescue
+    error in [ArgumentError, File.Error] -> json(conn, 422, %{error: Exception.message(error)})
   end
 
   defp get(conn, "/status") do
-    evidence(conn, Project.load!() |> Status.html())
+    evidence(conn, API.project!() |> Status.html())
   rescue
     error in ArgumentError ->
       conn |> put_resp_content_type("text/plain") |> send_resp(500, Exception.message(error))
@@ -48,12 +89,10 @@ defmodule AgentTalk.Server do
 
     case fetch_query_params(conn).query_params do
       params when map_size(params) == 0 ->
-        plans(conn, root, 200, {:catalog, Plan.catalog!(root)})
+        plans(conn, root, 200, {:catalog, API.catalog!()})
 
       %{"spec" => spec, "plan" => id} = params when is_binary(spec) and is_binary(id) ->
-        preview = Plan.preview!(root, spec, id)
-        run = params["run"]
-        plans(conn, root, 200, {:preview, AgentTalk.Runs.preview!(preview, run)})
+        plans(conn, root, 200, {:preview, API.plan!(spec, id, params["run"])})
 
       _ ->
         plans(conn, root, 400, {:error, "Choose a spec and a plan."})
@@ -71,13 +110,41 @@ defmodule AgentTalk.Server do
   defp get(conn, "/attempts/" <> id) do
     root = File.cwd!()
 
-    case History.get(root, id) do
-      nil -> send_resp(conn, 404, "Not found")
-      attempt -> evidence(conn, Status.attempt(root, attempt))
+    case API.attempt(id) do
+      nil ->
+        send_resp(conn, 404, "Not found")
+
+      attempt ->
+        conn =
+          if attempt.status == "running", do: put_resp_header(conn, "refresh", "2"), else: conn
+
+        evidence(conn, Status.attempt(root, attempt))
     end
   end
 
   defp get(conn, _), do: send_resp(conn, 404, "Not found")
+
+  defp submit("/run", "application/x-www-form-urlencoded", body),
+    do: submit(Enum.sort(URI.query_decoder(body)))
+
+  defp submit("/api/run", type, body) do
+    # Keep duplicate keys so ambiguous approvals fail the exact field match.
+    with {:ok, "application", "json", _} <- Plug.Conn.Utils.media_type(type),
+         {{:object, fields}, _, ""} <-
+           JSON.decode(body, nil, object_finish: fn fields, acc -> {{:object, fields}, acc} end) do
+      fields |> Enum.map(&approval_field/1) |> Enum.sort() |> API.run!()
+    else
+      _ -> :invalid
+    end
+  end
+
+  defp submit(_, _, _), do: :invalid
+
+  defp approval_field({"plan_run_id", run}) when is_integer(run) and run > 0,
+    do: {"run", Integer.to_string(run)}
+
+  defp approval_field({key, value} = field) when key != "run" and is_binary(value), do: field
+  defp approval_field(_), do: :invalid
 
   defp submit([
          {"commit", sha},
@@ -93,22 +160,31 @@ defmodule AgentTalk.Server do
   end
 
   defp submit(params) do
-    case run(params) do
-      id when is_integer(id) -> "/attempts/#{id}"
+    case API.run!(params) do
+      {:accepted, _, id} -> "/attempts/#{id}"
       other -> other
     end
   end
 
-  defp run([{"preview", digest}, {"task", task}, {"workflow", workflow}]),
-    do: Command.run!(File.cwd!(), workflow, task, digest)
+  defp error(%{request_path: "/api/run"} = conn, status, message),
+    do: json(conn, status, %{error: message})
 
-  defp run([{"plan", plan}, {"preview", digest}, {"spec", spec}, {"task", id}]),
-    do: AgentTalk.Attempt.run!(File.cwd!(), spec, plan, id, digest)
+  defp error(conn, status, message),
+    do: conn |> put_resp_content_type("text/plain") |> send_resp(status, message)
 
-  defp run([{"plan", plan}, {"preview", digest}, {"run", run}, {"spec", spec}, {"task", id}]),
-    do: AgentTalk.Attempt.run!(File.cwd!(), spec, plan, id, digest, plan_run: run)
+  defp json(conn, status, data) do
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_content_type("application/json")
+    |> send_resp(status, JSON.encode!(data, &encode/2))
+  end
 
-  defp run(_), do: :invalid
+  defp encode(bytes, encoder) when is_binary(bytes) do
+    value = if String.valid?(bytes), do: bytes, else: %{base64: Base.encode64(bytes)}
+    JSON.protocol_encode(value, encoder)
+  end
+
+  defp encode(value, encoder), do: JSON.protocol_encode(value, encoder)
 
   defp evidence(conn, html) do
     conn
