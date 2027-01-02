@@ -12,7 +12,8 @@ defmodule AgentTalk.Server do
     if local?(conn), do: get(conn, conn.request_path), else: send_resp(conn, 404, "Not found")
   end
 
-  def call(%{method: "POST", request_path: path} = conn, _) when path in ["/run", "/api/run"] do
+  def call(%{method: "POST", request_path: path} = conn, _)
+      when path in ["/run", "/ui/run", "/api/run"] do
     with true <- local?(conn) and get_req_header(conn, "origin") == ["http://" <> authority(conn)],
          "" <- conn.query_string,
          [type] <- get_req_header(conn, "content-type"),
@@ -28,6 +29,7 @@ defmodule AgentTalk.Server do
           conn |> put_resp_header("location", "/api/run/" <> uuid) |> json(202, %{uuid: uuid})
 
         location ->
+          location = if path == "/ui/run", do: "/ui" <> location, else: location
           conn |> put_resp_header("location", location) |> send_resp(303, "")
       end
     else
@@ -77,19 +79,31 @@ defmodule AgentTalk.Server do
     error in [ArgumentError, File.Error] -> json(conn, 422, %{error: Exception.message(error)})
   end
 
-  defp get(conn, "/status") do
-    evidence(conn, API.project!() |> Status.html())
-  rescue
-    error in ArgumentError ->
-      conn |> put_resp_content_type("text/plain") |> send_resp(500, Exception.message(error))
+  defp get(conn, path) when path in ["/", "/ui/"] do
+    conn |> put_resp_header("location", "/ui") |> send_resp(302, "")
   end
 
-  defp get(conn, "/plans") do
+  defp get(conn, path) when path in ["/ui", "/status"], do: project(conn, :all)
+
+  defp get(conn, "/ui/phases") do
+    case fetch_query_params(conn).query_params do
+      %{"phase" => phase, "workflow" => workflow} when is_binary(phase) and is_binary(workflow) ->
+        project(conn, {phase, workflow})
+
+      %{"phase" => phase} = params when map_size(params) == 1 and is_binary(phase) ->
+        project(conn, {phase, nil})
+
+      _ ->
+        send_resp(conn, 404, "Not found")
+    end
+  end
+
+  defp get(conn, path) when path in ["/plans", "/ui/plans"] do
     root = File.cwd!()
 
     case fetch_query_params(conn).query_params do
       params when map_size(params) == 0 ->
-        plans(conn, root, 200, {:catalog, API.catalog!()})
+        plans(conn, root, 200, {:catalog, API.catalog!(), History.plan_activity(root)})
 
       %{"spec" => spec, "plan" => id} = params when is_binary(spec) and is_binary(id) ->
         plans(conn, root, 200, {:preview, API.plan!(spec, id, params["run"])})
@@ -102,10 +116,12 @@ defmodule AgentTalk.Server do
       plans(conn, File.cwd!(), 422, {:error, Exception.message(error)})
   end
 
-  defp get(conn, "/attempts") do
+  defp get(conn, path) when path in ["/attempts", "/ui/attempts"] do
     root = File.cwd!()
     evidence(conn, Status.history(root, History.list(root)))
   end
+
+  defp get(conn, "/ui/attempts/" <> id), do: get(conn, "/attempts/" <> id)
 
   defp get(conn, "/attempts/" <> id) do
     root = File.cwd!()
@@ -124,7 +140,17 @@ defmodule AgentTalk.Server do
 
   defp get(conn, _), do: send_resp(conn, 404, "Not found")
 
-  defp submit("/run", "application/x-www-form-urlencoded", body),
+  defp project(conn, selection) do
+    case Status.html(API.project!(), selection) do
+      nil -> send_resp(conn, 404, "Not found")
+      html -> evidence(conn, html)
+    end
+  rescue
+    error in ArgumentError ->
+      conn |> put_resp_content_type("text/plain") |> send_resp(500, Exception.message(error))
+  end
+
+  defp submit(path, "application/x-www-form-urlencoded", body) when path in ["/run", "/ui/run"],
     do: submit(Enum.sort(URI.query_decoder(body)))
 
   defp submit("/api/run", type, body) do

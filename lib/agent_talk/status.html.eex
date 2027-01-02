@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <% title = case view do
-  nil -> "Agent Talk: Project Status"
+  {:settings, _} -> "Agent Talk: Project Status"
   {:history, _} -> "Agent Talk: Attempt History"
   {:attempt, _} -> "Agent Talk: Task Result"
   _ -> "Agent Talk: Execution Plans"
@@ -31,38 +31,76 @@ end %>
   body { margin: 0; overflow-wrap: anywhere }
   header { border-bottom: 1px solid var(--line) }
   nav, main { width: min(94%, 78rem); margin: auto }
-  nav, h1, .controls, .project, .heading, .phase-title { display: flex; align-items: center; gap: .75rem }
-  nav { padding: 1rem 0; flex-wrap: wrap; font-size: .9rem }
-  h1, h2, h3 { margin: 0; font: 400 1.65rem/1.15 Georgia, serif; letter-spacing: -.025em }
-  h1 { margin-right: auto; font-size: clamp(1.3rem, 3vw, 1.8rem) }
+  nav, h1, .heading { display: flex; align-items: center; gap: .75rem }
+  nav { padding: .6rem 0; flex-wrap: wrap }
+  h1, h2, h3 { margin: 0; font: 600 1.65rem/1.2 system-ui; letter-spacing: -.025em }
+  h1 { font-size: 1.25rem }
+  h1 a { display: flex; align-items: center; gap: .6rem }
+  nav h1 a { padding-inline: 0 }
+  .drill { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; padding: 1rem; color: inherit; text-decoration: none }
+  .drill:hover { background: light-dark(#f1f2f4, #232730) }
+  .drill::after { content: "›"; color: var(--muted) }
+  .drill small { margin-left: auto }
+  .trail { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin-bottom: 1rem }
+  .trail a { color: var(--muted); text-underline-offset: .2em }
+  .trail h2 { font-size: 1.35rem }
+  h3 { font-size: 1.15rem; letter-spacing: -.01em }
   svg { flex: none }
-  nav a, .project, .theme { padding: .5rem .85rem; border: 1px solid transparent; border-radius: .4rem; color: inherit; text-decoration: none }
-  nav a:hover, .project, .theme { border-color: var(--line); background: var(--surface) }
-  nav a[aria-current],
-  :root:not(:has(#phases:target)) a[href="#settings"],
-  :root:has(#phases:target) a[href="#phases"] {
-    background: var(--selected); color: #16181d; border-color: #f2e6ab;
+  nav a, nav .project, .theme { padding: .5rem .85rem; border: 1px solid transparent; border-radius: .4rem; color: inherit; text-decoration: none }
+  nav a:hover, nav .project, .theme { border-color: var(--line); background: var(--surface) }
+  nav .project { display: flex; align-items: center; gap: .5rem; margin: 0 auto 0 0; min-width: 0; max-width: 40%; font-weight: 500; anchor-name: --project }
+  .project span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+  .project::after { content: "▾" }
+  nav .project:hover { filter: none; border-color: var(--edge) }
+  #project-menu { position: fixed; inset: 4rem auto auto max(3%, 50% - 39rem); margin: 0; box-sizing: border-box;
+    max-width: 94%; padding: .65rem .85rem; color: inherit; border: 1px solid var(--line); border-radius: .5rem;
+    background: var(--surface); box-shadow: 0 8px 26px #0002 }
+  @supports (top: anchor(bottom)) {
+    #project-menu { position-anchor: --project; top: calc(anchor(bottom) + .25rem); left: anchor(left); max-width: calc(97vw - anchor(left)); min-width: anchor-size(width) }
+    @media (max-width: 30rem) {
+      #project-menu { left: auto; right: anchor(right); max-width: 94vw }
+    }
   }
-  .controls { min-width: 0; justify-content: space-between }
-  .theme { position: relative; min-width: 2.5rem; text-align: center; cursor: pointer }
+  nav a[aria-current] { background: var(--selected); color: #16181d; border-color: #f2e6ab }
+  .subnav { padding: .4rem 0; border-top: 1px solid var(--line); font-size: .95rem }
+  .subnav a[aria-current] { background: none; color: inherit; border-color: transparent; font-weight: 650; text-decoration: underline; text-underline-offset: .4em }
+  .theme { display: grid; place-items: center; position: relative; padding: .65rem; cursor: pointer }
   .theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
   :focus-visible, .theme:focus-within { outline: 2px solid currentColor; outline-offset: 3px }
   main { padding-bottom: 3rem }
-  section { margin-top: 1.5rem; border: 1px solid var(--line); background: var(--surface); padding: clamp(1rem, 2vw, 1.5rem); scroll-margin-top: 1rem }
-  .heading, .phase-title { flex-wrap: wrap; justify-content: space-between }
+  section { margin-top: 1rem; border: 1px solid var(--line); background: var(--surface); padding: clamp(.75rem, 1.5vw, 1.25rem); scroll-margin-top: 1rem }
+  .heading { flex-wrap: wrap; justify-content: space-between }
   .heading { margin-bottom: 1rem }
-  p { color: var(--muted); font-size: .875rem; margin: 0 }
-  .settings { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem 1rem; align-items: baseline }
-  .settings h3 { font: 600 .95rem system-ui; letter-spacing: normal }
+  p { color: var(--muted); font-size: .95rem; margin: 0 }
+  .groups { container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 3rem }
+  .groups > div { min-width: 0 }
+  .groups .full { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 1.25rem }
+  .groups h3 { margin: 0 0 .65rem }
+  .groups .fields > div { grid-template-columns: min(20cqi, 14rem) minmax(0, 1fr) }
   dl { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 0; min-width: 0 }
-  dt { color: var(--muted); font-size: .8125rem }
-  dd { margin: .125rem 0 0; font: .875rem/1.5 ui-monospace, monospace }
-  .phases { display: grid; gap: 2rem; align-items: start }
-  article { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
+  dt { color: var(--muted); font-weight: 500 }
+  dd { margin: 0; min-width: 0 }
+  .fields { display: grid; gap: .5rem }
+  .fields > div { display: grid; grid-template-columns: min(38%, 14rem) minmax(0, 1fr); gap: .75rem; align-items: baseline; min-width: 0 }
+  .fields dd, code { font: 1rem/1.5 ui-monospace, monospace }
+  .fields dd { white-space: pre-wrap }
+  .fields [title="Unavailable"], .steps > .task > summary small { color: var(--muted) }
+  .steps > .task > summary small { margin-left: auto; white-space: nowrap }
+  .steps > h3 { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line) }
+  .result-summary, .steps > .blocked { display: block; margin: .75rem 0 1.25rem; font-size: 1rem; color: inherit; max-height: 12rem; overflow: auto }
+  #settings .heading { margin-bottom: .35rem }
+  .cards { margin-top: .75rem; display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr) }
+  .phases { align-items: start }
+  .cards > * { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
+  #settings .cards { margin-top: 1rem; row-gap: 1rem }
+  #settings .cards > div { padding: .9rem 1rem }
+  #settings h3 { margin-bottom: .75rem }
+  #settings .fields > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+  #settings .definitions .fields > div { grid-template-columns: minmax(0, 1fr); gap: .125rem }
   article + article::before { content: ""; position: absolute; height: 2rem; width: 1px; background: var(--edge); bottom: 100%; left: 2rem }
+  .phase-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem }
   .phase-title, .workflow > summary { padding: .9rem 1rem }
-  .phase-title h3 { font-size: 1.45rem }
-  small { font-size: .8125rem; color: var(--muted) }
+  small { font-size: .9375rem; color: var(--muted) }
   .workflow, .task { border-top: 1px solid var(--line) }
   summary { display: flex; align-items: baseline; gap: .5rem; cursor: pointer }
   summary::-webkit-details-marker { display: none }
@@ -74,104 +112,188 @@ end %>
   details[open] > summary { background: light-dark(#fffef6, #22221f) }
   summary:hover, .theme:hover { background: light-dark(#f1f2f4, #232730) }
   .workflow > summary small { margin-left: auto; flex: none; text-align: right }
-  .contents { padding: 0 1rem .5rem }
-  .task summary { padding: .65rem .25rem; font-size: .92rem }
+  .contents { padding: 0 .75rem .5rem }
+  .task summary { padding: .6rem .25rem; font-size: 1rem }
   .task small { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin-top: .2rem }
-  .contents dl { display: grid; gap: .55rem; margin: .75rem 0 }
-  .evidence { white-space: pre-wrap; font: .85rem/1.5 ui-monospace, monospace; margin: .75rem 0 }
-  .contents dd { font-size: .8125rem; white-space: pre-wrap }
-  .task dl { padding-left: 1rem }
+  .contents dl { display: grid; gap: .3rem 1rem; margin: .5rem 0 }
+  pre { margin: .5rem 0; padding: .75rem; border: 1px solid var(--line); border-radius: .35rem;
+    background: light-dark(#f6f7f9, #111317); font: .9375rem/1.5 ui-monospace, monospace;
+    white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; max-height: 48vh; overflow: auto }
+  form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0; padding: .75rem;
+    border: 1px solid var(--line); border-radius: .4rem; background: light-dark(#f5f8fc, #18212f); font: 1rem/1.4 system-ui }
+  form > div { min-width: 0 }
+  form label { min-width: 0; flex: 1 1 26rem }
+  input[name="commit"] { box-sizing: border-box; width: 100%; padding: .5rem; border: 1px solid var(--edge);
+    border-radius: .3rem; background: var(--surface); color: inherit; font: .9375rem ui-monospace, monospace }
+  button { margin-left: auto; padding: .55rem 1rem; min-height: 2.75rem; border: 0; border-radius: .35rem;
+    background: light-dark(#174c98, #a5c9ff); color: light-dark(white, #112344); font: 600 1rem system-ui; cursor: pointer }
+  button:hover { filter: brightness(1.12) }
+  button:focus-visible { outline-color: var(--edge) }
   h4 { margin: .6rem 0; font-size: .9rem }
-  .plan-list { margin: 0; padding: 0; list-style: none }
-  .plan-list a { display: grid; grid-template-columns: minmax(11rem, 1fr) 3fr auto; gap: .75rem; align-items: center; padding: .8rem .5rem; border-top: 1px solid var(--line); color: inherit; text-decoration: none; font-size: .92rem }
-  .plan-list a:hover, .plan-list a:focus-visible { background: light-dark(#fffef6, #22221f) }
-  .plan-list a::after { content: "›"; color: var(--muted); font-size: 1.15rem }
-  .plan-list span { color: var(--muted) }
-  .plan-list small, .blocked { background: light-dark(#fff2d6, #392e1b); color: light-dark(#784a02, #ffdb9c); padding: .12rem .45rem; border-radius: .25rem }
-  .plan-list small { display: inline-block; margin-left: .5rem; font-weight: normal }
+  .catalog h3 { margin: 1.5rem 0 .5rem }
+  .catalog ul { list-style: none; margin: 0; padding: 0 }
+  .catalog li { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem; padding: .75rem 0; border-top: 1px solid var(--line) }
+  .catalog a { color: inherit; text-underline-offset: .2em }
+  .catalog .requirements { color: var(--muted); font-size: .95rem }
+  .catalog .requirements a { display: inline-block }
+  .history { overflow-x: auto }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums }
+  thead { color: var(--muted) }
+  th, td { padding: .6rem .5rem; border-bottom: 1px solid var(--line); white-space: nowrap }
+  th { font-weight: 600 }
+  .blocked { background: light-dark(#fff2d6, #392e1b); color: light-dark(#784a02, #ffdb9c); padding: .12rem .45rem; border-radius: .25rem }
   .preview a, .back { color: inherit; text-underline-offset: .2em }
   .preview .heading { margin-top: .8rem }
   .preview .goal { color: inherit; font-size: 1rem; margin-bottom: 1rem }
   .preview .blocked { margin-top: 1rem; padding: .65rem .85rem }
   .checks { margin-top: 1rem; font-size: .92rem }
   .checks li + li { margin-top: .5rem }
-  .steps .task summary { padding: .9rem .25rem }
-  .steps .task small { font-size: .875rem }
-  .steps dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .85rem 1.5rem }
-  .steps dd { overflow-wrap: anywhere }
+  .run p, .plan-tasks p, .run .checks, .plan-tasks pre { font-size: 1rem }
+  .run .heading { margin: .4rem 0 .35rem }
+  .plan-tasks .heading { margin-bottom: .5rem }
+  .step-line > span:first-child { font-size: 1rem }
+  .step-line > span:first-child strong { font-size: 1.125rem }
+  .step .fields dt { font-size: 1rem }
+  .latest { margin-top: .6rem; color: inherit }
+  .findings summary, .run .checks { margin-top: .5rem; font-weight: 600 }
+  .state { padding: .2rem .6rem; border-radius: .3rem; background: light-dark(#f1f2f4, #232730) }
+  .run .state[data-status="Running"], .step[data-ready="true"] .state { background: light-dark(#174c98, #a5c9ff); color: light-dark(white, #112344) }
+  .run .state[data-status="Correction ready"], .step[data-ready="true"] { background: light-dark(#fff2d6, #392e1b) }
+  .step { padding: .75rem; min-width: 0; scroll-margin-top: 1rem }
+  .step[data-ready="true"] { border-inline-start: .25rem solid light-dark(#784a02, #ffdb9c) }
+  .step-line { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: .4rem 1rem }
+  .step-line strong { font-size: 1.0625rem }
+  .step-line .state { grid-column: 4; justify-self: end; font-size: 1rem }
+  .step a { color: inherit; text-underline-offset: .2em }
+  .step form { background: none; border: 0; padding: 0; margin-bottom: 0 }
+  .step form p { color: inherit }
+  .step > .blocked { display: inline-block; margin-top: .4rem }
+  .step .fields { margin: .75rem 0; gap: .35rem }
+  .step .fields > div { grid-template-columns: min(30%, 12rem) minmax(0, 1fr) }
+  .step > details:not([open]) > summary { padding-bottom: 0 }
+  @media (max-width: 54rem) {
+    .step-line { display: flex; flex-wrap: wrap }
+    .step-line > :first-child { flex-basis: 100% }
+  }
+  .default-commit { display: none }
+  .steps h3 { margin: .5rem 0 }
+  .steps .task > details > summary { font-weight: 600; color: light-dark(#174c98, #a5c9ff) }
   @media (min-width: 62rem) {
-    .phases:not(:has(article:nth-child(4))) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
+    .cards:not(:has(> :nth-child(4))) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
     .phases:not(:has(article:nth-child(4))) article + article::before { width: 2rem; height: 1px; inset: 2rem 100% auto auto }
   }
-  @media (max-width: 65rem) {
-    h1 { width: 100% }
-    nav { gap: .5rem }
-    .controls { margin-left: auto }
+  @media (max-width: 54rem) {
+    .groups { grid-template-columns: minmax(0, 1fr) }
+    .groups .fields > div { grid-template-columns: min(38%, 14rem) minmax(0, 1fr) }
   }
   @media (max-width: 40rem) {
-    .settings { grid-template-columns: 1fr; gap: .25rem }
+    .fields > div { column-gap: .5rem }
     dl { margin-bottom: .5rem }
-    nav a { flex: 1 0 auto; padding: .45rem .4rem; text-align: center }
-    .plan-list a { grid-template-columns: 1fr auto; gap: .2rem .5rem }
-    .plan-list span { grid-row: 2 }
-    .plan-list a::after { grid-area: 1 / 2 / 3 / 3 }
-    .steps .contents { padding: 0 }
+    nav { gap: .4rem }
+    nav a { padding: .45rem .4rem; text-align: center }
+    nav .project { max-width: 40% }
+    .catalog li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem }
+    .catalog li > div:first-child { grid-column: 1 / -1 }
+    form button { width: 100% }
+    .default-commit { display: block }
+    .preview dl > div { min-width: 0 }
   }
   @media (max-width: 30rem) {
-    .controls { width: 100% }
+    nav h1 { flex: 1 0 45% }
+    nav .project { margin: 0 }
+    .theme { margin-left: auto }
   }
 </style>
+<% settings = match?({:settings, _}, view) %>
 <header>
-  <nav aria-label="Project status">
-    <h1>
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+  <nav aria-label="Main">
+    <h1><a href="/" aria-label="Agent Talk: Project Status">
+      <svg width="26" height="26" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
         <path d="M1 3h19v12H9l-5 5v-5H1zM22 9h5v12h-3v5l-5-5h-8v-4h11z"/>
-      </svg><%= title %>
-    </h1>
-    <a href="<%= if view, do: "/status" %>#settings">Settings</a>
-    <a href="<%= if view, do: "/status" %>#phases">Phases</a>
-    <a href="/plans"<%= if match?({kind, _} when kind in [:catalog, :preview, :error], view), do: ~s( aria-current="page") %>>Execution plans</a>
-    <a href="/attempts"<%= if match?({:history, _}, view), do: ~s( aria-current="page") %>>Attempt history</a>
-    <div class="controls">
-      <span class="project">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <path d="M2 5h8l2 3h10v12H2z"/>
-        </svg><%= html_escape(Path.basename(project.root)) %>
-      </span>
-      <label class="theme" title="Switch theme">
-        <input type="checkbox" aria-label="Override system theme">
-        <span class="light">Light</span><span class="dark">Dark</span>
-      </label>
-    </div>
+      </svg>Agent Talk
+    </a></h1>
+    <% project_name = escaped(Path.basename(project.root)) %>
+    <button class="project" popovertarget="project-menu" title="<%= escaped(project.root) %>" aria-label="Project: <%= project_name %>"><span><%= project_name %></span></button>
+    <div id="project-menu" popover><span aria-current="true"><span aria-hidden="true">✓</span> <%= project_name %></span></div>
+    <a href="/ui/plans"<%= unless settings, do: ~s( aria-current="page") %>>Progress</a>
+    <a href="/ui"<%= if settings, do: ~s( aria-current="page") %>>Settings</a>
+    <label class="theme" title="Switch light or dark theme">
+      <input type="checkbox" aria-label="Override system theme">
+      <svg class="light" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+      <svg class="dark" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+    </label>
   </nav>
+  <%= unless settings do %>
+    <% history = match?({kind, _} when kind in [:history, :attempt], view) %>
+    <nav class="subnav" aria-label="Progress">
+      <a href="/ui/plans"<%= unless history, do: ~s( aria-current="page") %>>Execution plans</a>
+      <a href="/ui/attempts"<%= if history, do: ~s( aria-current="page") %>>Attempt history</a>
+    </nav>
+  <% end %>
 </header>
 <main>
-<% render_fields = fn values -> %>
-  <dl>
-    <%= for {key, value} <- Enum.sort(values) do %>
+<% fields = fn values, group -> %>
+  <dl class="fields">
+    <%= for {key, value} <- if(is_map(values), do: Enum.sort(values), else: values) do %>
+      <% name = to_string(key) %>
       <div>
-        <dt><%= html_escape(label(key)) %></dt>
-        <dd><%= html_escape(setting(key, value)) %></dd>
+        <dt><%= html_escape(label(name)) %></dt>
+        <%= cond do %>
+        <% is_nil(value) -> %>
+          <dd><span title="Unavailable" aria-label="Unavailable">—</span></dd>
+        <% group == "definitions" and is_binary(value) -> %>
+          <dd><span title="<%= escaped(value) %>"><%= escaped(Path.basename(value)) %></span></dd>
+        <% key == :elapsed -> %>
+          <dd><span title="<%= value %> ms"><%= duration(value) %></span></dd>
+        <% true -> %>
+          <dd><%= escaped(setting(name, value)) %></dd>
+        <% end %>
       </div>
     <% end %>
   </dl>
 <% end %>
+<% render_fields = fn values -> fields.(values, nil) end %>
 <%= case view do %>
 <% {:history, attempts} -> %>
   <%= history_view(attempts) %>
 <% {:attempt, attempt} -> %>
   <%= attempt_view(attempt, render_fields) %>
-<% nil -> %>
+<% {:settings, {phase, name, workflows}} -> %>
+  <section>
+    <div class="trail">
+      <a href="/ui">Project settings</a> / <a href="/ui#phases">Phases</a> /
+      <%= if name do %>
+        <a href="<%= phase_link(phase) %>"><%= escaped(phase) %></a> /
+        <h2>Workflow: <%= escaped(name) %></h2>
+      <% else %>
+        <h2>Phase: <%= escaped(phase) %></h2>
+      <% end %>
+    </div>
+    <%= if name do %>
+      <%= workflow_view(project, hd(workflows), render_fields) %>
+    <% else %>
+      <h3>Workflows</h3>
+      <%= for {workflow, _, steps, recovery} <- workflows do %>
+        <a class="drill workflow" href="<%= phase_link(phase, workflow) %>">
+          <strong><%= escaped(workflow) %></strong>
+          <small><%= length(steps) %> <%= if length(steps) == 1, do: "task", else: "tasks" %><%= if recovery != [], do: " + #{length(recovery)} recovery" %></small>
+        </a>
+      <% end %>
+    <% end %>
+  </section>
+<% {:settings, :all} -> %>
 <section id="settings">
   <div class="heading">
     <h2>Project settings</h2>
-    <p>Version: <%= escaped(Application.spec(:agent_talk, :vsn)) %></p>
-    <p><%= html_escape(project.root) %></p>
+    <p>Agent Talk Version: <%= escaped(Application.spec(:agent_talk, :vsn)) %></p>
   </div>
-  <div class="settings">
+  <p>Config: <code><%= escaped(Path.expand("agent-talk.toml", project.root)) %></code></p>
+  <div class="cards">
     <%= for group <- ~w(defaults execution definitions), values = project.settings[group] do %>
-      <h3><%= String.capitalize(group) %></h3>
-      <%= render_fields.(values) %>
+      <div class="<%= group %>">
+        <h3><%= String.capitalize(group) %></h3>
+        <%= fields.(values, group) %>
+      </div>
     <% end %>
   </div>
 </section>
@@ -180,47 +302,21 @@ end %>
     <h2>Phases</h2>
     <p><%= html_escape(project.counts) %></p>
   </div>
-  <div class="phases">
+  <p>Expand a workflow to inspect its tasks and available commands.</p>
+  <div class="cards phases">
     <%= for {phase, workflows} <- project.phases do %>
       <article>
         <div class="phase-title">
           <h3>Phase: <%= html_escape(phase) %></h3>
           <small><%= length(workflows) %> <%= if length(workflows) == 1, do: "workflow", else: "workflows" %></small>
         </div>
-        <%= for {name, settings, steps, recovery} <- workflows do %>
+        <%= for {name, _, steps, recovery} = workflow <- workflows do %>
           <details class="workflow">
             <summary>
               <span>Workflow: <strong><%= html_escape(name) %></strong></span>
               <small><%= length(steps) %> <%= if length(steps) == 1, do: "task", else: "tasks" %><%= if recovery != [], do: " + #{length(recovery)} recovery" %></small>
             </summary>
-            <div class="contents">
-              <%= if map_size(settings) > 0, do: render_fields.(settings) %>
-              <%= for {heading, tasks} <- [{nil, steps}, {"Recovery only", recovery}], tasks != [] do %>
-                <%= if heading do %><h4><%= heading %></h4><% end %>
-                <%= for {task, executor, target, values} <- tasks do %>
-                  <details class="task">
-                    <summary>
-                      <span>Task: <strong><%= html_escape(task) %></strong>
-                        <small>
-                          <span>Executor: <%= html_escape(executor) %></span>
-                          <span>On failure: <%= html_escape(target || "None") %></span>
-                        </small>
-                      </span>
-                    </summary>
-                    <%= render_fields.(values) %>
-                    <% ready = is_nil(heading) and AgentTalk.Plan.ready?(steps, task) %>
-                    <%= if digest = ready && AgentTalk.Command.preview(project, name, task) do %>
-                      <form method="post" action="/run">
-                        <input type="hidden" name="workflow" value="<%= html_escape(name) %>">
-                        <input type="hidden" name="task" value="<%= html_escape(task) %>">
-                        <input type="hidden" name="preview" value="<%= digest %>">
-                        <button type="submit">Run task</button>
-                      </form>
-                    <% end %>
-                  </details>
-                <% end %>
-              <% end %>
-            </div>
+            <%= workflow_view(project, workflow, render_fields) %>
           </details>
         <% end %>
       </article>

@@ -20,21 +20,42 @@ defmodule AgentTalk.HistoryPageTest do
       run = History.start_plan!(root, plan)
 
       result = fn ->
-        %{status: "completed", verdict: "ERR", ms: 1, trace: "<trace>", diff: <<255>>}
+        %{
+          status: "completed",
+          verdict: "ERR",
+          ms: 384_937,
+          input_tokens: 36_420,
+          output: "ERR\n<summary>",
+          approval_wait_ms: 0,
+          trace: "<trace>",
+          diff: <<255>>
+        }
       end
 
       id = History.record_plan!(root, run, "w", "t", %{}, result)
 
       retry =
-        History.record_plan!(root, run, "w", "t", %{trigger: id, prompts: ["<prompt>"]}, result)
+        History.record_plan!(
+          root,
+          run,
+          "w",
+          "t",
+          %{trigger: id, prompts: ["<prompt>"], assembled: "input"},
+          result
+        )
 
       html = get("/attempts/#{retry}").resp_body
 
       for value <- ~w(demo revision stack source trace prompt),
           do: assert(html =~ "&lt;#{value}&gt;")
 
-      assert html =~ ~s(href="/attempts/#{id}")
+      assert html =~ ~s(href="/ui/attempts/#{id}")
       assert html =~ "Binary data"
+      assert html =~ ~s(<p class="result-summary">ERR &lt;summary&gt;</p>)
+      assert html =~ ~s(title="384937 ms">6m 24s</span>)
+      assert html =~ "<dd>36,420</dd>"
+      assert html =~ ~r|<dt>Approval wait \[ms\]</dt>\s*<dd>0</dd>|
+      assert html =~ "<pre><code>&lt;revision&gt;</code></pre>"
     end)
   end
 
@@ -70,7 +91,7 @@ defmodule AgentTalk.HistoryPageTest do
       html = get("/attempts/1").resp_body
       assert String.valid?(html) and not String.contains?(html, <<0>>)
       assert html =~ "&lt;script&gt;" and html =~ "&lt;file&gt;" and html =~ "&lt;reason&gt;"
-      assert html =~ "<details" and html =~ ~s(href="/attempts")
+      assert html =~ "<details" and html =~ ~s(href="/ui/attempts")
     end)
   end
 end

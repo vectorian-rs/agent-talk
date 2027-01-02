@@ -33,6 +33,7 @@ defmodule AgentTalk.HistoryTest do
 
     :ok = DB.close(db)
     assert [%{id: 12}] = History.list(root)
+    assert History.plan_activity(root) == %{}
 
     assert %{run: 8, output: "{}", code: 7, plan: nil, input_tokens: nil} =
              old = History.get(root, 12)
@@ -168,5 +169,20 @@ defmodule AgentTalk.HistoryTest do
       end)
 
     assert %{count: 3, trigger: ^check} = History.get(root, third)
+    assert History.plan_activity(root) == %{}
+
+    local = %{plan | project: root}
+
+    for _ <- 1..2 do
+      id = History.start_plan!(root, local)
+
+      History.record_plan!(root, id, "build", "write", %{}, fn ->
+        assert %{{"mvp", "story"} => %{run: ^id, status: "running"}} = History.plan_activity(root)
+        result
+      end)
+    end
+
+    assert %{{"mvp", "story"} => %{runs: 2, attempts: 2, status: "completed"}} =
+             History.plan_activity(root)
   end
 end

@@ -20,15 +20,17 @@ defmodule AgentTalk.PlansPageTest do
   end
 
   test "from project status to the plan, its prerequisite and a blocker" do
-    assert get("/status") =~ ~s(href="/plans">Execution plans)
+    assert get("/status") =~ ~s(href="/ui/plans">Progress)
     catalog = get("/plans")
     assert catalog =~ "Spec: mvp"
-    assert catalog =~ ~s(href="/plans?spec=mvp&amp;plan=plan-preview")
-    assert catalog =~ "review-artifacts<small>Blocked</small>"
+    assert catalog =~ ~s(href="/ui/plans?spec=mvp&amp;plan=plan-preview")
+    assert catalog =~ "Blocked: Decide which Markdown is accepted"
+    assert catalog =~ "With prerequisites"
+    assert catalog =~ ~s(href="/ui/plans" aria-current="page">Execution plans)
 
     page = get("/plans?spec=mvp&plan=plan-preview")
     assert page =~ "Plan: plan-preview"
-    assert page =~ ~s(href="/plans?spec=mvp&amp;plan=project-status")
+    assert page =~ ~s(href="/ui/plans?spec=mvp&amp;plan=project-status")
     assert page =~ "Acceptance checks"
 
     assert page =~
@@ -38,7 +40,7 @@ defmodule AgentTalk.PlansPageTest do
     assert page =~ "On failure: develop.implement"
     assert page =~ "mise run verify"
     assert page =~ ~r/SHA-256: [a-f0-9]{64}/
-    assert page =~ ~s(href="/plans">← All execution plans)
+    assert page =~ ~s(href="/ui/plans">← All execution plans)
     assert get("/plans?spec=mvp&plan=review-artifacts") =~ "Decide which Markdown is accepted"
     assert Server.call(Plug.Test.conn(:post, "/plans"), []).status == 404
   end
@@ -72,7 +74,9 @@ defmodule AgentTalk.PlansPageTest do
       page = get(url)
       assert page == get(url)
       [_, agent, command, review] = String.split(page, "Task: <strong>")
-      assert agent =~ "Preview input"
+      assert agent =~ ~r/Awaiting approval.*Run task.*Task details.*Preview input/s
+      refute command =~ "Run task"
+      refute review =~ "Run task"
       assert agent =~ "Input manifest"
       assert agent =~ ~r/<pre.*&lt;script&gt;.*## Assignment.*## Result.*<\/pre>/s
       refute page =~ "<script>"

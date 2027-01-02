@@ -107,7 +107,7 @@ defmodule AgentTalk.AttemptTest do
 
   defp rendered_confirmation do
     page = get("/plans?spec=demo&plan=demo").resp_body
-    [form] = Regex.run(~r/<form method="post" action="\/run">.*?<\/form>/s, page)
+    [form] = Regex.run(~r/<form method="post" action="\/ui\/run">.*?<\/form>/s, page)
 
     for [_, key, value] <- Regex.scan(~r/<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"/, form),
         do: {key, value}
@@ -448,8 +448,21 @@ defmodule AgentTalk.AttemptTest do
       assert post(verify).status == 303
       failure = History.get(root, 2)
       assert failure.code == 2 and failure.verdict == "ERR"
+      catalog = get("/plans").resp_body
+      assert catalog =~ "Last attempt failed"
+      assert catalog =~ "1 run · 2 attempts"
+      assert catalog =~ ~s(href="/ui/plans?spec=demo&amp;plan=demo&amp;run=1")
+      assert catalog =~ ~s(href="/ui/attempts/2")
+      refute catalog =~ "<form"
       page = get(@progress).resp_body
       assert page =~ "Retry with findings" and page =~ "Missing &lt;version&gt;"
+      assert page =~ ~r/Plan run #1.*Correction ready.*Findings from attempt #2.*Tasks</s
+
+      assert page =~
+               ~r/id="next" data-ready="true".*Awaiting approval.*Retry with findings.*Task details/s
+
+      assert page =~ ~r/Task: <strong>build.verify.*Attempt #2 · ERR.*Failed/s
+      assert length(Regex.scan(~r/ data-ready="true"/, page)) == 1
       assert post(next_form(@id)).status == 303
       correction = History.get(root, 3)
       assert correction.trigger == 2 and correction.feedback == failure.output
@@ -472,12 +485,16 @@ defmodule AgentTalk.AttemptTest do
       assert post(next_form("build.review-code")).status == 303
       done = get(@progress).resp_body
       assert done =~ "Workflow complete"
+      refute done =~ "Awaiting approval"
       refute done =~ "<form"
       attempts = Enum.map(1..8, &History.get(root, &1))
       assert Enum.map(attempts, & &1.count) == [1, 1, 2, 2, 1, 3, 3, 2]
       assert Enum.map(attempts, & &1.verdict) == ~w(OK ERR OK OK ERR OK OK OK)
       assert Enum.all?(attempts, &(&1.run == 1 and &1.plan.run == 1 and &1.worktree == root))
       assert length(History.list(root)) == 8
+      catalog = get("/plans").resp_body
+      assert catalog =~ "1 run · 8 attempts"
+      refute catalog =~ "Last attempt failed"
     end)
   end
 
@@ -567,8 +584,11 @@ defmodule AgentTalk.AttemptTest do
           assert html =~ ~r|<dt>Currency</dt>\s*<dd>USD</dd>|
         else
           assert {cost, currency} == {nil, nil}
-          assert html =~ ~r|<dt>Cost</dt>\s*<dd>Unavailable</dd>|
-          assert html =~ ~r|<dt>Currency</dt>\s*<dd>Unavailable</dd>|
+
+          for field <- ~w(Cost Currency) do
+            assert html =~
+                     ~r|<dt>#{field}</dt>\s*<dd><span title="Unavailable" aria-label="Unavailable">—</span></dd>|
+          end
         end
       end
     end)

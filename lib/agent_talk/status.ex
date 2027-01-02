@@ -14,62 +14,80 @@ defmodule AgentTalk.Status do
     :render_fields
   ])
 
+  EEx.function_from_file(:defp, :workflow_view, Path.join(__DIR__, "workflow.html.eex"), [
+    :project,
+    :workflow,
+    :render_fields
+  ])
+
   EEx.function_from_file(:defp, :history_view, Path.join(__DIR__, "history.html.eex"), [:attempts])
 
   def history(root, attempts), do: page(%{root: root}, {:history, attempts})
   def attempt(root, attempt), do: page(%{root: root}, {:attempt, attempt})
-  def html(project), do: page(project, nil)
+  def html(project, selection \\ :all)
+  def html(project, :all), do: page(project, {:settings, :all})
+
+  def html(project, {phase, name}) do
+    with {_, workflows} <- List.keyfind(project.phases, phase, 0),
+         selected when selected != [] <-
+           Enum.filter(workflows, &(is_nil(name) or elem(&1, 0) == name)) do
+      page(project, {:settings, {phase, name, selected}})
+    else
+      _ -> nil
+    end
+  end
+
   def plans(root, view), do: page(%{root: root}, view)
 
-  defp duration(nil), do: "Unavailable"
+  defp duration(nil), do: "—"
+  defp duration(ms) when ms >= 60_000, do: "#{div(ms, 60_000)}m #{div(rem(ms, 60_000), 1000)}s"
+  defp duration(ms) when ms >= 1000, do: "#{div(ms, 1000)}s"
   defp duration(ms), do: "#{ms} ms"
 
   defp printable(bytes), do: bytes |> String.replace_invalid() |> String.replace(<<0>>, "�")
   defp escaped(value), do: value |> to_string() |> printable() |> html_escape()
 
-  defp result_fields(a) do
-    fields = [
-      workflow_run: a.run,
-      workflow_start: a.start,
-      worktree: a.worktree,
-      attempt: a.count,
-      attempt_start: a.time,
+  defp result_groups(a) do
+    execution = [
       status: a.status,
-      command: a.command,
       exit_code: a.code,
-      elapsed: duration(a.ms),
-      reason: a.reason,
+      elapsed: a.ms,
+      approval_wait_ms: a.approval_wait_ms
+    ]
+
+    usage = [
       input_tokens: a.input_tokens,
       output_tokens: a.output_tokens,
       tool_calls: a.tool_calls,
       cost: a.cost,
-      currency: a.currency,
-      approval_wait_ms: a.approval_wait_ms
+      currency: a.currency
     ]
 
-    plan_fields =
-      if p = a.plan do
-        [project: p.project, spec: p.spec, plan: p.id, plan_run: p.run, plan_start: p.start]
-      else
-        []
-      end
+    workflow = [
+      workflow_run: a.run,
+      attempt: a.count,
+      workflow_start: a.start,
+      attempt_start: a.time
+    ]
 
-    fields =
-      if a.assembled && a.output do
-        summary =
-          a.output
-          |> String.replace(~r/\A(OK|ERR)\r?\n/, "\\1 ")
-          |> String.split("\n", parts: 2)
-          |> hd()
+    plan = if p = a.plan, do: [spec: p.spec, plan: p.id, plan_run: p.run, plan_start: p.start]
+    environment = [worktree: a.worktree, project: a.plan && a.plan.project, command: a.command]
 
-        Keyword.put(fields, :summary, summary)
-      else
-        fields
-      end
+    [
+      {"Execution", execution},
+      {"Usage", usage},
+      {"Workflow", workflow},
+      {"Plan", plan},
+      {"Environment", Enum.reject(environment, &is_nil(elem(&1, 1)))}
+    ]
+  end
 
-    for {key, v} <- fields ++ plan_fields do
-      name = Atom.to_string(key)
-      {name, printable(setting(name, v || "Unavailable"))}
+  defp result_summary(a) do
+    if a.assembled && a.output do
+      a.output
+      |> String.replace(~r/\A(OK|ERR)\r?\n/, "\\1 ")
+      |> String.split("\n", parts: 2)
+      |> hd()
     end
   end
 
@@ -105,7 +123,55 @@ defmodule AgentTalk.Status do
       ] ++ files
   end
 
-  defp plan_link(spec, id), do: html_escape("/plans?" <> URI.encode_query(spec: spec, plan: id))
+  defp plan_groups(spec, plans, activity) do
+    groups =
+      Enum.group_by(plans, fn plan ->
+        case activity[{spec, plan["id"]}] do
+          %{status: "running"} ->
+            "Running"
+
+          %{verdict: "ERR"} ->
+            "Last attempt failed"
+
+          %{} ->
+            "Recorded runs"
+
+          nil ->
+            cond do
+              plan["blocked_by"] not in [nil, []] -> "Blocked"
+              plan["depends_on"] not in [nil, []] -> "With prerequisites"
+              true -> "No prerequisites"
+            end
+        end
+      end)
+
+    for title <- [
+          "Running",
+          "Last attempt failed",
+          "Recorded runs",
+          "No prerequisites",
+          "With prerequisites",
+          "Blocked"
+        ],
+        entries = groups[title],
+        do: {title, entries}
+  end
+
+  defp phase_link(phase, workflow \\ nil) do
+    params = if workflow, do: [phase: phase, workflow: workflow], else: [phase: phase]
+    html_escape("/ui/phases?" <> URI.encode_query(params))
+  end
+
+  defp plan_link(spec, id),
+    do: html_escape("/ui/plans?" <> URI.encode_query(spec: spec, plan: id))
+
+  defp task_state(_, %{verdict: nil}, _), do: "Running"
+  defp task_state(_, %{verdict: "ERR"}, _), do: "Failed"
+  defp task_state(_, %{verdict: "OK"}, _), do: "Last attempt passed"
+  defp task_state(_, _, %{"recovery" => true}), do: "Recovery only"
+  defp task_state(%{status: "Running"}, _, _), do: "Waiting"
+  defp task_state(%{next: nil}, _, _), do: "Not run"
+  defp task_state(_, _, _), do: "Blocked"
 
   defp plan_fields(task) do
     fields = Map.drop(task, ~w(phase workflow executor recovery depends_on on_failure))
@@ -139,8 +205,13 @@ defmodule AgentTalk.Status do
     end)
   end
 
+  defp label("timeout_seconds"), do: "Timeout [s]"
+  defp label("approval_wait_ms"), do: "Approval wait [ms]"
   defp label("files"), do: "Input files"
   defp label(key), do: key |> String.replace("_", " ") |> String.capitalize()
+
+  defp setting(key, n) when key in ~w(input_tokens output_tokens tool_calls) and is_integer(n),
+    do: String.replace(Integer.to_string(n), ~r/(?<=[0-9])(?=([0-9]{3})+$)/, ",")
 
   defp setting(_, []), do: "None"
   defp setting("command", args) when is_list(args), do: Enum.join(args, " ")

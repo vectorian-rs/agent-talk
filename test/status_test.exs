@@ -8,6 +8,40 @@ defmodule AgentTalk.StatusTest do
     Plug.Test.conn(:get, "http://localhost/status") |> Server.call([])
   end
 
+  test "project home lists collapsed workflows by phase without starting a task", %{
+    tmp_dir: root
+  } do
+    Fixture.copy(root)
+
+    File.cd!(root, fn ->
+      File.write!("mise.toml", "[tasks.verify]\nrun='echo checked'")
+      get = fn path -> Plug.Test.conn(:get, "http://localhost" <> path) |> Server.call([]) end
+      assert %{status: 302} = redirect = get.("/")
+      assert Plug.Conn.get_resp_header(redirect, "location") == ["/ui"]
+      home = get.("/ui").resp_body
+      assert home =~ ~s(href="/" aria-label="Agent Talk: Project Status")
+      assert home =~ "Project settings"
+      assert home =~ "Config: <code>#{Path.join(root, "agent-talk.toml")}</code>"
+      assert home == get.("/status").resp_body
+      assert length(Regex.scan(~r/<details class="workflow">/, home)) == 7
+      assert home =~ ~r/Phase: build.*Workflow: <strong>develop.*Workflow: <strong>integrate/s
+      refute home =~ ~s(href="/ui/phases?)
+      refute home =~ ~s(<details class="workflow" open)
+      phase = get.("/ui/phases?phase=build").resp_body
+      assert phase =~ "phase=build&amp;workflow=integrate"
+      refute phase =~ "<form"
+      workflow = get.("/ui/phases?phase=build&workflow=integrate").resp_body
+      assert workflow =~ ~s(action="/ui/run")
+      assert workflow =~ "integrate.verify"
+      refute workflow =~ "review-code"
+      assert get.("/ui/phases?phase=deploy&workflow=integrate").status == 404
+      assert get.("/ui/phases?phase=unknown").status == 404
+      assert get.("/ui/api/version").status == 404
+      assert get.("/api/ui").status == 404
+      refute File.exists?(".agent-talk.sqlite3")
+    end)
+  end
+
   defp text, do: capture_io(fn -> Mix.Tasks.AgentTalk.Status.run([]) end)
 
   test "both views reload just the three TOMLs and escape configuration in HTML", %{tmp_dir: root} do
@@ -15,17 +49,28 @@ defmodule AgentTalk.StatusTest do
 
     File.cd!(root, fn ->
       assert %{status: 200, resp_body: html} = get_status()
-      assert html =~ ~r/<h1>.*Agent Talk: Project Status.*<\/h1>/s
+      assert html =~ "<title>Agent Talk: Project Status</title>"
       assert html =~ ~s(<input type="checkbox" aria-label="Override system theme">)
-      assert html =~ ~s(<span class="light">Light</span><span class="dark">Dark</span>)
+      assert html =~ ~s(<svg class="light")
+      assert html =~ ~s(<svg class="dark")
+      assert html =~ ~s(popovertarget="project-menu" title="#{root}")
+
+      assert html =~
+               ~s(aria-label="Project: #{Path.basename(root)}"><span>#{Path.basename(root)}</span>)
+
+      assert html =~ ~s(aria-hidden="true">✓</span> #{Path.basename(root)}</span></div>)
+      refute html =~ "This server shows one worktree"
+      assert html =~ ~s(href="/ui" aria-current="page">Settings)
       assert length(Regex.scan(~r/<article>/, html)) == 3
       assert length(Regex.scan(~r/<details class="workflow">/, html)) == 7
       [visible, _] = String.split(html, "<details", parts: 2)
       assert visible =~ "<h2>Project settings</h2>"
       assert visible =~ "<dd>gpt-6.3-astra</dd>"
       assert visible =~ ~r/<dt>Max concurrent tasks<\/dt>\s*<dd>3<\/dd>/
-      assert visible =~ pins["workflows"]
-      assert visible =~ pins["tasks"]
+
+      for path <- [pins["workflows"], pins["tasks"]] do
+        assert visible =~ ~s(<span title="#{path}">#{Path.basename(path)}</span>)
+      end
 
       cli = text()
       assert cli =~ "max_concurrent_tasks = 3"

@@ -1,0 +1,33 @@
+<% {name, settings, steps, recovery} = workflow %>
+<div class="contents">
+  <%= if map_size(settings) > 0, do: render_fields.(settings) %>
+  <%= for {heading, tasks} <- [{nil, steps}, {"Recovery only", recovery}], tasks != [] do %>
+    <%= if heading do %><h4><%= heading %></h4><% end %>
+    <%= for {task, executor, target, values} <- tasks do %>
+      <details class="task">
+        <summary>
+          <span>Task: <strong><%= html_escape(task) %></strong>
+            <small>
+              <span>Executor: <%= html_escape(executor) %></span>
+              <span>On failure: <%= html_escape(target || "None") %></span>
+            </small>
+          </span>
+        </summary>
+        <%= render_fields.(values) %>
+        <% ready = is_nil(heading) and AgentTalk.Plan.ready?(steps, task) %>
+        <%= if digest = ready && AgentTalk.Command.preview(project, name, task) do %>
+          <form method="post" action="/ui/run">
+            <input type="hidden" name="workflow" value="<%= html_escape(name) %>">
+            <input type="hidden" name="task" value="<%= html_escape(task) %>">
+            <input type="hidden" name="preview" value="<%= digest %>">
+            <div>Approve only <strong><%= html_escape(name <> "." <> task) %></strong>
+              <p>Worktree: <code><%= escaped(project.root) %></code></p>
+              <p>This starts one command and records its result.</p>
+            </div>
+            <button type="submit">Run task</button>
+          </form>
+        <% end %>
+      </details>
+    <% end %>
+  <% end %>
+</div>

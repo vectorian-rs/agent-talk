@@ -1,19 +1,26 @@
 <section>
   <div class="heading">
     <h2>Attempt history</h2>
-    <a class="back" href="/status#phases">Project status</a>
+    <p>Most recent first · Local history</p>
   </div>
   <%= if attempts == [] do %>
-    <p>No attempts recorded yet. Run a task from Project status to see its result here.</p>
+    <p>No attempts recorded yet. Approve a task from an <a class="back" href="/ui/plans">execution plan</a> or a named command under <a class="back" href="/ui#phases">Settings → Phases</a>. Each attempt will appear here with its result and evidence.</p>
   <% else %>
-    <ol class="plan-list">
-      <%= for a <- attempts do %>
-        <li><a href="/attempts/<%= escaped(a.id) %>">
-          <strong>#<%= escaped(a.id) %> · <%= escaped(a.workflow <> "." <> a.task) %></strong>
-          <span><%= escaped(a.verdict || "Running") %> · <%= escaped(a.status) %> · <%= escaped(duration(a.ms)) %><br>
-            Workflow run #<%= escaped(a.run) %> · Attempt <%= escaped(a.count) %> · <%= escaped(a.time) %></span>
-        </a></li>
-      <% end %>
-    </ol>
+    <div class="history">
+      <table>
+        <thead><tr><th>Attempt</th><th>Workflow run</th><th>Result</th><th>Elapsed</th><th>Started</th></tr></thead>
+        <tbody>
+          <%= for a <- attempts do %>
+            <tr>
+              <th scope="row"><a class="back" href="/ui/attempts/<%= escaped(a.id) %>">#<%= escaped(a.id) %> · <%= escaped(a.workflow <> "." <> a.task) %></a></th>
+              <td>#<%= a.run %> · Attempt <%= a.count %></td>
+              <td><strong><%= escaped(a.verdict || "Running") %></strong> · <%= escaped(a.status) %></td>
+              <td title="<%= if a.ms, do: "#{a.ms} ms" %>"><%= duration(a.ms) %></td>
+              <td><%= escaped(a.time) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
   <% end %>
 </section>

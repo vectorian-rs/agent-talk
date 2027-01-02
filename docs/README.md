@@ -17,7 +17,7 @@ Open the [operator prompt](../prompts/operator/operate-agent-talk-d7d5e18f8bf7.m
 | “Would different tooling guidance help?” | Investigate with you. Propose a comparison. Stop at an answer unless you ask for a change. | Session notes or a report you request. |
 | “Design a workflow for this check.” | Agree on the behavior, edit and verify the definitions with you, then open a draft PR if authorized. | Git and the PR, not a synthetic attempt. |
 
-**Interface boundary.** Developers use the UI or CLI. The operator uses the local API. All three must show the same server decisions. The browser and [local API](../agent-talk/design/mvp/local-api.md) support supervised execution. The CLI supports status. If the running server lacks the API, open **Plans** or **Attempts** in the browser and share the relevant preview or evidence with the operator. A missing API is not permission to run tasks directly.
+**Interface boundary.** Developers use the UI or CLI. The operator uses the local API. All three must show the same server decisions. The browser and [local API](../agent-talk/design/mvp/local-api.md) support supervised execution. The CLI supports status. If the running server lacks the API, open [Progress](plans.md#inspect-project-progress) → **Execution plans** or **Attempt history** in the browser and share the relevant preview or evidence with the operator. A missing API is not permission to run tasks directly.
 
 ## Configure a project
 

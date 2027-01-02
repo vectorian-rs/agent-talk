@@ -63,7 +63,28 @@ A failure route is not a prerequisite. It can return work to an earlier task. Th
 
 ## One view for the CLI, API and UI
 
-The browser shows the current project, plan previews and attempt history. For an active workflow, open the latest attempt and select **View workflow and next task**.
+### Inspect project progress
+
+A workflow describes what can run. To find out what actually ran, inspect the recorded attempts. Browsing settings, expanding a workflow and previewing a task do not start work.
+
+Open **Settings** at `/ui` to check the full configuration path, runtime version and project defaults. Expand a workflow under its phase to inspect the tasks and commands available in this project.
+
+Use **Progress** to follow work across runs. Two views are available today:
+
+| View | What to inspect |
+| --- | --- |
+| **Execution plans** | Open a plan for its goal, dependencies and task previews. Follow a recorded run to see workflow progress and the next eligible task or blocker. |
+| **Attempt history** | Open an attempt for execution details, agent or command output, recorded changes and other evidence. Inspect the verification attempt for check results. |
+
+For example, an implementation marked `OK` does not establish that verification passed. Open the implementation attempt and select **View workflow and next task**. Check the same run for a verification attempt and its verdict. If none is recorded, verification is unconfirmed. Running the check requires a separate approval.
+
+### Proposed Progress views
+
+**Overview** would bring together currently running tasks, runs awaiting approval, failed executions and recent activity. Each entry should link to the relevant run or attempt. A run belongs under **Awaiting approval** only when the server identifies an eligible next action. A blocked task is not awaiting approval.
+
+**Comparisons** is a future view for comparing results, retries, time and cost across comparable runs. See [evaluation](evaluation.md) for how to select and interpret evidence.
+
+### Follow an approved task
 
 Long tasks can outlast an HTTP request. The browser redirects to the recorded attempt and refreshes it every two seconds while it runs. The [local API](../agent-talk/design/mvp/local-api.md#poll-an-approved-task) returns a UUID so clients can poll without resubmitting. A finished task can still have an `ERR` verdict.
 

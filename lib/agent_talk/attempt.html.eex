@@ -4,20 +4,33 @@
     <%= if p = attempt.plan do %>
       <a class="back" href="<%= plan_link(p.spec, p.id) %>&amp;run=<%= p.run %>">View workflow and next task</a>
     <% end %>
-    <a class="back" href="/attempts">Attempt history</a>
-    <a class="back" href="/status#phases">Project status</a>
+    <a class="back" href="/ui/attempts">Attempt history</a>
+    <a class="back" href="/ui#phases">Project status</a>
   </div>
   <%= if attempt.trigger do %>
-    <a class="back" href="/attempts/<%= escaped(attempt.trigger) %>">Triggered by failure #<%= escaped(attempt.trigger) %></a>
+    <a class="back" href="/ui/attempts/<%= escaped(attempt.trigger) %>">Triggered by failure #<%= escaped(attempt.trigger) %></a>
   <% end %>
-  <div class="contents"><%= render_fields.(result_fields(attempt)) %></div>
+  <%= if summary = result_summary(attempt) do %>
+    <p class="result-summary"><%= escaped(summary) %></p>
+  <% end %>
+  <%= if attempt.reason do %>
+    <p class="blocked">Reason: <%= escaped(attempt.reason) %></p>
+  <% end %>
+  <div class="groups">
+    <%= for {title, fields} <- result_groups(attempt), fields do %>
+      <div class="<%= if title == "Environment", do: "full" %>">
+        <h3><%= title %></h3>
+        <%= render_fields.(fields) %>
+      </div>
+    <% end %>
+  </div>
   <h3>Evidence</h3>
   <%= for {name, bytes, hash} <- evidence(attempt) do %>
     <details class="task">
-      <summary><%= escaped(name) %> · <%= if bytes, do: "#{byte_size(bytes)} bytes", else: "Unavailable" %></summary>
+      <summary><%= escaped(name) %><small><%= if bytes, do: "#{byte_size(bytes)} bytes", else: "Unavailable" %></small></summary>
       <%= if hash do %><small>SHA-256: <%= escaped(hash) %></small><% end %>
       <%= if bytes && printable(bytes) != bytes do %><p>Binary data · invalid text replaced for display only.</p><% end %>
-      <div class="evidence"><%= escaped(bytes || "Unavailable") %></div>
+      <pre><code><%= escaped(bytes || "Unavailable") %></code></pre>
     </details>
   <% end %>
 </section>
