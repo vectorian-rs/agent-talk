@@ -23,7 +23,9 @@ defmodule AgentTalk.HistoryPageTest do
         %{
           status: "completed",
           verdict: "ERR",
-          ms: 1,
+          ms: 384_937,
+          input_tokens: 36_420,
+          output: "ERR\n<summary>",
           approval_wait_ms: 0,
           trace: "<trace>",
           diff: <<255>>
@@ -33,7 +35,14 @@ defmodule AgentTalk.HistoryPageTest do
       id = History.record_plan!(root, run, "w", "t", %{}, result)
 
       retry =
-        History.record_plan!(root, run, "w", "t", %{trigger: id, prompts: ["<prompt>"]}, result)
+        History.record_plan!(
+          root,
+          run,
+          "w",
+          "t",
+          %{trigger: id, prompts: ["<prompt>"], assembled: "input"},
+          result
+        )
 
       html = get("/attempts/#{retry}").resp_body
 
@@ -42,6 +51,9 @@ defmodule AgentTalk.HistoryPageTest do
 
       assert html =~ ~s(href="/attempts/#{id}")
       assert html =~ "Binary data"
+      assert html =~ ~s(<p class="result-summary">ERR &lt;summary&gt;</p>)
+      assert html =~ ~s(title="384937 ms">6m 24s</span>)
+      assert html =~ "<dd>36,420</dd>"
       assert html =~ ~r|<dt>Approval wait \[ms\]</dt>\s*<dd>0</dd>|
       assert html =~ "<pre><code>&lt;revision&gt;</code></pre>"
     end)

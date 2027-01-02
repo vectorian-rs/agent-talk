@@ -21,54 +21,55 @@ defmodule AgentTalk.Status do
   def html(project), do: page(project, nil)
   def plans(root, view), do: page(%{root: root}, view)
 
-  defp duration(nil), do: "Unavailable"
+  defp duration(nil), do: "—"
+  defp duration(ms) when ms >= 60_000, do: "#{div(ms, 60_000)}m #{div(rem(ms, 60_000), 1000)}s"
+  defp duration(ms) when ms >= 1000, do: "#{div(ms, 1000)}s"
   defp duration(ms), do: "#{ms} ms"
 
   defp printable(bytes), do: bytes |> String.replace_invalid() |> String.replace(<<0>>, "�")
   defp escaped(value), do: value |> to_string() |> printable() |> html_escape()
 
-  defp result_fields(a) do
-    fields = [
+  defp result_groups(a) do
+    execution = [
       status: a.status,
       exit_code: a.code,
-      elapsed: duration(a.ms),
-      workflow_run: a.run,
-      attempt: a.count,
-      approval_wait_ms: a.approval_wait_ms,
+      elapsed: a.ms,
+      approval_wait_ms: a.approval_wait_ms
+    ]
+
+    usage = [
       input_tokens: a.input_tokens,
       output_tokens: a.output_tokens,
       tool_calls: a.tool_calls,
       cost: a.cost,
-      currency: a.currency,
-      command: a.command,
-      workflow_start: a.start,
-      attempt_start: a.time,
-      worktree: a.worktree
+      currency: a.currency
     ]
 
-    plan_fields =
-      if p = a.plan do
-        [project: p.project, spec: p.spec, plan: p.id, plan_run: p.run, plan_start: p.start]
-      else
-        []
-      end
+    workflow = [
+      workflow_run: a.run,
+      attempt: a.count,
+      workflow_start: a.start,
+      attempt_start: a.time
+    ]
 
-    fields =
-      if a.assembled && a.output do
-        summary =
-          a.output
-          |> String.replace(~r/\A(OK|ERR)\r?\n/, "\\1 ")
-          |> String.split("\n", parts: 2)
-          |> hd()
+    plan = if p = a.plan, do: [spec: p.spec, plan: p.id, plan_run: p.run, plan_start: p.start]
+    environment = [worktree: a.worktree, project: a.plan && a.plan.project, command: a.command]
 
-        Keyword.put(fields, :summary, summary)
-      else
-        fields
-      end
+    [
+      {"Execution", execution},
+      {"Usage", usage},
+      {"Workflow", workflow},
+      {"Plan", plan},
+      {"Environment", Enum.reject(environment, &is_nil(elem(&1, 1)))}
+    ]
+  end
 
-    for {key, v} <- [reason: a.reason] ++ fields ++ plan_fields do
-      name = Atom.to_string(key)
-      {name, printable(setting(name, v || "Unavailable"))}
+  defp result_summary(a) do
+    if a.assembled && a.output do
+      a.output
+      |> String.replace(~r/\A(OK|ERR)\r?\n/, "\\1 ")
+      |> String.split("\n", parts: 2)
+      |> hd()
     end
   end
 
@@ -138,19 +139,13 @@ defmodule AgentTalk.Status do
     end)
   end
 
-  defp field_class(_, "Unavailable"), do: "missing"
-  defp field_class(key, _) when key in ~w(summary reason), do: "prose"
-
-  defp field_class(key, _)
-       when key in ~w(worktree project command files write_paths prompt additional_prompts prompts),
-       do: "wide path"
-
-  defp field_class(key, _) when key in ~w(attempt_start workflow_start plan_start), do: "wide"
-  defp field_class(_, _), do: ""
-
+  defp label("timeout_seconds"), do: "Timeout [s]"
   defp label("approval_wait_ms"), do: "Approval wait [ms]"
   defp label("files"), do: "Input files"
   defp label(key), do: key |> String.replace("_", " ") |> String.capitalize()
+
+  defp setting(key, n) when key in ~w(input_tokens output_tokens tool_calls) and is_integer(n),
+    do: String.replace(Integer.to_string(n), ~r/(?<=[0-9])(?=([0-9]{3})+$)/, ",")
 
   defp setting(_, []), do: "None"
   defp setting("command", args) when is_list(args), do: Enum.join(args, " ")

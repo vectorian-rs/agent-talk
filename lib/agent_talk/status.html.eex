@@ -33,8 +33,9 @@ end %>
   nav, main { width: min(94%, 78rem); margin: auto }
   nav, h1, .controls, .project, .heading, .phase-title { display: flex; align-items: center; gap: .75rem }
   nav { padding: .6rem 0; flex-wrap: wrap; font-size: .95rem }
-  h1, h2, h3 { margin: 0; font: 400 1.65rem/1.15 Georgia, serif; letter-spacing: -.025em }
-  h1 { margin-right: auto; font-size: clamp(1.3rem, 3vw, 1.8rem) }
+  h1, h2, h3 { margin: 0; font: 600 1.65rem/1.2 system-ui; letter-spacing: -.025em }
+  h1 { margin-right: auto; font-size: 1.25rem }
+  h3 { font-size: 1.15rem; letter-spacing: -.01em }
   svg { flex: none }
   nav a, .project, .theme { padding: .5rem .85rem; border: 1px solid transparent; border-radius: .4rem; color: inherit; text-decoration: none }
   nav a:hover, .project, .theme { border-color: var(--line); background: var(--surface) }
@@ -52,21 +53,22 @@ end %>
   .heading, .phase-title { flex-wrap: wrap; justify-content: space-between }
   .heading { margin-bottom: 1rem }
   p { color: var(--muted); font-size: .95rem; margin: 0 }
-  .settings { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem 1rem; align-items: baseline }
-  .settings h3 { font: 600 .95rem system-ui; letter-spacing: normal }
+  .groups { container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 3rem }
+  .groups > div { min-width: 0 }
+  .groups .full { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 1.25rem }
+  .groups h3 { margin: 0 0 .65rem }
+  .groups .fields > div { grid-template-columns: min(20cqi, 14rem) minmax(0, 1fr) }
   dl { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 0; min-width: 0 }
   dt { color: var(--muted); font-weight: 500 }
   dd { margin: 0; min-width: 0 }
-  .fields > div { display: flex; align-items: baseline; gap: .4rem; min-width: 0 }
-  .fields dt { flex: none; max-width: 55% }
-  .fields dt::after { content: ":" }
-  .fields dd { font-variant-numeric: tabular-nums; white-space: pre-wrap }
-  .fields .wide { grid-column: 1 / -1 }
-  .fields .prose { grid-column: 1 / -1; line-height: 1.45 }
-  .fields .prose dd { max-width: 96ch; max-height: 12rem; overflow: auto }
-  .fields .missing dd { color: var(--muted) }
-  .fields .missing { order: 1 }
-  .fields .path dd, code { font: .9375rem/1.5 ui-monospace, monospace }
+  .fields { display: grid; gap: .5rem }
+  .fields > div { display: grid; grid-template-columns: min(38%, 14rem) minmax(0, 1fr); gap: .75rem; align-items: baseline; min-width: 0 }
+  .fields dd, code { font: 1rem/1.5 ui-monospace, monospace }
+  .fields dd { white-space: pre-wrap }
+  .fields [title="Unavailable"], .steps > .task > summary small { color: var(--muted) }
+  .steps > .task > summary small { margin-left: auto; white-space: nowrap }
+  .steps > h3 { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line) }
+  .result-summary, .steps > .blocked { display: block; margin: .75rem 0 1.25rem; font-size: 1rem; color: inherit; max-height: 12rem; overflow: auto }
   .phases { display: grid; gap: 2rem; align-items: start }
   article { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
   article + article::before { content: ""; position: absolute; height: 2rem; width: 1px; background: var(--edge); bottom: 100%; left: 2rem }
@@ -114,7 +116,7 @@ end %>
   .preview .blocked { margin-top: 1rem; padding: .65rem .85rem }
   .checks { margin-top: 1rem; font-size: .92rem }
   .checks li + li { margin-top: .5rem }
-  .steps dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)) }
+  .steps .contents .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)) }
   .steps .contents { padding-inline: 0 }
   .default-commit { display: none }
   .steps h3 { margin: .5rem 0 }
@@ -128,8 +130,12 @@ end %>
     nav { gap: .5rem }
     .controls { margin-left: auto }
   }
+  @media (max-width: 54rem) {
+    .groups { grid-template-columns: minmax(0, 1fr) }
+    .groups .fields > div { grid-template-columns: min(38%, 14rem) minmax(0, 1fr) }
+  }
   @media (max-width: 40rem) {
-    .settings { grid-template-columns: 1fr; gap: .25rem }
+    .fields > div { column-gap: .5rem }
     dl { margin-bottom: .5rem }
     nav a { flex: 1 0 auto; padding: .45rem .4rem; text-align: center }
     .plan-list a { grid-template-columns: 1fr auto; gap: .2rem .5rem }
@@ -171,9 +177,17 @@ end %>
 <% render_fields = fn values -> %>
   <dl class="fields">
     <%= for {key, value} <- if(is_map(values), do: Enum.sort(values), else: values) do %>
-      <div class="<%= field_class(key, value) %>">
-        <dt><%= html_escape(label(key)) %></dt>
-        <dd><%= html_escape(setting(key, value)) %></dd>
+      <% name = to_string(key) %>
+      <div>
+        <dt><%= html_escape(label(name)) %></dt>
+        <%= cond do %>
+        <% is_nil(value) -> %>
+          <dd><span title="Unavailable" aria-label="Unavailable">—</span></dd>
+        <% key == :elapsed -> %>
+          <dd><span title="<%= value %> ms"><%= duration(value) %></span></dd>
+        <% true -> %>
+          <dd><%= escaped(setting(name, value)) %></dd>
+        <% end %>
       </div>
     <% end %>
   </dl>
@@ -190,10 +204,12 @@ end %>
     <p>Version: <%= escaped(Application.spec(:agent_talk, :vsn)) %></p>
     <p><%= html_escape(project.root) %></p>
   </div>
-  <div class="settings">
+  <div class="groups">
     <%= for group <- ~w(defaults execution definitions), values = project.settings[group] do %>
-      <h3><%= String.capitalize(group) %></h3>
-      <%= render_fields.(values) %>
+      <div class="<%= if group == "definitions", do: "full" %>">
+        <h3><%= String.capitalize(group) %></h3>
+        <%= render_fields.(values) %>
+      </div>
     <% end %>
   </div>
 </section>

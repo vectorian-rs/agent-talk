@@ -10,7 +10,7 @@
       <%= for a <- attempts do %>
         <li><a href="/attempts/<%= escaped(a.id) %>">
           <strong>#<%= escaped(a.id) %> · <%= escaped(a.workflow <> "." <> a.task) %></strong>
-          <span><%= escaped(a.verdict || "Running") %> · <%= escaped(a.status) %> · <%= escaped(duration(a.ms)) %><br>
+          <span><%= escaped(a.verdict || "Running") %> · <%= escaped(a.status) %> · <span title="<%= if a.ms, do: "#{a.ms} ms" %>"><%= duration(a.ms) %></span><br>
             Workflow run #<%= escaped(a.run) %> · Attempt <%= escaped(a.count) %> · <%= escaped(a.time) %></span>
         </a></li>
       <% end %>

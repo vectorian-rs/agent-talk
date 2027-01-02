@@ -567,8 +567,11 @@ defmodule AgentTalk.AttemptTest do
           assert html =~ ~r|<dt>Currency</dt>\s*<dd>USD</dd>|
         else
           assert {cost, currency} == {nil, nil}
-          assert html =~ ~r|<dt>Cost</dt>\s*<dd>Unavailable</dd>|
-          assert html =~ ~r|<dt>Currency</dt>\s*<dd>Unavailable</dd>|
+
+          for field <- ~w(Cost Currency) do
+            assert html =~
+                     ~r|<dt>#{field}</dt>\s*<dd><span title="Unavailable" aria-label="Unavailable">—</span></dd>|
+          end
         end
       end
     end)
