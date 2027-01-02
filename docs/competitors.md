@@ -6,11 +6,13 @@ Start with **GSD Core** for the path from planning to a verified change. For the
 
 ## Feature mind map
 
-The same word, *retry*, can mean two different things. If a check rejects a patch, the agent needs feedback to **correct the work**. If the worker crashes, the runtime needs saved state to **recover progress**. A workflow may need both.
+A test confirms that expired sign-in links no longer work. Would it catch a patch that also rejects valid links? Follow this example through eight decisions a team makes about agent work.
 
-![Eight branches of agent workflows: work unit, dispatch, context, workspace, decision, correction, recovery and evidence.](competitors.svg)
+[![From top to bottom: define the login task and its context, choose when and where to run it, check both valid and expired links, then distinguish a rejected patch from an interrupted test.](competitors.svg)](competitors.svg)
 
-[Open the full-size map](competitors.svg). Each branch shows three examples, not an exhaustive list. The tables below link to the sources for all 15 projects.
+[Open the full-size illustration](competitors.svg). Read each pair from left to right. The product examples show different ways to handle one part of the job. The tables below compare all 15 projects.
+
+If a valid link fails, the agent needs the assertion to **correct the patch**. If the worker dies before reporting, first find out what ran and what survived. That’s **recovery**, even if both paths offer a retry.
 
 ## Agent Talk against the feature map
 

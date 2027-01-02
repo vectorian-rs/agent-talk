@@ -1,100 +1,172 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-labelledby="title desc">
-  <title id="title">Eight ways to compare agent workflows</title>
-  <desc id="desc">The left branches describe how to set up work. The right branches describe how to judge results, correct work, recover from interruptions and inspect the record. Examples are not rankings.</desc>
-  <rect width="1200" height="780" rx="18" fill="#f5f7fb"/>
-  <g fill="none" stroke-width="4">
-    <path stroke="#18736d" d="M600 390 C600 100 558 100 480 100"/>
-    <path stroke="#95603a" d="M600 390 C600 100 642 100 720 100"/>
-    <path stroke="#18736d" d="M600 390 C600 292 558 292 480 292"/>
-    <path stroke="#95603a" d="M600 390 C600 292 642 292 720 292"/>
-    <path stroke="#18736d" d="M600 390 C600 484 558 484 480 484"/>
-    <path stroke="#95603a" d="M600 390 C600 484 642 484 720 484"/>
-    <path stroke="#18736d" d="M600 390 C600 676 558 676 480 676"/>
-    <path stroke="#95603a" d="M600 390 C600 676 642 676 720 676"/>
-  </g>
-  <g font-family="Arial, sans-serif" fill="#182c44">
-    <rect x="502" y="338" width="196" height="104" rx="28" fill="#182c44"/>
-    <text x="600" y="382" text-anchor="middle" font-size="26" font-weight="bold" fill="white">Agent</text>
-    <text x="600" y="414" text-anchor="middle" font-size="26" font-weight="bold" fill="white">workflows</text>
-    <g transform="translate(20 16)">
-      <rect width="460" height="168" rx="16" fill="white" stroke="#a2cec8" stroke-width="2"/>
-      <text x="18" y="36" font-size="25" font-weight="bold" fill="#08645e">Work unit</text>
-      <text x="18" y="73" font-size="18" font-weight="bold">Spec Kit</text>
-      <text x="180" y="73" font-size="18">Feature → plan → tasks</text>
-      <text x="18" y="108" font-size="18" font-weight="bold">GSD Core</text>
-      <text x="180" y="108" font-size="18">Milestone → phases → plans</text>
-      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
-      <text x="180" y="143" font-size="18">Workflow → task → attempt</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1410" viewBox="0 0 1200 1410" role="img" aria-labelledby="title desc">
+  <title id="title">One login fix, eight workflow questions</title>
+  <desc id="desc">Read the pairs from top to bottom. Define the task and context, start it in a workspace, then check the result and inspect the evidence. A failed assertion calls for a correction. An interrupted worker calls for recovery. Each product illustrates one feature.</desc>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.25" fill="#6485a9"/>
+    </pattern>
+    <linearGradient id="cover" x2="1" y2="0.25">
+      <stop stop-color="#102039"/><stop offset="1" stop-color="#173956"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="1410" fill="#f2f5f9"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#10243d">
+    <!-- A case study, not a claim that the products run together. -->
+    <rect width="1200" height="216" fill="url(#cover)"/>
+    <rect x="720" width="480" height="216" fill="url(#grid)" opacity=".55"/>
+    <path d="M46 47h38" stroke="#5be2c1" stroke-width="4"/>
+    <text x="100" y="53" font-size="18" font-weight="bold" letter-spacing="2.6" fill="#83edd5">AGENT TALK  /  WORKFLOW FIELD GUIDE</text>
+    <text x="44" y="117" fill="#fff" font-size="50" font-weight="bold" letter-spacing="-1.6">One login fix, eight questions</text>
+    <text x="46" y="168" font-size="25" fill="#d5e5f4">A sign-in link still works after it expires. What happens next?</text>
+
+    <!-- Exploded view: source files, a change, and its verification. -->
+    <g transform="translate(956 110)" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-157 44 0 99l157-55L0-11Z" fill="#10223b" stroke="#66a2cd" stroke-width="2"/>
+      <path d="M-157 44v-82 M157 44v-82 M0 99V20" fill="none" stroke="#86cde9" stroke-width="2" stroke-dasharray="3 6"/>
+      <path d="M-157 4 0 59 157 4v9L0 68l-157-55Z" fill="#235578" stroke="#68b2d8" stroke-width="2"/>
+      <path d="M-157 4 0 59 157 4 0-51Z" fill="#306887" stroke="#87c8ee" stroke-width="2"/>
+      <path d="M-157-36 0 19l157-55v10L0 29l-157-55Z" fill="#6aa6d1" stroke="#c2e9fe" stroke-width="2"/>
+      <path d="M-157-36 0 19l157-55L0-91Z" fill="#e3f3ff" stroke="#fff" stroke-width="2"/>
+      <g transform="matrix(1 .35 -1 .35 0 -79)" stroke-width="9" fill="none">
+        <path d="M14 23h21m14 0h46M14 44h54m12 0h25" stroke="#4481a7"/>
+        <path d="M14 66h11m13 0h48 M14 87h30m14 0h39" stroke="#0d776b"/>
+      </g>
+      <circle cx="112" cy="23" r="37" fill="#0e3046"/>
+      <circle cx="112" cy="23" r="31" fill="#62e6c6"/>
+      <path d="m97 23 10 10 20-21" stroke="#0b3d42" stroke-width="6" fill="none"/>
     </g>
-    <g transform="translate(720 16)">
-      <rect width="460" height="168" rx="16" fill="white" stroke="#dbc1ac" stroke-width="2"/>
-      <text x="18" y="36" font-size="25" font-weight="bold" fill="#87421a">Decision</text>
-      <text x="18" y="73" font-size="18" font-weight="bold">Harbor</text>
-      <text x="180" y="73" font-size="18">Verifier assigns a reward</text>
-      <text x="18" y="108" font-size="18" font-weight="bold">Vibe Kanban</text>
-      <text x="180" y="108" font-size="18">Developer reviews a diff</text>
-      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
-      <text x="180" y="143" font-size="18">Verdict selects the next step</text>
+
+    <!-- The spine groups related questions. It is not a task dependency graph. -->
+    <path d="M600 216V1164" stroke="#94a9c1" stroke-width="3"/>
+    <g transform="translate(0 250)">
+      <path d="M520 121h160" stroke="#94a9c1" stroke-width="2.5"/>
+      <rect x="539" y="99" width="122" height="44" rx="22" fill="#17324e"/>
+      <text x="600" y="127" text-anchor="middle" font-size="17" font-weight="bold" letter-spacing="1.2" fill="#fff">DEFINE</text>
+      <g transform="translate(34 0)">
+        <rect width="488" height="242" rx="16" fill="#fff" stroke="#ced9e6" stroke-width="1.5"/>
+        <rect x="22" y="19" width="50" height="50" rx="12" fill="#e8f0ff"/>
+        <g transform="translate(28 25) scale(.9)" stroke="#214eb1" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M9 5h19l7 7v25H9z M27 5v9h8 M15 20h13 M15 26h8 M15 32h12"/>
+        </g>
+        <text x="86" y="54" font-size="30" font-weight="bold" fill="#214eb1">Work unit</text>
+        <text x="24" y="103" font-size="22" font-weight="bold">What counts as one task?</text>
+        <text x="24" y="137" font-size="21" fill="#344c64">Reject expired links but accept valid ones.</text>
+        <text x="24" y="165" font-size="21" fill="#344c64">Each run of that task is a separate attempt.</text>
+        <path d="M24 187H464" stroke="#d5dfe9" stroke-width="1.5"/>
+        <text x="24" y="220" font-size="18" fill="#405771"><tspan font-weight="bold" fill="#214eb1">Spec Kit</tspan><tspan dx="5">splits a feature into tasks.</tspan></text>
+      </g>
+      <g transform="translate(678 0)">
+        <rect width="488" height="242" rx="16" fill="#fff" stroke="#ced9e6" stroke-width="1.5"/>
+        <rect x="22" y="19" width="50" height="50" rx="12" fill="#e8f0ff"/>
+        <g transform="translate(28 25) scale(.9)" stroke="#214eb1" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M4 13 21 4l17 9-17 9z M4 21l17 9 17-9 M4 29l17 9 17-9"/>
+        </g>
+        <text x="86" y="54" font-size="30" font-weight="bold" fill="#214eb1">Context</text>
+        <text x="24" y="103" font-size="22" font-weight="bold">What does the agent need to know?</text>
+        <text x="24" y="137" font-size="21" fill="#344c64">Give it the expiry rule, the login handler</text>
+        <text x="24" y="165" font-size="21" fill="#344c64">and the tests that describe valid links.</text>
+        <path d="M24 187H464" stroke="#d5dfe9" stroke-width="1.5"/>
+        <text x="24" y="220" font-size="18" fill="#405771"><tspan font-weight="bold" fill="#214eb1">Paseo</tspan><tspan dx="5">hands context to another agent.</tspan></text>
+      </g>
     </g>
-    <g transform="translate(20 208)">
-      <rect width="460" height="168" rx="16" fill="white" stroke="#a2cec8" stroke-width="2"/>
-      <text x="18" y="36" font-size="25" font-weight="bold" fill="#08645e">Dispatch</text>
-      <text x="18" y="73" font-size="18" font-weight="bold">Symphony</text>
-      <text x="180" y="73" font-size="18">Poll for eligible issues</text>
-      <text x="18" y="108" font-size="18" font-weight="bold">Inngest</text>
-      <text x="180" y="108" font-size="18">Start a function on an event</text>
-      <text x="18" y="143" font-size="18" font-weight="bold">Hatchet</text>
-      <text x="180" y="143" font-size="18">Queue tasks for workers</text>
+
+    <g transform="translate(0 516)">
+      <path d="M520 121h160" stroke="#94a9c1" stroke-width="2.5"/>
+      <rect x="539" y="99" width="122" height="44" rx="22" fill="#17324e"/>
+      <text x="600" y="127" text-anchor="middle" font-size="17" font-weight="bold" letter-spacing="1.2" fill="#fff">START</text>
+      <g transform="translate(34 0)">
+        <rect width="488" height="242" rx="16" fill="#fff" stroke="#ced9e6" stroke-width="1.5"/>
+        <rect x="22" y="19" width="50" height="50" rx="12" fill="#def5f0"/>
+        <g transform="translate(28 25) scale(.9)" stroke="#086962" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <circle cx="9" cy="21" r="5"/><path d="M14 21h5q4 0 4-4v-5q0-4 4-4h10 M14 21h5q4 0 4 4v5q0 4 4 4h10 M32 3l5 5-5 5 M32 29l5 5-5 5"/>
+        </g>
+        <text x="86" y="54" font-size="30" font-weight="bold" fill="#086962">Dispatch</text>
+        <text x="24" y="103" font-size="22" font-weight="bold">Who can start the work, and when?</text>
+        <text x="24" y="137" font-size="21" fill="#344c64">Once prerequisites pass, the task is ready.</text>
+        <text x="24" y="165" font-size="21" fill="#344c64">In Agent Talk a person still approves it.</text>
+        <path d="M24 187H464" stroke="#d5dfe9" stroke-width="1.5"/>
+        <text x="24" y="220" font-size="18" fill="#405771"><tspan font-weight="bold" fill="#086962">Symphony</tspan><tspan dx="5">polls for eligible issues.</tspan></text>
+      </g>
+      <g transform="translate(678 0)">
+        <rect width="488" height="242" rx="16" fill="#fff" stroke="#ced9e6" stroke-width="1.5"/>
+        <rect x="22" y="19" width="50" height="50" rx="12" fill="#def5f0"/>
+        <g transform="translate(28 25) scale(.9)" stroke="#086962" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M4 10V7h13l5 5h16v24H4V10z M4 16h34 M11 22l5 4-5 4 M21 30h8"/>
+        </g>
+        <text x="86" y="54" font-size="30" font-weight="bold" fill="#086962">Workspace</text>
+        <text x="24" y="103" font-size="22" font-weight="bold">Where can the agent change files?</text>
+        <text x="24" y="137" font-size="21" fill="#344c64">Use a separate worktree for the login fix.</text>
+        <text x="24" y="165" font-size="21" fill="#344c64">It separates edits, not running processes.</text>
+        <path d="M24 187H464" stroke="#d5dfe9" stroke-width="1.5"/>
+        <text x="24" y="220" font-size="18" fill="#405771"><tspan font-weight="bold" fill="#086962">Vibe Kanban</tspan><tspan dx="5">pairs a branch with a terminal.</tspan></text>
+      </g>
     </g>
-    <g transform="translate(720 208)">
-      <rect width="460" height="168" rx="16" fill="white" stroke="#dbc1ac" stroke-width="2"/>
-      <text x="18" y="36" font-size="25" font-weight="bold" fill="#87421a">Correction</text>
-      <text x="18" y="73" font-size="18" font-weight="bold">Orchestrator.inc</text>
-      <text x="180" y="73" font-size="18">Route CI failures to the owner</text>
-      <text x="18" y="108" font-size="18" font-weight="bold">Spec Kit</text>
-      <text x="180" y="108" font-size="18">Repeat until checks converge</text>
-      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
-      <text x="180" y="143" font-size="18">Return findings for a retry</text>
+
+    <g transform="translate(0 782)">
+      <path d="M520 121h160" stroke="#94a9c1" stroke-width="2.5"/>
+      <rect x="539" y="99" width="122" height="44" rx="22" fill="#17324e"/>
+      <text x="600" y="127" text-anchor="middle" font-size="17" font-weight="bold" letter-spacing="1.2" fill="#fff">CHECK</text>
+      <g transform="translate(34 0)">
+        <rect width="488" height="242" rx="16" fill="#fff" stroke="#ced9e6" stroke-width="1.5"/>
+        <rect x="22" y="19" width="50" height="50" rx="12" fill="#efeafd"/>
+        <g transform="translate(28 25) scale(.9)" stroke="#5d419e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M21 4 36 10v10q0 11-15 18Q6 31 6 20V10z M13 20l6 6 11-12"/>
+        </g>
+        <text x="86" y="54" font-size="30" font-weight="bold" fill="#5d419e">Decision</text>
+        <text x="24" y="103" font-size="22" font-weight="bold">What would prove the fix works?</text>
+        <text x="24" y="137" font-size="21" fill="#344c64">Test both sides of the expiry time. A fix</text>
+        <text x="24" y="165" font-size="21" fill="#344c64">that rejects every link must fail the check.</text>
+        <path d="M24 187H464" stroke="#d5dfe9" stroke-width="1.5"/>
+        <text x="24" y="220" font-size="18" fill="#405771"><tspan font-weight="bold" fill="#5d419e">Harbor</tspan><tspan dx="5">uses a verifier to score each trial.</tspan></text>
+      </g>
+      <g transform="translate(678 0)">
+        <rect width="488" height="242" rx="16" fill="#fff" stroke="#ced9e6" stroke-width="1.5"/>
+        <rect x="22" y="19" width="50" height="50" rx="12" fill="#efeafd"/>
+        <g transform="translate(28 25) scale(.9)" stroke="#5d419e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M5 8h26 M5 16h15 M5 24h9 M5 32h11"/><circle cx="27" cy="25" r="8"/><path d="m33 31 6 6"/>
+        </g>
+        <text x="86" y="54" font-size="30" font-weight="bold" fill="#5d419e">Evidence</text>
+        <text x="24" y="103" font-size="22" font-weight="bold">What can a reviewer reconstruct?</text>
+        <text x="24" y="137" font-size="21" fill="#344c64">Keep the input, patch and test output.</text>
+        <text x="24" y="165" font-size="21" fill="#344c64">Did a test fail, or did the run stop early?</text>
+        <path d="M24 187H464" stroke="#d5dfe9" stroke-width="1.5"/>
+        <text x="24" y="220" font-size="18" fill="#405771"><tspan font-weight="bold" fill="#5d419e">Agent Talk</tspan><tspan dx="5">links retries to failed attempts.</tspan></text>
+      </g>
     </g>
-    <g transform="translate(20 400)">
-      <rect width="460" height="168" rx="16" fill="white" stroke="#a2cec8" stroke-width="2"/>
-      <text x="18" y="36" font-size="25" font-weight="bold" fill="#08645e">Context</text>
-      <text x="18" y="73" font-size="18" font-weight="bold">GSD Core</text>
-      <text x="180" y="73" font-size="18">Start with a fresh session</text>
-      <text x="18" y="108" font-size="18" font-weight="bold">Paseo</text>
-      <text x="180" y="108" font-size="18">Hand off work across agents</text>
-      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
-      <text x="180" y="143" font-size="18">Include the previous output</text>
+
+    <g transform="translate(0 1048)">
+      <path d="M520 121h160" stroke="#94a9c1" stroke-width="2.5"/>
+      <rect x="539" y="99" width="122" height="44" rx="22" fill="#17324e"/>
+      <text x="600" y="127" text-anchor="middle" font-size="17" font-weight="bold" letter-spacing="1.2" fill="#fff">RESPOND</text>
+      <g transform="translate(34 0)">
+        <rect width="488" height="242" rx="16" fill="#fff" stroke="#ced9e6" stroke-width="1.5"/>
+        <rect x="22" y="19" width="50" height="50" rx="12" fill="#fff0de"/>
+        <g transform="translate(28 25) scale(.9)" stroke="#934013" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M13 8 5 16l8 8 M6 16h19a10 10 0 0 1 0 20H13"/>
+        </g>
+        <text x="86" y="54" font-size="30" font-weight="bold" fill="#934013">Correction</text>
+        <text x="24" y="103" font-size="22" font-weight="bold">What if the fix rejects a valid link?</text>
+        <text x="24" y="137" font-size="21" fill="#344c64">Send the failed assertion back to the agent.</text>
+        <text x="24" y="165" font-size="21" fill="#344c64">Revise the patch and run both tests again.</text>
+        <path d="M24 187H464" stroke="#d5dfe9" stroke-width="1.5"/>
+        <text x="24" y="220" font-size="18" fill="#405771"><tspan font-weight="bold" fill="#934013">Orchestrator.inc</tspan><tspan dx="5">routes CI failures to the worker.</tspan></text>
+      </g>
+      <g transform="translate(678 0)">
+        <rect width="488" height="242" rx="16" fill="#fff" stroke="#ced9e6" stroke-width="1.5"/>
+        <rect x="22" y="19" width="50" height="50" rx="12" fill="#e4f2fc"/>
+        <g transform="translate(28 25) scale(.9)" stroke="#1b577d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M6 17a16 16 0 1 1 2 14 M6 7v10h10 M21 12v10l7 4"/>
+        </g>
+        <text x="86" y="54" font-size="30" font-weight="bold" fill="#1b577d">Recovery</text>
+        <text x="24" y="103" font-size="22" font-weight="bold">What if the worker dies mid-test?</text>
+        <text x="24" y="137" font-size="21" fill="#344c64">Check which files and results survived.</text>
+        <text x="24" y="165" font-size="21" fill="#344c64">Resume saved work or approve a fresh try.</text>
+        <path d="M24 187H464" stroke="#d5dfe9" stroke-width="1.5"/>
+        <text x="24" y="220" font-size="18" fill="#405771"><tspan font-weight="bold" fill="#1b577d">Temporal</tspan><tspan dx="5">rebuilds state from event history.</tspan></text>
+      </g>
     </g>
-    <g transform="translate(720 400)">
-      <rect width="460" height="168" rx="16" fill="white" stroke="#dbc1ac" stroke-width="2"/>
-      <text x="18" y="36" font-size="25" font-weight="bold" fill="#87421a">Recovery</text>
-      <text x="18" y="73" font-size="18" font-weight="bold">Restate</text>
-      <text x="180" y="73" font-size="18">Reuse recorded step results</text>
-      <text x="18" y="108" font-size="18" font-weight="bold">Temporal</text>
-      <text x="180" y="108" font-size="18">Replay workflow events</text>
-      <text x="18" y="143" font-size="18" font-weight="bold">DBOS</text>
-      <text x="180" y="143" font-size="18">Resume from checkpoints</text>
-    </g>
-    <g transform="translate(20 592)">
-      <rect width="460" height="168" rx="16" fill="white" stroke="#a2cec8" stroke-width="2"/>
-      <text x="18" y="36" font-size="25" font-weight="bold" fill="#08645e">Workspace</text>
-      <text x="18" y="73" font-size="18" font-weight="bold">Paseo</text>
-      <text x="180" y="73" font-size="18">Create a Git worktree</text>
-      <text x="18" y="108" font-size="18" font-weight="bold">Vibe Kanban</text>
-      <text x="180" y="108" font-size="18">Provide a branch and terminal</text>
-      <text x="18" y="143" font-size="18" font-weight="bold">Harbor</text>
-      <text x="180" y="143" font-size="18">Run a trial in a sandbox</text>
-    </g>
-    <g transform="translate(720 592)">
-      <rect width="460" height="168" rx="16" fill="white" stroke="#dbc1ac" stroke-width="2"/>
-      <text x="18" y="36" font-size="25" font-weight="bold" fill="#87421a">Evidence</text>
-      <text x="18" y="73" font-size="18" font-weight="bold">Trigger.dev</text>
-      <text x="180" y="73" font-size="18">Run traces and logs</text>
-      <text x="18" y="108" font-size="18" font-weight="bold">LangGraph</text>
-      <text x="180" y="108" font-size="18">Inspectable agent state</text>
-      <text x="18" y="143" font-size="18" font-weight="bold">Agent Talk</text>
-      <text x="180" y="143" font-size="18">Inputs, verdicts and timing</text>
-    </g>
+
+    <path d="M34 1320H1166" stroke="#c2cfe0" stroke-width="2"/>
+    <text x="600" y="1371" text-anchor="middle" font-size="25" font-weight="bold">A failed assertion and a missing result need different responses.</text>
   </g>
 </svg>
