@@ -4,7 +4,7 @@
     <p>Most recent first · Local history</p>
   </div>
   <%= if attempts == [] do %>
-    <p>No attempts recorded yet. Approve a task from an <a class="back" href="/plans">execution plan</a> or a named command under <a class="back" href="/status#phases">Settings → Phases</a>. Each attempt will appear here with its result and evidence.</p>
+    <p>No attempts recorded yet. Approve a task from an <a class="back" href="/ui/plans">execution plan</a> or a named command under <a class="back" href="/ui#phases">Settings → Phases</a>. Each attempt will appear here with its result and evidence.</p>
   <% else %>
     <div class="history">
       <table>
@@ -12,7 +12,7 @@
         <tbody>
           <%= for a <- attempts do %>
             <tr>
-              <th scope="row"><a class="back" href="/attempts/<%= escaped(a.id) %>">#<%= escaped(a.id) %> · <%= escaped(a.workflow <> "." <> a.task) %></a></th>
+              <th scope="row"><a class="back" href="/ui/attempts/<%= escaped(a.id) %>">#<%= escaped(a.id) %> · <%= escaped(a.workflow <> "." <> a.task) %></a></th>
               <td>#<%= a.run %> · Attempt <%= a.count %></td>
               <td><strong><%= escaped(a.verdict || "Running") %></strong> · <%= escaped(a.status) %></td>
               <td title="<%= if a.ms, do: "#{a.ms} ms" %>"><%= duration(a.ms) %></td>

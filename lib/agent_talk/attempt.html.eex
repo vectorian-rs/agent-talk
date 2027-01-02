@@ -4,11 +4,11 @@
     <%= if p = attempt.plan do %>
       <a class="back" href="<%= plan_link(p.spec, p.id) %>&amp;run=<%= p.run %>">View workflow and next task</a>
     <% end %>
-    <a class="back" href="/attempts">Attempt history</a>
-    <a class="back" href="/status#phases">Project status</a>
+    <a class="back" href="/ui/attempts">Attempt history</a>
+    <a class="back" href="/ui#phases">Project status</a>
   </div>
   <%= if attempt.trigger do %>
-    <a class="back" href="/attempts/<%= escaped(attempt.trigger) %>">Triggered by failure #<%= escaped(attempt.trigger) %></a>
+    <a class="back" href="/ui/attempts/<%= escaped(attempt.trigger) %>">Triggered by failure #<%= escaped(attempt.trigger) %></a>
   <% end %>
   <%= if summary = result_summary(attempt) do %>
     <p class="result-summary"><%= escaped(summary) %></p>

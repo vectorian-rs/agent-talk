@@ -80,10 +80,11 @@ defmodule AgentTalk.ServerTest do
       page = get(url <> "/attempts/#{id}")
       assert page =~ attempt["output"] and page =~ attempt["output_hash"]
       assert get(url <> "/status") =~ preview
+      assert get(url <> "/ui/phases?phase=build&workflow=integrate") =~ preview
 
       form =
-        {url <> "/run", [{~c"origin", to_charlist(url)}], ~c"application/x-www-form-urlencoded",
-         URI.encode_query(approval)}
+        {url <> "/ui/run", [{~c"origin", to_charlist(url)}],
+         ~c"application/x-www-form-urlencoded", URI.encode_query(approval)}
 
       File.rm!("release")
 
@@ -91,6 +92,7 @@ defmodule AgentTalk.ServerTest do
                :httpc.request(:post, form, [autoredirect: false, timeout: 3000], [])
 
       {_, location} = List.keyfind(headers, ~c"location", 0)
+      assert "/ui/attempts/" <> attempt_id = to_string(location)
 
       try do
         assert {:ok, {{_, 200, _}, response_headers, _}} =
@@ -103,7 +105,7 @@ defmodule AgentTalk.ServerTest do
 
       second =
         Fixture.eventually(fn ->
-          result = get(url <> "/api#{location}") |> JSON.decode!()
+          result = get(url <> "/api/attempts/" <> attempt_id) |> JSON.decode!()
           if result["verdict"], do: result
         end)
 

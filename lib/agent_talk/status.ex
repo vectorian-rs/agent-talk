@@ -14,11 +14,29 @@ defmodule AgentTalk.Status do
     :render_fields
   ])
 
+  EEx.function_from_file(:defp, :workflow_view, Path.join(__DIR__, "workflow.html.eex"), [
+    :project,
+    :workflow,
+    :render_fields
+  ])
+
   EEx.function_from_file(:defp, :history_view, Path.join(__DIR__, "history.html.eex"), [:attempts])
 
   def history(root, attempts), do: page(%{root: root}, {:history, attempts})
   def attempt(root, attempt), do: page(%{root: root}, {:attempt, attempt})
-  def html(project), do: page(project, nil)
+  def html(project, selection \\ :all)
+  def html(project, mode) when mode in [:overview, :all], do: page(project, {:settings, mode})
+
+  def html(project, {phase, name}) do
+    with {_, workflows} <- List.keyfind(project.phases, phase, 0),
+         selected when selected != [] <-
+           Enum.filter(workflows, &(is_nil(name) or elem(&1, 0) == name)) do
+      page(project, {:settings, {phase, name, selected}})
+    else
+      _ -> nil
+    end
+  end
+
   def plans(root, view), do: page(%{root: root}, view)
 
   defp duration(nil), do: "—"
@@ -139,7 +157,13 @@ defmodule AgentTalk.Status do
         do: {title, entries}
   end
 
-  defp plan_link(spec, id), do: html_escape("/plans?" <> URI.encode_query(spec: spec, plan: id))
+  defp phase_link(phase, workflow \\ nil) do
+    params = if workflow, do: [phase: phase, workflow: workflow], else: [phase: phase]
+    html_escape("/ui/phases?" <> URI.encode_query(params))
+  end
+
+  defp plan_link(spec, id),
+    do: html_escape("/ui/plans?" <> URI.encode_query(spec: spec, plan: id))
 
   defp plan_fields(task) do
     fields = Map.drop(task, ~w(phase workflow executor recovery depends_on on_failure))

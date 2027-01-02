@@ -107,7 +107,7 @@ defmodule AgentTalk.AttemptTest do
 
   defp rendered_confirmation do
     page = get("/plans?spec=demo&plan=demo").resp_body
-    [form] = Regex.run(~r/<form method="post" action="\/run">.*?<\/form>/s, page)
+    [form] = Regex.run(~r/<form method="post" action="\/ui\/run">.*?<\/form>/s, page)
 
     for [_, key, value] <- Regex.scan(~r/<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"/, form),
         do: {key, value}
@@ -451,8 +451,8 @@ defmodule AgentTalk.AttemptTest do
       catalog = get("/plans").resp_body
       assert catalog =~ "Last attempt failed"
       assert catalog =~ "1 run · 2 attempts"
-      assert catalog =~ ~s(href="/plans?spec=demo&amp;plan=demo&amp;run=1")
-      assert catalog =~ ~s(href="/attempts/2")
+      assert catalog =~ ~s(href="/ui/plans?spec=demo&amp;plan=demo&amp;run=1")
+      assert catalog =~ ~s(href="/ui/attempts/2")
       refute catalog =~ "<form"
       page = get(@progress).resp_body
       assert page =~ "Retry with findings" and page =~ "Missing &lt;version&gt;"

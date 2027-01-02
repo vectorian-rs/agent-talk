@@ -49,7 +49,7 @@ defmodule AgentTalk.HistoryPageTest do
       for value <- ~w(demo revision stack source trace prompt),
           do: assert(html =~ "&lt;#{value}&gt;")
 
-      assert html =~ ~s(href="/attempts/#{id}")
+      assert html =~ ~s(href="/ui/attempts/#{id}")
       assert html =~ "Binary data"
       assert html =~ ~s(<p class="result-summary">ERR &lt;summary&gt;</p>)
       assert html =~ ~s(title="384937 ms">6m 24s</span>)
@@ -91,7 +91,7 @@ defmodule AgentTalk.HistoryPageTest do
       html = get("/attempts/1").resp_body
       assert String.valid?(html) and not String.contains?(html, <<0>>)
       assert html =~ "&lt;script&gt;" and html =~ "&lt;file&gt;" and html =~ "&lt;reason&gt;"
-      assert html =~ "<details" and html =~ ~s(href="/attempts")
+      assert html =~ "<details" and html =~ ~s(href="/ui/attempts")
     end)
   end
 end

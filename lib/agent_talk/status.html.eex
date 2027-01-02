@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <% title = case view do
-  nil -> "Agent Talk: Project Status"
+  {:settings, _} -> "Agent Talk: Project Status"
   {:history, _} -> "Agent Talk: Attempt History"
   {:attempt, _} -> "Agent Talk: Task Result"
   _ -> "Agent Talk: Execution Plans"
@@ -31,10 +31,19 @@ end %>
   body { margin: 0; overflow-wrap: anywhere }
   header { border-bottom: 1px solid var(--line) }
   nav, main { width: min(94%, 78rem); margin: auto }
-  nav, h1, .heading, .phase-title { display: flex; align-items: center; gap: .75rem }
+  nav, h1, .heading { display: flex; align-items: center; gap: .75rem }
   nav { padding: .6rem 0; flex-wrap: wrap }
   h1, h2, h3 { margin: 0; font: 600 1.65rem/1.2 system-ui; letter-spacing: -.025em }
   h1 { font-size: 1.25rem }
+  h1 a { display: flex; align-items: center; gap: .6rem }
+  nav h1 a { padding-inline: 0 }
+  .drill { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; padding: 1rem; color: inherit; text-decoration: none }
+  .drill:hover { background: light-dark(#f1f2f4, #232730) }
+  .drill::after { content: "›"; color: var(--muted) }
+  .drill small { margin-left: auto }
+  .trail { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin-bottom: 1rem }
+  .trail a { color: var(--muted); text-underline-offset: .2em }
+  .trail h2 { font-size: 1.35rem }
   h3 { font-size: 1.15rem; letter-spacing: -.01em }
   svg { flex: none }
   nav a, nav .project, .theme { padding: .5rem .85rem; border: 1px solid transparent; border-radius: .4rem; color: inherit; text-decoration: none }
@@ -54,7 +63,7 @@ end %>
   :focus-visible, .theme:focus-within { outline: 2px solid currentColor; outline-offset: 3px }
   main { padding-bottom: 3rem }
   section { margin-top: 1rem; border: 1px solid var(--line); background: var(--surface); padding: clamp(.75rem, 1.5vw, 1.25rem); scroll-margin-top: 1rem }
-  .heading, .phase-title { flex-wrap: wrap; justify-content: space-between }
+  .heading { flex-wrap: wrap; justify-content: space-between }
   .heading { margin-bottom: 1rem }
   p { color: var(--muted); font-size: .95rem; margin: 0 }
   .groups { container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 3rem }
@@ -76,8 +85,7 @@ end %>
   .phases { margin-top: .75rem; display: grid; gap: 2rem; align-items: start }
   article { min-width: 0; position: relative; border: 1px solid var(--edge); box-shadow: .3rem .3rem 0 -1px var(--surface), .3rem .3rem var(--line) }
   article + article::before { content: ""; position: absolute; height: 2rem; width: 1px; background: var(--edge); bottom: 100%; left: 2rem }
-  .phase-title, .workflow > summary { padding: .9rem 1rem }
-  .phase-title h3 { font-size: 1.45rem }
+  .workflow > summary { padding: .9rem 1rem }
   small { font-size: .9375rem; color: var(--muted) }
   .workflow, .task { border-top: 1px solid var(--line) }
   summary { display: flex; align-items: baseline; gap: .5rem; cursor: pointer }
@@ -99,6 +107,7 @@ end %>
     white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; max-height: 48vh; overflow: auto }
   form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0; padding: .75rem;
     border: 1px solid var(--line); border-radius: .4rem; background: light-dark(#f5f8fc, #18212f); font: 1rem/1.4 system-ui }
+  form > div { min-width: 0 }
   form label { min-width: 0; flex: 1 1 26rem }
   input[name="commit"] { box-sizing: border-box; width: 100%; padding: .5rem; border: 1px solid var(--edge);
     border-radius: .3rem; background: var(--surface); color: inherit; font: .9375rem ui-monospace, monospace }
@@ -156,33 +165,34 @@ end %>
     .theme { margin-left: auto }
   }
 </style>
+<% settings = match?({:settings, _}, view) %>
 <header>
   <nav aria-label="Main">
-    <h1>
+    <h1><a href="/" aria-label="Agent Talk: Project Status">
       <svg width="26" height="26" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
         <path d="M1 3h19v12H9l-5 5v-5H1zM22 9h5v12h-3v5l-5-5h-8v-4h11z"/>
       </svg>Agent Talk
-    </h1>
+    </a></h1>
     <button class="project" popovertarget="project-menu" aria-label="Project: <%= escaped(Path.basename(project.root)) %>">▾ <%= escaped(Path.basename(project.root)) %></button>
     <div id="project-menu" popover>
       <strong>Current project</strong>
       <code><%= escaped(project.root) %></code>
       <p>This server shows one worktree. To switch projects, open the server for the other worktree.</p>
-      <a href="/status#phases">Phases and workflows</a>
+      <a href="/ui#phases">Phases and workflows</a>
     </div>
-    <a href="/plans"<%= if view, do: ~s( aria-current="page") %>>Progress</a>
-    <a href="/status"<%= unless view, do: ~s( aria-current="page") %>>Settings</a>
+    <a href="/ui/plans"<%= unless settings, do: ~s( aria-current="page") %>>Progress</a>
+    <a href="/ui"<%= if settings, do: ~s( aria-current="page") %>>Settings</a>
     <label class="theme" title="Switch light or dark theme">
       <input type="checkbox" aria-label="Override system theme">
       <svg class="light" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
       <svg class="dark" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
     </label>
   </nav>
-  <%= if view do %>
+  <%= unless settings do %>
     <% history = match?({kind, _} when kind in [:history, :attempt], view) %>
     <nav class="subnav" aria-label="Progress">
-      <a href="/plans"<%= unless history, do: ~s( aria-current="page") %>>Execution plans</a>
-      <a href="/attempts"<%= if history, do: ~s( aria-current="page") %>>Attempt history</a>
+      <a href="/ui/plans"<%= unless history, do: ~s( aria-current="page") %>>Execution plans</a>
+      <a href="/ui/attempts"<%= if history, do: ~s( aria-current="page") %>>Attempt history</a>
     </nav>
   <% end %>
 </header>
@@ -210,7 +220,30 @@ end %>
   <%= history_view(attempts) %>
 <% {:attempt, attempt} -> %>
   <%= attempt_view(attempt, render_fields) %>
-<% nil -> %>
+<% {:settings, {phase, name, workflows}} -> %>
+  <section>
+    <div class="trail">
+      <a href="/ui">Project settings</a> / <a href="/ui#phases">Phases</a> /
+      <%= if name do %>
+        <a href="<%= phase_link(phase) %>"><%= escaped(phase) %></a> /
+        <h2>Workflow: <%= escaped(name) %></h2>
+      <% else %>
+        <h2>Phase: <%= escaped(phase) %></h2>
+      <% end %>
+    </div>
+    <%= if name do %>
+      <%= workflow_view(project, hd(workflows), render_fields) %>
+    <% else %>
+      <h3>Workflows</h3>
+      <%= for {workflow, _, steps, recovery} <- workflows do %>
+        <a class="drill workflow" href="<%= phase_link(phase, workflow) %>">
+          <strong><%= escaped(workflow) %></strong>
+          <small><%= length(steps) %> <%= if length(steps) == 1, do: "task", else: "tasks" %><%= if recovery != [], do: " + #{length(recovery)} recovery" %></small>
+        </a>
+      <% end %>
+    <% end %>
+  </section>
+<% {:settings, mode} -> %>
 <section id="settings">
   <div class="heading">
     <h2>Project settings</h2>
@@ -231,50 +264,24 @@ end %>
     <h2>Phases</h2>
     <p><%= html_escape(project.counts) %></p>
   </div>
-  <p>Expand a workflow to inspect its tasks and approve available named commands.</p>
+  <p>Select a phase to inspect its workflows, tasks and available commands.</p>
   <div class="phases">
     <%= for {phase, workflows} <- project.phases do %>
       <article>
-        <div class="phase-title">
+        <a class="drill" href="<%= phase_link(phase) %>">
           <h3>Phase: <%= html_escape(phase) %></h3>
           <small><%= length(workflows) %> <%= if length(workflows) == 1, do: "workflow", else: "workflows" %></small>
-        </div>
-        <%= for {name, settings, steps, recovery} <- workflows do %>
-          <details class="workflow">
-            <summary>
-              <span>Workflow: <strong><%= html_escape(name) %></strong></span>
-              <small><%= length(steps) %> <%= if length(steps) == 1, do: "task", else: "tasks" %><%= if recovery != [], do: " + #{length(recovery)} recovery" %></small>
-            </summary>
-            <div class="contents">
-              <%= if map_size(settings) > 0, do: render_fields.(settings) %>
-              <%= for {heading, tasks} <- [{nil, steps}, {"Recovery only", recovery}], tasks != [] do %>
-                <%= if heading do %><h4><%= heading %></h4><% end %>
-                <%= for {task, executor, target, values} <- tasks do %>
-                  <details class="task">
-                    <summary>
-                      <span>Task: <strong><%= html_escape(task) %></strong>
-                        <small>
-                          <span>Executor: <%= html_escape(executor) %></span>
-                          <span>On failure: <%= html_escape(target || "None") %></span>
-                        </small>
-                      </span>
-                    </summary>
-                    <%= render_fields.(values) %>
-                    <% ready = is_nil(heading) and AgentTalk.Plan.ready?(steps, task) %>
-                    <%= if digest = ready && AgentTalk.Command.preview(project, name, task) do %>
-                      <form method="post" action="/run">
-                        <input type="hidden" name="workflow" value="<%= html_escape(name) %>">
-                        <input type="hidden" name="task" value="<%= html_escape(task) %>">
-                        <input type="hidden" name="preview" value="<%= digest %>">
-                        <span>Approve only <strong><%= html_escape(name <> "." <> task) %></strong></span>
-                        <button type="submit">Run task</button>
-                      </form>
-                    <% end %>
-                  </details>
-                <% end %>
-              <% end %>
-            </div>
-          </details>
+        </a>
+        <%= if mode == :all do %>
+          <%= for {name, _, steps, recovery} = workflow <- workflows do %>
+            <details class="workflow">
+              <summary>
+                <span>Workflow: <strong><%= html_escape(name) %></strong></span>
+                <small><%= length(steps) %> <%= if length(steps) == 1, do: "task", else: "tasks" %><%= if recovery != [], do: " + #{length(recovery)} recovery" %></small>
+              </summary>
+              <%= workflow_view(project, workflow, render_fields) %>
+            </details>
+          <% end %>
         <% end %>
       </article>
     <% end %>

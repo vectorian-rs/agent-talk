@@ -13,7 +13,7 @@ defmodule Mix.Tasks.AgentTalk.Status do
 
   def run(["--web"]) do
     {:ok, _} = Bandit.start_link(plug: Server, ip: {127, 0, 0, 1}, port: 4000)
-    Mix.shell().info("http://127.0.0.1:4000/status")
+    Mix.shell().info("http://127.0.0.1:4000/ui")
     Process.sleep(:infinity)
   end
 

@@ -31,7 +31,7 @@
                     <p><%= latest.runs %> <%= if latest.runs == 1, do: "run", else: "runs" %> · <%= latest.attempts %> <%= if latest.attempts == 1, do: "attempt", else: "attempts" %></p>
                   </div>
                   <div>
-                    <a href="/attempts/<%= latest.id %>">Last attempt #<%= latest.id %> · <%= escaped(latest.verdict || "Running") %></a>
+                    <a href="/ui/attempts/<%= latest.id %>">Last attempt #<%= latest.id %> · <%= escaped(latest.verdict || "Running") %></a>
                     <p><%= escaped(latest.workflow <> "." <> latest.task) %></p>
                   </div>
                 <% else %>
@@ -53,7 +53,7 @@
   <% {:preview, preview} -> %>
     <% plan = preview.plan %>
     <section class="preview">
-      <a class="back" href="/plans">← All execution plans</a>
+      <a class="back" href="/ui/plans">← All execution plans</a>
       <div class="heading">
         <h2>Plan: <%= html_escape(plan["id"]) %></h2>
         <p>Spec: <%= html_escape(preview.spec) %> · Preview</p>
@@ -71,7 +71,7 @@
               <%= if item.reason do %>
                 <p class="blocked"><%= html_escape(item.reason) %></p>
                 <%= if item.head != "" do %>
-                  <form method="post" action="/run">
+                  <form method="post" action="/ui/run">
                     <input type="hidden" name="spec" value="<%= html_escape(preview.spec) %>">
                     <input type="hidden" name="plan" value="<%= html_escape(plan["id"]) %>">
                     <input type="hidden" name="prerequisite" value="<%= html_escape(item.id) %>">
@@ -106,7 +106,7 @@
         </div>
         <ol>
           <%= for a <- progress.attempts do %>
-            <li><a href="/attempts/<%= a.id %>"><%= escaped(a.task) %> · Attempt <%= a.count %> · <%= escaped(a.verdict || "Running") %></a> · <%= duration(a.ms) %></li>
+            <li><a href="/ui/attempts/<%= a.id %>"><%= escaped(a.task) %> · Attempt <%= a.count %> · <%= escaped(a.verdict || "Running") %></a> · <%= duration(a.ms) %></li>
           <% end %>
         </ol>
         <p><strong><%= escaped(progress.status) %></strong><%= if progress.next do %>: <a href="#next"><%= escaped(progress.next) %></a><% end %></p>
@@ -169,9 +169,11 @@
               <% else %>
                 <%= if task["executor"] == "command" or match?({:ok, _}, preview.inputs[id]) do %>
                   <% input = if preview.inputs[id], do: elem(preview.inputs[id],1) %>
-                  <form method="post" action="/run">
+                  <form method="post" action="/ui/run">
                     <div>Approve only <strong><%= escaped(id) %></strong>
+                      <p><%= if progress, do: "Continue plan run ##{progress.run}", else: "Start a new plan run" %> · <%= if input, do: "Agent usage may incur costs", else: "Command" %></p>
                       <p>Worktree: <code><%= escaped(preview.root) %></code></p>
+                      <p>Only this task will run. The next task requires separate approval.</p>
                     </div>
                     <%= if progress do %><input type="hidden" name="run" value="<%= progress.run %>"><% end %>
                     <input type="hidden" name="spec" value="<%= escaped(preview.spec) %>">
@@ -189,7 +191,7 @@
     </section>
   <% {:error, message} -> %>
     <section class="preview">
-      <a href="/plans">← All execution plans</a>
+      <a href="/ui/plans">← All execution plans</a>
       <div class="heading"><h2>Cannot preview plan</h2></div>
       <p class="blocked"><%= html_escape(message) %></p>
     </section>
