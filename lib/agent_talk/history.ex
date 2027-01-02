@@ -445,6 +445,35 @@ defmodule AgentTalk.History do
     end)
   end
 
+  # Summarize recorded attempts, not plan readiness or developer acceptance.
+  def plan_activity(root) do
+    read(root, %{}, fn db ->
+      if table?(db, "plan_attempts") do
+        sql = """
+        WITH activity AS (
+          SELECT p.spec, p.plan_id, COUNT(DISTINCT p.id) AS runs, COUNT(*) AS attempts,
+                 MAX(a.execution_id) AS latest
+          FROM plan_runs p JOIN plan_attempts a ON a.plan_run_id=p.id
+          WHERE p.project=? GROUP BY p.spec, p.plan_id
+        )
+        SELECT s.spec, s.plan_id, s.runs, s.attempts, a.plan_run_id, e.id,
+               r.workflow, e.task, e.execution_status, e.verdict
+        FROM activity s JOIN executions e ON e.id=s.latest
+        JOIN plan_attempts a ON a.execution_id=e.id
+        JOIN workflow_runs r ON r.id=e.workflow_run_id
+        """
+
+        for [spec, id, runs, attempts | latest] <- query(db, sql, [Path.expand(root)]),
+            into: %{} do
+          info = Map.new(Enum.zip(~w(run id workflow task status verdict)a, latest))
+          {{spec, id}, Map.merge(info, %{runs: runs, attempts: attempts})}
+        end
+      else
+        %{}
+      end
+    end)
+  end
+
   def list(root) do
     read(root, [], fn db ->
       for row <- query(db, @summary <> @from <> "ORDER BY e.id DESC", []),

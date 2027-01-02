@@ -105,6 +105,40 @@ defmodule AgentTalk.Status do
       ] ++ files
   end
 
+  defp plan_groups(spec, plans, activity) do
+    groups =
+      Enum.group_by(plans, fn plan ->
+        case activity[{spec, plan["id"]}] do
+          %{status: "running"} ->
+            "Running"
+
+          %{verdict: "ERR"} ->
+            "Last attempt failed"
+
+          %{} ->
+            "Recorded runs"
+
+          nil ->
+            cond do
+              plan["blocked_by"] not in [nil, []] -> "Blocked"
+              plan["depends_on"] not in [nil, []] -> "With prerequisites"
+              true -> "No prerequisites"
+            end
+        end
+      end)
+
+    for title <- [
+          "Running",
+          "Last attempt failed",
+          "Recorded runs",
+          "No prerequisites",
+          "With prerequisites",
+          "Blocked"
+        ],
+        entries = groups[title],
+        do: {title, entries}
+  end
+
   defp plan_link(spec, id), do: html_escape("/plans?" <> URI.encode_query(spec: spec, plan: id))
 
   defp plan_fields(task) do

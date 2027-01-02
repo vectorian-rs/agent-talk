@@ -89,7 +89,7 @@ defmodule AgentTalk.Server do
 
     case fetch_query_params(conn).query_params do
       params when map_size(params) == 0 ->
-        plans(conn, root, 200, {:catalog, API.catalog!()})
+        plans(conn, root, 200, {:catalog, API.catalog!(), History.plan_activity(root)})
 
       %{"spec" => spec, "plan" => id} = params when is_binary(spec) and is_binary(id) ->
         plans(conn, root, 200, {:preview, API.plan!(spec, id, params["run"])})

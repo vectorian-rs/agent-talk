@@ -448,6 +448,12 @@ defmodule AgentTalk.AttemptTest do
       assert post(verify).status == 303
       failure = History.get(root, 2)
       assert failure.code == 2 and failure.verdict == "ERR"
+      catalog = get("/plans").resp_body
+      assert catalog =~ "Last attempt failed"
+      assert catalog =~ "1 run · 2 attempts"
+      assert catalog =~ ~s(href="/plans?spec=demo&amp;plan=demo&amp;run=1")
+      assert catalog =~ ~s(href="/attempts/2")
+      refute catalog =~ "<form"
       page = get(@progress).resp_body
       assert page =~ "Retry with findings" and page =~ "Missing &lt;version&gt;"
       assert post(next_form(@id)).status == 303
@@ -478,6 +484,9 @@ defmodule AgentTalk.AttemptTest do
       assert Enum.map(attempts, & &1.verdict) == ~w(OK ERR OK OK ERR OK OK OK)
       assert Enum.all?(attempts, &(&1.run == 1 and &1.plan.run == 1 and &1.worktree == root))
       assert length(History.list(root)) == 8
+      catalog = get("/plans").resp_body
+      assert catalog =~ "1 run · 8 attempts"
+      refute catalog =~ "Last attempt failed"
     end)
   end
 

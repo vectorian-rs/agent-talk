@@ -20,11 +20,13 @@ defmodule AgentTalk.PlansPageTest do
   end
 
   test "from project status to the plan, its prerequisite and a blocker" do
-    assert get("/status") =~ ~s(href="/plans">Execution plans)
+    assert get("/status") =~ ~s(href="/plans">Progress)
     catalog = get("/plans")
     assert catalog =~ "Spec: mvp"
     assert catalog =~ ~s(href="/plans?spec=mvp&amp;plan=plan-preview")
-    assert catalog =~ "review-artifacts<small>Blocked</small>"
+    assert catalog =~ "Blocked: Decide which Markdown is accepted"
+    assert catalog =~ "With prerequisites"
+    assert catalog =~ ~s(href="/plans" aria-current="page">Execution plans)
 
     page = get("/plans?spec=mvp&plan=plan-preview")
     assert page =~ "Plan: plan-preview"

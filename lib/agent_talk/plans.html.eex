@@ -1,23 +1,53 @@
 <%= case view do %>
-  <% {:catalog, []} -> %>
-    <section><h2>No execution plans found</h2></section>
-  <% {:catalog, groups} -> %>
+  <% {:catalog, [], _} -> %>
+    <section><h2>No execution plans found</h2><p>Plans appear here when added to this project's execution-plans directory.</p></section>
+  <% {:catalog, groups, activity} -> %>
     <%= for {spec, plans} <- groups do %>
-      <section>
+      <section class="catalog">
         <div class="heading">
           <h2>Spec: <%= html_escape(spec) %></h2>
-          <p><%= length(plans) %> <%= if length(plans) == 1, do: "plan", else: "plans" %> · Select a plan to preview it. No tasks will run.</p>
+          <p><%= length(plans) %> <%= if length(plans) == 1, do: "plan", else: "plans" %> · Runs in this worktree only</p>
         </div>
-        <ul class="plan-list">
-          <%= for plan <- plans do %>
-            <li>
-              <a href="<%= plan_link(spec, plan["id"]) %>">
-                <strong><%= html_escape(plan["id"]) %><%= if plan["blocked_by"] not in [nil, []] do %><small>Blocked</small><% end %></strong>
-                <span><%= if is_binary(plan["goal"]), do: html_escape(plan["goal"]) %></span>
-              </a>
-            </li>
-          <% end %>
-        </ul>
+        <p>Open a plan to check prerequisites or preview a new run. Open a recorded run to see its next task.</p>
+        <%= for {title, entries} <- plan_groups(spec, plans, activity) do %>
+          <h3><%= title %> <small>(<%= length(entries) %>)</small></h3>
+          <ul>
+            <%= for plan <- entries do %>
+              <% link = plan_link(spec, plan["id"]) %>
+              <% latest = activity[{spec, plan["id"]}] %>
+              <li>
+                <div>
+                  <a href="<%= link %>"><strong><%= html_escape(plan["id"]) %></strong></a>
+                  <p><%= if is_binary(plan["goal"]), do: html_escape(plan["goal"]) %></p>
+                  <%= if is_list(plan["blocked_by"]) do %>
+                    <%= for reason <- plan["blocked_by"], is_binary(reason) do %>
+                      <small class="blocked">Blocked: <%= escaped(reason) %></small>
+                    <% end %>
+                  <% end %>
+                </div>
+                <%= if latest do %>
+                  <div>
+                    <a href="<%= link %>&amp;run=<%= latest.run %>">Open run #<%= latest.run %></a>
+                    <p><%= latest.runs %> <%= if latest.runs == 1, do: "run", else: "runs" %> · <%= latest.attempts %> <%= if latest.attempts == 1, do: "attempt", else: "attempts" %></p>
+                  </div>
+                  <div>
+                    <a href="/attempts/<%= latest.id %>">Last attempt #<%= latest.id %> · <%= escaped(latest.verdict || "Running") %></a>
+                    <p><%= escaped(latest.workflow <> "." <> latest.task) %></p>
+                  </div>
+                <% else %>
+                  <div class="requirements">
+                    <%= if is_list(plan["depends_on"]) && plan["depends_on"] != [] do %>
+                      Requires: <%= for id <- plan["depends_on"], is_binary(id) do %>
+                        <a href="<%= plan_link(spec, id) %>"><%= escaped(id) %></a>
+                      <% end %>
+                    <% end %>
+                  </div>
+                  <p>No runs</p>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
       </section>
     <% end %>
   <% {:preview, preview} -> %>

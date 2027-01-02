@@ -15,9 +15,12 @@ defmodule AgentTalk.StatusTest do
 
     File.cd!(root, fn ->
       assert %{status: 200, resp_body: html} = get_status()
-      assert html =~ ~r/<h1>.*Agent Talk: Project Status.*<\/h1>/s
+      assert html =~ "<title>Agent Talk: Project Status</title>"
       assert html =~ ~s(<input type="checkbox" aria-label="Override system theme">)
-      assert html =~ ~s(<span class="light">Light</span><span class="dark">Dark</span>)
+      assert html =~ ~s(<svg class="light")
+      assert html =~ ~s(<svg class="dark")
+      assert html =~ ~s(popovertarget="project-menu")
+      assert html =~ ~s(href="/status" aria-current="page">Settings)
       assert length(Regex.scan(~r/<article>/, html)) == 3
       assert length(Regex.scan(~r/<details class="workflow">/, html)) == 7
       [visible, _] = String.split(html, "<details", parts: 2)
